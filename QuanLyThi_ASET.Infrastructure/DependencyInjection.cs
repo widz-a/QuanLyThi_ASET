@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuanLyThi_ASET.Application.Abstractions;
 using QuanLyThi_ASET.Application.Features.Audit;
 using QuanLyThi_ASET.Application.Features.Identity;
+using QuanLyThi_ASET.Application.Features.Personnel;
 using QuanLyThi_ASET.Application.Features.System;
 using QuanLyThi_ASET.Domain.Common;
 using QuanLyThi_ASET.Domain.Identity;
@@ -87,6 +88,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher<ApplicationUser>, BcryptPasswordHasher<ApplicationUser>>();
 
         services.AddScoped<IIdentityAccountService, IdentityAccountService>();
+        services.AddScoped<IPersonnelService, PersonnelService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemHealthQueryService, SystemHealthQueryService>();

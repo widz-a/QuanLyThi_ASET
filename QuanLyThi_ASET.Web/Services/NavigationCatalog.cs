@@ -30,6 +30,41 @@ public static class NavigationCatalog
                 MatchAll: true),
 
             new(
+                Title: "Hồ sơ & Trạng thái Học viên",
+                Href: "/nhan-su/hoc-vien",
+                Icon: "school",
+                GroupName: "NHÂN SỰ & TỔ CHỨC HỌC VIÊN",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Personnel.ViewStudents,
+                    PermissionCatalog.Personnel.ManageStudents
+                ]),
+
+            new(
+                Title: "Lớp, Membership & Chủ nhiệm",
+                Href: "/nhan-su/lop-va-chu-nhiem",
+                Icon: "groups",
+                GroupName: "NHÂN SỰ & TỔ CHỨC HỌC VIÊN",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Personnel.ViewClasses,
+                    PermissionCatalog.Personnel.ManageClasses,
+                    PermissionCatalog.Personnel.ManageHomeroom
+                ]),
+
+            new(
+                Title: "Khoa, Cán bộ & Giảng viên",
+                Href: "/nhan-su/khoa-va-giang-vien",
+                Icon: "account_balance",
+                GroupName: "NHÂN SỰ & TỔ CHỨC HỌC VIÊN",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Personnel.ViewFacultiesAndLecturers,
+                    PermissionCatalog.Personnel.ManageFaculties,
+                    PermissionCatalog.Personnel.ManageFacultyLecturers
+                ]),
+
+            new(
                 Title: "Hồ sơ & Bảo mật cá nhân",
                 Href: "/ho-so-ca-nhan",
                 Icon: "badge",

@@ -1,0 +1,700 @@
+@page "/nhan-su/khoa-va-giang-vien"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Khoa, Cán bộ &amp; Giảng viên – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Quản lý Khoa, Cán bộ &amp; Giảng viên</h1>
+        <p class="aset-page-subtitle">
+            Cơ cấu cấp Khoa (không chia Bộ môn); mỗi giảng viên thuộc đúng một Khoa (FR-DATA-004)
+        </p>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        @if (_canManageFaculties)
+        {
+            <RadzenButton Text="@(_activeForm == "CREATE_FACULTY" ? "Đóng form Khoa" : "Thêm Khoa mới")"
+                          Icon="domain_add"
+                          ButtonStyle="ButtonStyle.Secondary"
+                          Click="@(() => ToggleForm("CREATE_FACULTY"))" />
+        }
+        @if (_canManageStaff)
+        {
+            <RadzenButton Text="@(_activeForm == "CREATE_STAFF" ? "Đóng form Cán bộ" : "Thêm Cán bộ nghiệp vụ")"
+                          Icon="badge"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => ToggleForm("CREATE_STAFF"))" />
+        }
+        @if (_canManageLecturers)
+        {
+            <RadzenButton Text="@(_activeForm == "CREATE_LECTURER" ? "Đóng form Giảng viên" : "Thêm Giảng viên")"
+                          Icon="person_add"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Click="@OpenCreateLecturerForm" />
+        }
+    </div>
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Create / Edit Faculty Form -->
+@if (_activeForm is "CREATE_FACULTY" or "EDIT_FACULTY")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            @(_activeForm == "CREATE_FACULTY" ? "Thêm Khoa mới" : $"Cập nhật Khoa ({_editFacultyCode})")
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            @if (_activeForm == "CREATE_FACULTY")
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã Khoa *</label>
+                    <RadzenTextBox @bind-Value="_facCode" Style="width: 100%;" Placeholder="Ví dụ: K-CNTT" />
+                </div>
+            }
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tên Khoa *</label>
+                <RadzenTextBox @bind-Value="_facName" Style="width: 100%;" Placeholder="Nhập tên đầy đủ của Khoa" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mô tả chuyên môn</label>
+                <RadzenTextBox @bind-Value="_facDesc" Style="width: 100%;" />
+            </div>
+            @if (_activeForm == "EDIT_FACULTY")
+            {
+                <div style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+                    <RadzenCheckBox @bind-Value="_facActive" Name="facActive" />
+                    <label for="facActive" style="font-weight: 600; font-size: 13.5px;">Đang hoạt động</label>
+                </div>
+            }
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu thông tin Khoa"
+                          Icon="save"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@SaveFacultyAsync" />
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _activeForm = null)" />
+        </div>
+    </div>
+}
+
+<!-- Create General Staff Profile Form (for Homeroom / Invigilator officers) -->
+@if (_activeForm == "CREATE_STAFF")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-gold-500);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            Thêm hồ sơ Cán bộ nghiệp vụ (PQLHV / QLĐT / Coi thi)
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã cán bộ *</label>
+                <RadzenTextBox @bind-Value="_staffCode" Style="width: 100%;" Placeholder="Ví dụ: CB-CN-05" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Họ và tên *</label>
+                <RadzenTextBox @bind-Value="_staffFullName" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giới tính</label>
+                <RadzenDropDown TValue="Gender" Data="@_genders" @bind-Value="_staffGender" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Đơn vị công tác *</label>
+                <RadzenTextBox @bind-Value="_staffUnit" Style="width: 100%;" Placeholder="Phòng Quản lý học viên..." />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Chức vụ</label>
+                <RadzenTextBox @bind-Value="_staffPosition" Style="width: 100%;" Placeholder="Cán bộ chủ nhiệm..." />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Email</label>
+                <RadzenTextBox @bind-Value="_staffEmail" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Số điện thoại</label>
+                <RadzenTextBox @bind-Value="_staffPhone" Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu hồ sơ Cán bộ"
+                          Icon="save"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@SaveStaffAsync" />
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _activeForm = null)" />
+        </div>
+    </div>
+}
+
+<!-- Create / Edit Lecturer Form -->
+@if (_activeForm is "CREATE_LECTURER" or "EDIT_LECTURER")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-800);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            @(_activeForm == "CREATE_LECTURER" ? "Thêm hồ sơ Giảng viên mới" : $"Cập nhật hồ sơ Giảng viên ({_lecCode})")
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            @if (_activeForm == "CREATE_LECTURER")
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã giảng viên *</label>
+                    <RadzenTextBox @bind-Value="_lecCode" Style="width: 100%;" Placeholder="Ví dụ: GV-CNTT-03" />
+                </div>
+            }
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Họ và tên *</label>
+                <RadzenTextBox @bind-Value="_lecFullName" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Khoa quản lý (đúng 1 Khoa) *</label>
+                <RadzenDropDown TValue="Guid"
+                                Data="@GetWritableFaculties()"
+                                TextProperty="Name"
+                                ValueProperty="Id"
+                                @bind-Value="_lecFacultyId"
+                                Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giới tính</label>
+                <RadzenDropDown TValue="Gender" Data="@_genders" @bind-Value="_lecGender" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Học hàm / Học vị</label>
+                <RadzenTextBox @bind-Value="_lecAcademicTitle" Style="width: 100%;" Placeholder="Tiến sĩ / Thạc sĩ..." />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Chuyên ngành</label>
+                <RadzenTextBox @bind-Value="_lecSpecialization" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Chức vụ</label>
+                <RadzenTextBox @bind-Value="_lecPosition" Style="width: 100%;" Placeholder="Giảng viên" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Email</label>
+                <RadzenTextBox @bind-Value="_lecEmail" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Số điện thoại</label>
+                <RadzenTextBox @bind-Value="_lecPhone" Style="width: 100%;" />
+            </div>
+            @if (_activeForm == "EDIT_LECTURER")
+            {
+                <div style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+                    <RadzenCheckBox @bind-Value="_lecActive" Name="lecActive" />
+                    <label for="lecActive" style="font-weight: 600; font-size: 13.5px;">Đang giảng dạy</label>
+                </div>
+            }
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu hồ sơ Giảng viên"
+                          Icon="save"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@SaveLecturerAsync" />
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _activeForm = null)" />
+        </div>
+    </div>
+}
+
+<!-- Faculties Table -->
+<div class="aset-card" style="margin-bottom: 20px;">
+    <h2 style="margin: 0 0 12px; font-size: 16.5px; color: var(--aset-navy-900);">
+        Danh mục Khoa (@_faculties.Count)
+    </h2>
+
+    <RadzenDataGrid Data="@_faculties"
+                    TItem="FacultyItemDto"
+                    IsLoading="@_isLoadingFaculties"
+                    EmptyText="Chưa có dữ liệu Khoa trong phạm vi hiển thị.">
+        <Columns>
+            <RadzenDataGridColumn TItem="FacultyItemDto" Property="Code" Title="Mã Khoa" Width="130px">
+                <Template Context="f"><code>@f.Code</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="FacultyItemDto" Property="Name" Title="Tên Khoa" Width="320px" />
+            <RadzenDataGridColumn TItem="FacultyItemDto" Property="Description" Title="Mô tả chuyên môn" />
+            <RadzenDataGridColumn TItem="FacultyItemDto" Property="ActiveLecturersCount" Title="Số GV đang dạy" Width="140px" TextAlign="TextAlign.Center" />
+            <RadzenDataGridColumn TItem="FacultyItemDto" Title="Trạng thái" Width="140px">
+                <Template Context="f">
+                    @if (f.IsActive)
+                    {
+                        <span class="aset-badge aset-badge-success">Đang hoạt động</span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-warning">Ngừng hoạt động</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            @if (_canManageFaculties || _canManageLecturers)
+            {
+                <RadzenDataGridColumn TItem="FacultyItemDto" Title="Thao tác" Width="130px" TextAlign="TextAlign.Center">
+                    <Template Context="f">
+                        @if (_canManageFaculties || (_liveUser?.DataScope.FacultyIds.Contains(f.Id) == true))
+                        {
+                            <RadzenButton Text="Sửa"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Secondary"
+                                          Click="@(() => OpenEditFacultyForm(f))" />
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            }
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+<!-- Lecturers Table -->
+<div class="aset-card">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+        <div>
+            <h2 style="margin: 0; font-size: 16.5px; color: var(--aset-navy-900);">
+                Danh sách Giảng viên (@_totalLecturers)
+            </h2>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+            <RadzenTextBox @bind-Value="_lecturerSearch" Style="width: 240px;" Placeholder="Tìm mã GV, họ tên, email..." />
+            <RadzenDropDown TValue="Guid?"
+                            Data="@_faculties"
+                            TextProperty="Name"
+                            ValueProperty="Id"
+                            @bind-Value="_facultyFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả Khoa"
+                            Style="width: 250px;" />
+            <RadzenButton Text="Lọc"
+                          Icon="search"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Click="@ReloadLecturersFirstPageAsync" />
+        </div>
+    </div>
+
+    <RadzenDataGrid @ref="_lecturerGrid"
+                    Data="@_lecturers"
+                    Count="@_totalLecturers"
+                    LoadData="@OnLoadLecturersAsync"
+                    IsLoading="@_isLoadingLecturers"
+                    TItem="LecturerItemDto"
+                    AllowPaging="true"
+                    PageSize="15"
+                    ShowPagingSummary="true"
+                    PagingSummaryFormat="Trang {0}/{1} (Tổng {2} giảng viên)"
+                    EmptyText="Không có hồ sơ giảng viên nào phù hợp.">
+        <Columns>
+            <RadzenDataGridColumn TItem="LecturerItemDto" Property="StaffCode" Title="Mã GV" Width="125px">
+                <Template Context="l"><code>@l.StaffCode</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LecturerItemDto" Property="FullName" Title="Họ và tên" Width="200px" />
+            <RadzenDataGridColumn TItem="LecturerItemDto" Property="AcademicTitle" Title="Học hàm/Học vị" Width="130px" />
+            <RadzenDataGridColumn TItem="LecturerItemDto" Property="FacultyName" Title="Khoa trực thuộc" Width="240px" />
+            <RadzenDataGridColumn TItem="LecturerItemDto" Property="Specialization" Title="Chuyên môn" />
+            <RadzenDataGridColumn TItem="LecturerItemDto" Property="Email" Title="Email" Width="190px" />
+            <RadzenDataGridColumn TItem="LecturerItemDto" Title="Trạng thái" Width="130px">
+                <Template Context="l">
+                    @if (l.IsActive)
+                    {
+                        <span class="aset-badge aset-badge-success">Đang dạy</span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-warning">Tạm ngừng</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            @if (_canManageLecturers)
+            {
+                <RadzenDataGridColumn TItem="LecturerItemDto" Title="Thao tác" Width="105px" TextAlign="TextAlign.Center">
+                    <Template Context="l">
+                        <RadzenButton Text="Cập nhật"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Secondary"
+                                      Click="@(() => OpenEditLecturerForm(l))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            }
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<Gender> _genders = Enum.GetValues<Gender>();
+
+    private ActiveSessionValidationDto? _liveUser;
+    private IReadOnlyList<FacultyItemDto> _faculties = [];
+    private IReadOnlyList<LecturerItemDto> _lecturers = [];
+    private RadzenDataGrid<LecturerItemDto>? _lecturerGrid;
+    private int _totalLecturers;
+
+    private bool _isLoadingFaculties = true;
+    private bool _isLoadingLecturers = true;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    private bool _canManageFaculties;
+    private bool _canManageLecturers;
+    private bool _canManageStaff;
+    private string? _activeForm;
+
+    // Faculty form
+    private Guid _editFacultyId;
+    private string _editFacultyCode = string.Empty;
+    private string _facCode = string.Empty;
+    private string _facName = string.Empty;
+    private string? _facDesc;
+    private bool _facActive = true;
+
+    // Staff form
+    private string _staffCode = string.Empty;
+    private string _staffFullName = string.Empty;
+    private Gender _staffGender = Gender.Male;
+    private string _staffUnit = "Phòng Quản lý học viên";
+    private string? _staffPosition = "Cán bộ Chủ nhiệm trung đội";
+    private string? _staffEmail;
+    private string? _staffPhone;
+
+    // Lecturer form
+    private Guid _editLecturerId;
+    private string _lecCode = string.Empty;
+    private string _lecFullName = string.Empty;
+    private Gender _lecGender = Gender.Male;
+    private Guid _lecFacultyId;
+    private string? _lecAcademicTitle;
+    private string? _lecSpecialization;
+    private string? _lecPosition = "Giảng viên";
+    private string? _lecEmail;
+    private string? _lecPhone;
+    private Guid? _lecUserId;
+    private bool _lecActive = true;
+
+    // Filters
+    private string? _lecturerSearch;
+    private Guid? _facultyFilter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        var perms = _liveUser.Permissions;
+        _canManageFaculties = perms.Contains(PermissionCatalog.Personnel.ManageFaculties);
+        _canManageLecturers = _canManageFaculties || perms.Contains(PermissionCatalog.Personnel.ManageFacultyLecturers);
+        _canManageStaff = _canManageFaculties
+                          || perms.Contains(PermissionCatalog.Personnel.ManageHomeroom)
+                          || perms.Contains(PermissionCatalog.Identity.ManageStaffAccounts);
+
+        await LoadFacultiesAsync();
+        await FetchLecturersPageAsync(1, 15);
+    }
+
+    private IReadOnlyList<FacultyItemDto> GetWritableFaculties()
+    {
+        if (_canManageFaculties)
+        {
+            return _faculties.Where(f => f.IsActive).ToList();
+        }
+
+        var scopeIds = _liveUser?.DataScope.FacultyIds ?? new HashSet<Guid>();
+        return _faculties.Where(f => f.IsActive && scopeIds.Contains(f.Id)).ToList();
+    }
+
+    private void ToggleForm(string formName)
+    {
+        _activeForm = _activeForm == formName ? null : formName;
+        _error = null;
+        _successMessage = null;
+    }
+
+    private void OpenEditFacultyForm(FacultyItemDto fac)
+    {
+        _activeForm = "EDIT_FACULTY";
+        _editFacultyId = fac.Id;
+        _editFacultyCode = fac.Code;
+        _facName = fac.Name;
+        _facDesc = fac.Description;
+        _facActive = fac.IsActive;
+        _error = null;
+    }
+
+    private void OpenCreateLecturerForm()
+    {
+        if (_activeForm == "CREATE_LECTURER")
+        {
+            _activeForm = null;
+            return;
+        }
+
+        _activeForm = "CREATE_LECTURER";
+        _lecCode = string.Empty;
+        _lecFullName = string.Empty;
+        _lecGender = Gender.Male;
+        _lecAcademicTitle = null;
+        _lecSpecialization = null;
+        _lecPosition = "Giảng viên";
+        _lecEmail = null;
+        _lecPhone = null;
+        _lecUserId = null;
+        _lecActive = true;
+
+        var writable = GetWritableFaculties();
+        if (writable.Count > 0)
+        {
+            _lecFacultyId = writable[0].Id;
+        }
+    }
+
+    private void OpenEditLecturerForm(LecturerItemDto lec)
+    {
+        _activeForm = "EDIT_LECTURER";
+        _editLecturerId = lec.LecturerId;
+        _lecCode = lec.StaffCode;
+        _lecFullName = lec.FullName;
+        _lecGender = lec.Gender;
+        _lecFacultyId = lec.FacultyId;
+        _lecAcademicTitle = lec.AcademicTitle;
+        _lecSpecialization = lec.Specialization;
+        _lecPosition = lec.PositionTitle;
+        _lecEmail = lec.Email;
+        _lecPhone = lec.PhoneNumber;
+        _lecUserId = lec.UserId;
+        _lecActive = lec.IsActive;
+        _error = null;
+    }
+
+    private async Task SaveFacultyAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        if (_activeForm == "CREATE_FACULTY")
+        {
+            var outcome = await Dispatcher.SendAsync(new CreateFacultyCommand(_facCode, _facName, _facDesc));
+            if (outcome.IsSuccess)
+            {
+                _successMessage = $"Đã thêm Khoa '{_facName}' thành công.";
+                _activeForm = null;
+                _facCode = string.Empty;
+                _facName = string.Empty;
+                _facDesc = null;
+                await LoadFacultiesAsync();
+            }
+            else
+            {
+                _error = outcome.Error;
+            }
+        }
+        else
+        {
+            var outcome = await Dispatcher.SendAsync(new UpdateFacultyCommand(_editFacultyId, _facName, _facDesc, _facActive));
+            if (outcome.IsSuccess)
+            {
+                _successMessage = "Đã cập nhật thông tin Khoa thành công.";
+                _activeForm = null;
+                await LoadFacultiesAsync();
+                await ReloadLecturersFirstPageAsync();
+            }
+            else
+            {
+                _error = outcome.Error;
+            }
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task SaveStaffAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new CreateStaffProfileCommand(
+            _staffCode,
+            _staffFullName,
+            _staffGender,
+            null,
+            _staffEmail,
+            _staffPhone,
+            _staffUnit,
+            _staffPosition,
+            null));
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = $"Đã thêm hồ sơ cán bộ '{_staffFullName}' ({_staffCode}).";
+            _activeForm = null;
+            _staffCode = string.Empty;
+            _staffFullName = string.Empty;
+            _staffEmail = null;
+            _staffPhone = null;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task SaveLecturerAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        if (_activeForm == "CREATE_LECTURER")
+        {
+            var outcome = await Dispatcher.SendAsync(new CreateLecturerCommand(
+                _lecCode,
+                _lecFullName,
+                _lecGender,
+                null,
+                _lecEmail,
+                _lecPhone,
+                _lecFacultyId,
+                _lecPosition,
+                _lecAcademicTitle,
+                _lecSpecialization,
+                null));
+
+            if (outcome.IsSuccess)
+            {
+                _successMessage = $"Đã thêm giảng viên '{_lecFullName}' thành công.";
+                _activeForm = null;
+                await LoadFacultiesAsync();
+                await ReloadLecturersFirstPageAsync();
+            }
+            else
+            {
+                _error = outcome.Error;
+            }
+        }
+        else
+        {
+            var outcome = await Dispatcher.SendAsync(new UpdateLecturerCommand(
+                _editLecturerId,
+                _lecFullName,
+                _lecGender,
+                null,
+                _lecEmail,
+                _lecPhone,
+                _lecFacultyId,
+                _lecPosition,
+                _lecAcademicTitle,
+                _lecSpecialization,
+                _lecUserId,
+                _lecActive));
+
+            if (outcome.IsSuccess)
+            {
+                _successMessage = $"Đã cập nhật hồ sơ giảng viên '{_lecFullName}'.";
+                _activeForm = null;
+                await LoadFacultiesAsync();
+                await ReloadLecturersFirstPageAsync();
+            }
+            else
+            {
+                _error = outcome.Error;
+            }
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task LoadFacultiesAsync()
+    {
+        _isLoadingFaculties = true;
+        var outcome = await Dispatcher.SendAsync(new GetFacultiesQuery(null, true));
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _faculties = outcome.Value;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoadingFaculties = false;
+    }
+
+    private async Task OnLoadLecturersAsync(LoadDataArgs args)
+    {
+        var pageSize = args.Top ?? 15;
+        var pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchLecturersPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task ReloadLecturersFirstPageAsync()
+    {
+        if (_lecturerGrid is not null)
+        {
+            await _lecturerGrid.FirstPage(true);
+        }
+        else
+        {
+            await FetchLecturersPageAsync(1, 15);
+        }
+    }
+
+    private async Task FetchLecturersPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoadingLecturers = true;
+        var outcome = await Dispatcher.SendAsync(new GetLecturersPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SearchTerm = _lecturerSearch,
+            FacultyIdFilter = _facultyFilter
+        });
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _lecturers = outcome.Value.Items;
+            _totalLecturers = outcome.Value.TotalCount;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoadingLecturers = false;
+    }
+}

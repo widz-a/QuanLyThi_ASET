@@ -2,7 +2,7 @@
 
 **Tên project:** `QuanLyThi_ASET`  
 **Cập nhật gần nhất:** 17/12/2026  
-**Slice hiện tại:** Hoàn thành **Slice 1** – Sẵn sàng chuyển sang **Slice 2**
+**Slice hiện tại:** Hoàn thành **Slice 2** – Sẵn sàng chuyển sang **Slice 3**
 
 ---
 
@@ -11,9 +11,9 @@
 | Slice | Phạm vi | Trạng thái | Ghi chú |
 |---|---|---|---|
 | **Slice 0** | Solution Clean Architecture, cấu hình, logging, error handling, SQL Server, 7 DbContexts nền, UI shell Radzen, migrations đầu tiên | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 41/41 tests xanh |
-| **Slice 1** | Identity, RBAC, Data Scope, khởi tạo Admin, đăng nhập Static SSR, thu hồi phiên, hồ sơ & lịch sử cá nhân, quản lý tài khoản/vai trò | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 55/55 tests xanh; Migration `[Identity]` hoàn tất |
-| **Slice 2** | Khoa, cán bộ, giảng viên, học viên, lớp (`PLATOON`/`CUSTOM`), membership, chủ nhiệm | Chờ triển khai | Bước tiếp theo |
-| **Slice 3** | Năm học, học kỳ, môn học, Course Offering, snapshot roster, giảng viên | Chưa bắt đầu | — |
+| **Slice 1** | Identity, RBAC, Data Scope, khởi tạo Admin, đăng nhập Static SSR, thu hồi phiên, hồ sơ & lịch sử cá nhân, quản lý tài khoản/vai trò | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 55/55 tests xanh |
+| **Slice 2** | Khoa, cán bộ, giảng viên, học viên, lớp (`PLATOON`/`CUSTOM`), membership, chủ nhiệm | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 63/63 tests xanh; Migration `[Personnel]` hoàn tất |
+| **Slice 3** | Năm học, học kỳ, môn học, Course Offering, snapshot roster, giảng viên | Chờ triển khai | Bước tiếp theo |
 | **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chưa bắt đầu | — |
 | **Slice 5** | Kỳ thi, ca/phòng thi, điều kiện dự thi, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
 | **Slice 6** | Điểm danh, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chưa bắt đầu | — |
@@ -23,32 +23,34 @@
 
 ---
 
-## 2. Chi tiết hạng mục đã hoàn thành ở Slice 1
+## 2. Chi tiết hạng mục đã hoàn thành ở Slice 2
 
-1. **Schema `[Identity]` & EF Core Migration (`20261217061013_InitialIdentityRbacAndSessions`):**
-   - Tích hợp `ASP.NET Core Identity` (`Users`, `Roles`, `UserRoles`, `UserClaims`, `UserLogins`, `RoleClaims`, `UserTokens`) với `BcryptPasswordHasher` (work factor `12`) và filtered unique index cho `NormalizedEmail` (cho phép học viên có email tùy chọn `NULL`).
-   - Bổ sung 4 bảng RBAC/DataScope/Session chuyên biệt: `[Identity].[Permissions]`, `[Identity].[RolePermissions]`, `[Identity].[UserDataScopes]` (lưu lịch sử cấp/thu hồi, không xóa vật lý), `[Identity].[UserSessions]`.
-2. **Mô hình RBAC + Data Scope + Phân cấp ủy quyền:**
-   - Khởi tạo tự động 9 vai trò chuẩn (`BGD`, `QLDT`, `PQLHV`, `KHOA`, `CHU_NHIEM`, `GIANG_VIEN`, `COI_THI`, `HOC_VIEN`, `ADMIN`) và 35 mã quyền chuẩn trong `PermissionCatalog`.
-   - Khóa cứng rào cản tách biệt trách nhiệm (`ValidateRolePermissionsAssignment`) và chính sách phân cấp tạo tài khoản/vai trò theo đơn vị (`AccountDelegationPolicy`).
-   - Hỗ trợ đa vai trò tổng hợp quyền tự động, nạp quyền & `Data Scope` trực tiếp mỗi phiên thao tác (không cache quyền cũ).
-3. **Khởi tạo Admin, Đăng nhập Static SSR, Lockout & Thu hồi phiên tức thời:**
-   - Trang `/khoi-tao-admin` (Static SSR) chỉ cho phép tạo Admin khi hệ thống chưa có `ADMIN` nào, tự động khóa vĩnh viễn ngay sau khi tạo và ghi `AuditLog` (hỗ trợ cả bootstrap qua biến môi trường/User Secrets).
-   - Trang `/dang-nhap` (Static SSR) hỗ trợ đăng nhập bằng `username` hoặc `email` (không có tự đăng ký), tự động khóa tạm thời 15 phút sau 5 lần nhập sai liên tiếp (`Auth.LockoutPolicy`), tạo `UserSession` bền vững.
-   - Cơ chế thu hồi phiên tức thời trên cả HTTP (`CookieAuthenticationEvents.OnValidatePrincipal`) và Blazor Interactive Server (`SessionRevalidatingAuthStateProvider` + `AppDispatcher`) khi vô hiệu hóa tài khoản, đặt lại mật khẩu hoặc bấm *"Đăng xuất tất cả thiết bị"*.
-   - Seeder tạo 9 tài khoản mẫu đại diện cho 9 vai trò **chỉ trong môi trường `Development`**, tuyệt đối không tạo ở `Production`.
-4. **Các màn hình Nghiệp vụ & Quản trị của Slice 1:**
-   - `/ho-so-ca-nhan`: Xem thông tin tổ chức/vai trò/scope (chỉ đọc), cập nhật Email & SĐT, đổi mật khẩu (≥ 8 ký tự), xem & thu hồi phiên đăng nhập / đăng xuất tất cả thiết bị.
-   - `/ho-so-ca-nhan/lich-su`: Tra cứu lịch sử hoạt động cá nhân của chính mình (`FR-AUD-003`, phân trang server-side).
-   - `/quan-tri/tai-khoan`: Tạo tài khoản mới, phân vai trò/Data Scope, đặt lại mật khẩu, kích hoạt/vô hiệu hóa tài khoản với bộ lọc server-side tuân thủ chặt `Data Scope` và bắt buộc nhập lý do ghi `AuditLog`.
-   - `/quan-tri/vai-tro-quyen`: Xem và điều chỉnh ma trận quyền cho 9 vai trò có rào cản bảo vệ quyền nhạy cảm và ghi `AuditLog` trước/sau.
+1. **Schema `[Personnel]` & EF Core Migration (`20261217093540_InitialPersonnelClassesAndStudents`):**
+   - Khởi tạo 8 bảng nghiệp vụ: `Faculties`, `Staff`, `Lecturers` (1-1 với `Staff`, bắt buộc thuộc đúng 1 `Faculty` theo `FR-DATA-004`), `Classes` (`PLATOON` | `CUSTOM`), `Students`, `StudentStatusHistories`, `ClassMemberships`, `HomeroomAssignments`.
+   - Cài đặt **Filtered Unique Indexes trực tiếp trên SQL Server**:
+     - `UX_ClassMemberships_Student_ActivePlatoon` (`WHERE [ClassType] = 'Platoon' AND [EndDate] IS NULL`): khóa cứng mỗi học viên có đúng 1 `PLATOON` hiệu lực tại một thời điểm (`FR-DATA-006`).
+     - `UX_ClassMemberships_Student_Class_Active` (`WHERE [EndDate] IS NULL`): chống trùng thành viên hiệu lực trong cùng lớp `CUSTOM`.
+     - `UX_HomeroomAssignments_Class_Active` (`WHERE [EndAt] IS NULL`): khóa cứng mỗi lớp có tối đa 1 chủ nhiệm tại một thời điểm (`FR-DATA-008`), cho phép 1 chủ nhiệm phụ trách nhiều lớp.
+   - Bổ sung `VietnameseNameParser` tách chuẩn hóa `GivenName` và `FamilyAndMiddleName` kèm index sắp xếp họ tên tiếng Việt + tie-breaker `StudentCode` (`ADR-013`).
+2. **Nghiệp vụ Nhân sự, Học viên, Chuyển lớp & Đồng bộ Liên Schema:**
+   - Tạo danh mục lớp hỗ trợ cả nhập mã thủ công hoặc tự sinh mã duy nhất khi để trống (`FR-DATA-009`).
+   - Chuyển lớp `PLATOON` có hiệu lực tức thời, đóng `EndDate` của lớp cũ (tuyệt đối không xóa lịch sử), mở membership lớp mới, cập nhật `CurrentPlatoonClassId` và tự động đồng bộ `UserDataScopes` trong `[Identity]` trên cùng một giao dịch SQL nguyên tử.
+   - Đổi trạng thái học viên (`Đang học`, `Bảo lưu`, `Thôi học`, `Đã tốt nghiệp`) lưu ngày hiệu lực + lý do bắt buộc vào `StudentStatusHistories` và `AuditLogs` (`FR-DATA-003`).
+   - Phân công / thay đổi Chủ nhiệm lưu lịch sử không chồng lấn thời gian và tự động cấp/thu hồi vai trò `CHU_NHIEM` + `DataScopeType.Class` trong `[Identity]`.
+   - Áp dụng Soft Delete có kiểm tra ràng buộc (chặn xóa Khoa đang có Giảng viên, chặn xóa Lớp đang có Học viên) và tuyệt đối không cung cấp import Excel hàng loạt cho danh mục (`SRS Mục 6`).
+3. **Ba màn hình Giao diện Nghiệp vụ trên Blazor Interactive Server:**
+   - `/nhan-su/khoa-va-giang-vien`: Quản lý Khoa, Cán bộ nghiệp vụ và Giảng viên (giới hạn `KHOA` chỉ thấy/thao tác trong Khoa mình, `GIANG_VIEN` xem hồ sơ mình).
+   - `/nhan-su/lop-va-chu-nhiem`: Quản lý Lớp `PLATOON`/`CUSTOM`, thêm/kết thúc thành viên lớp `CUSTOM`, phân công/đổi Chủ nhiệm và xem toàn bộ lịch sử Membership & Chủ nhiệm.
+   - `/nhan-su/hoc-vien`: Quản lý hồ sơ Học viên, đổi trạng thái có ngày/lý do, chuyển lớp `PLATOON` và xem chi tiết toàn bộ lịch sử trạng thái/lớp (tôn trọng `Data Scope`: `PQLHV`/`QLDT`/`BGD` toàn trường, `CHU_NHIEM` theo lớp được giao, `HOC_VIEN` chỉ xem hồ sơ chính mình, `ADMIN` không có quyền mặc định).
+4. **Development Demo Seed Data (`PersonnelDemoSeeder`):**
+   - Khởi tạo nhất quán ở môi trường `Development` (không chạy ở `Production`): 3 Khoa, 2 lớp `PLATOON` (`B1-D48`, `B2-D48`), 2 lớp `CUSTOM` Tiếng Anh, 7 Cán bộ, 4 Giảng viên, 2 Phân công Chủ nhiệm và 8 Học viên liên kết trực tiếp với các tài khoản demo của Slice 1.
 
 ---
 
-## 3. Hướng dẫn Demo & Kiểm tra Slice 1
-1. Chạy bộ test tự động: `dotnet test QuanLyThi_ASET.sln` (`55/55 Passed`).
-2. Chạy ứng dụng: `dotnet run --project QuanLyThi_ASET.Web`:
-   - Truy cập `/dang-nhap` (môi trường Development đã seed sẵn 9 tài khoản mẫu, mật khẩu `Aset@2026`: `admin`, `bgd_demo`, `qldt_demo`, `pqlhv_demo`, `khoa_cntt`, `chunhiem_b1`, `giangvien_01`, `coithi_01`, `hocvien_01`).
-   - Đăng nhập bằng `admin` để kiểm tra `/quan-tri/tai-khoan`, `/quan-tri/vai-tro-quyen`, `/he-thong/trang-thai`.
-   - Đăng nhập bằng `khoa_cntt` hoặc `chunhiem_b1` để kiểm chứng danh sách tài khoản tự động giới hạn trong đúng Khoa CNTT hoặc Trung đội B1-D48.
-   - Vào `/ho-so-ca-nhan` và `/ho-so-ca-nhan/lich-su` để thử cập nhật SĐT, đổi mật khẩu, xem lịch sử hoạt động cá nhân và thu hồi phiên đăng nhập.
+## 3. Hướng dẫn Demo & Kiểm tra Slice 2
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (`63/63 Passed`).
+2. Chạy `dotnet run --project QuanLyThi_ASET.Web`:
+   - Đăng nhập `pqlhv_demo` (`Aset@2026`) → vào `/nhan-su/hoc-vien` thử tiếp nhận học viên mới, đổi trạng thái sang `Bảo lưu`, chuyển lớp từ `B1-D48` sang `B2-D48` và bấm **"Lịch sử"** để xem vết lưu lại; vào `/nhan-su/lop-va-chu-nhiem` tạo lớp `CUSTOM` không nhập mã (kiểm tra tự sinh mã) và đổi Chủ nhiệm.
+   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/nhan-su/hoc-vien` kiểm chứng chỉ thấy học viên thuộc `B1-D48`.
+   - Đăng nhập `khoa_cntt` (`Aset@2026`) → vào `/nhan-su/khoa-va-giang-vien` kiểm chứng chỉ quản lý được giảng viên thuộc `Khoa Công nghệ thông tin và ATTT`.
+   - Đăng nhập `hocvien_01` (`Aset@2026`) → vào `/nhan-su/hoc-vien` kiểm chứng chỉ thấy duy nhất hồ sơ và lịch sử của chính mình (`HV480001`).

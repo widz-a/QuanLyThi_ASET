@@ -55,8 +55,9 @@ dotnet build QuanLyThi_ASET.sln --no-restore
 dotnet ef database update --context AuditDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context NotificationDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context IdentityDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
+dotnet ef database update --context PersonnelDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 ```
-*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 35 quyền + `BusinessConfigurations`, và chỉ tạo 9 tài khoản mẫu khi chạy ở môi trường `Development`).*
+*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 38 quyền + `BusinessConfigurations`, và chỉ tạo dữ liệu mẫu [9 tài khoản, 3 Khoa, 4 Lớp, 4 Giảng viên, 8 Học viên] khi chạy ở môi trường `Development`).*
 
 ### Chạy ứng dụng và Kiểm thử
 ```powershell
@@ -68,6 +69,9 @@ dotnet run --project QuanLyThi_ASET.Web
 ```
 - Đăng nhập (Static SSR): `/dang-nhap` (Mật khẩu mẫu ở `Development`: `Aset@2026` cho `admin`, `bgd_demo`, `qldt_demo`, `pqlhv_demo`, `khoa_cntt`, `chunhiem_b1`, `giangvien_01`, `coithi_01`, `hocvien_01`)
 - Khởi tạo Admin lần đầu (chỉ mở khi chưa có `ADMIN`): `/khoi-tao-admin`
+- Hồ sơ Học viên, Trạng thái & Chuyển lớp: `/nhan-su/hoc-vien`
+- Quản lý Lớp (`PLATOON`/`CUSTOM`), Membership & Chủ nhiệm: `/nhan-su/lop-va-chu-nhiem`
+- Quản lý Khoa, Cán bộ & Giảng viên: `/nhan-su/khoa-va-giang-vien`
 - Hồ sơ, đổi mật khẩu & thu hồi phiên đăng nhập: `/ho-so-ca-nhan`
 - Lịch sử hoạt động cá nhân: `/ho-so-ca-nhan/lich-su`
 - Quản lý tài khoản & Data Scope theo đơn vị: `/quan-tri/tai-khoan`

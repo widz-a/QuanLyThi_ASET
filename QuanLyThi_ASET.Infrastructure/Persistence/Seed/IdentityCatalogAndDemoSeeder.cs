@@ -39,6 +39,8 @@ public static class IdentityCatalogAndDemoSeeder
         var existingPermissions = await identityDb.Permissions
             .ToDictionaryAsync(p => p.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
+        var newlyCreatedPermissionCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var def in PermissionCatalog.AllDefinitions)
         {
             if (!existingPermissions.TryGetValue(def.Code, out var existing))
@@ -46,6 +48,7 @@ public static class IdentityCatalogAndDemoSeeder
                 var created = Permission.Create(def.Code, def.DisplayName, def.ModuleGroup, def.Description);
                 identityDb.Permissions.Add(created);
                 existingPermissions[def.Code] = created;
+                newlyCreatedPermissionCodes.Add(def.Code);
             }
             else
             {
@@ -83,27 +86,31 @@ public static class IdentityCatalogAndDemoSeeder
 
         await identityDb.SaveChangesAsync(cancellationToken);
 
-        // 3. Seed baseline RolePermissions for newly created roles (or roles with 0 permissions) so custom edits aren't overwritten
-        var rolesWithPerms = (await identityDb.RolePermissions
-            .Select(rp => rp.RoleId)
-            .Distinct()
+        // 3. Seed baseline RolePermissions for newly created roles AND grant any newly introduced permissions on slice upgrades
+        var existingRolePermPairs = (await identityDb.RolePermissions
+            .Select(rp => new { rp.RoleId, rp.PermissionId })
             .ToListAsync(cancellationToken))
+            .Select(x => (x.RoleId, x.PermissionId))
             .ToHashSet();
+
+        var rolesWithPerms = existingRolePermPairs.Select(x => x.RoleId).ToHashSet();
 
         bool addedRolePerms = false;
         foreach (var meta in SystemRoles.Metadata)
         {
             var role = existingRoles[meta.Code];
-            if (newlyCreatedRoleIds.Contains(role.Id) || !rolesWithPerms.Contains(role.Id))
+            var isNewOrEmptyRole = newlyCreatedRoleIds.Contains(role.Id) || !rolesWithPerms.Contains(role.Id);
+            var defaultCodes = PermissionCatalog.GetDefaultPermissionsForRole(meta.Code);
+
+            foreach (var code in defaultCodes)
             {
-                var defaultCodes = PermissionCatalog.GetDefaultPermissionsForRole(meta.Code);
-                foreach (var code in defaultCodes)
+                if ((isNewOrEmptyRole || newlyCreatedPermissionCodes.Contains(code))
+                    && existingPermissions.TryGetValue(code, out var perm)
+                    && !existingRolePermPairs.Contains((role.Id, perm.Id)))
                 {
-                    if (existingPermissions.TryGetValue(code, out var perm))
-                    {
-                        identityDb.RolePermissions.Add(RolePermission.Create(role.Id, perm.Id, now, "system-seed"));
-                        addedRolePerms = true;
-                    }
+                    identityDb.RolePermissions.Add(RolePermission.Create(role.Id, perm.Id, now, "system-seed"));
+                    existingRolePermPairs.Add((role.Id, perm.Id));
+                    addedRolePerms = true;
                 }
             }
         }

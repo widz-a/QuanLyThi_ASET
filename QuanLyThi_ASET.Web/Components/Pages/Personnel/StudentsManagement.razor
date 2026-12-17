@@ -1,0 +1,710 @@
+@page "/nhan-su/hoc-vien"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Hồ sơ &amp; Trạng thái Học viên – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Hồ sơ Học viên, Trạng thái &amp; Biên chế Lớp</h1>
+        <p class="aset-page-subtitle">
+            Quản lý trực tiếp trong ứng dụng (không import Excel danh mục theo SRS mục 6); lưu đầy đủ lịch sử trạng thái và chuyển lớp (FR-DATA-001..007)
+        </p>
+    </div>
+
+    @if (_canManageStudents)
+    {
+        <RadzenButton Text="@(_activeMode == "CREATE" ? "Đóng biểu mẫu" : "Thêm Hồ sơ Học viên")"
+                      Icon="@(_activeMode == "CREATE" ? "close" : "person_add")"
+                      ButtonStyle="@(_activeMode == "CREATE" ? ButtonStyle.Light : ButtonStyle.Primary)"
+                      Click="@ToggleCreateStudentForm" />
+    }
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Create / Edit Student Profile Panel -->
+@if (_canManageStudents && _activeMode is "CREATE" or "EDIT")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            @(_activeMode == "CREATE" ? "Tiếp nhận Hồ sơ Học viên mới" : $"Cập nhật Hồ sơ Học viên ({_formCode})")
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            @if (_activeMode == "CREATE")
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã học viên *</label>
+                    <RadzenTextBox @bind-Value="_formCode" Style="width: 100%;" Placeholder="Ví dụ: HV480025" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lớp quản lý / Trung đội (PLATOON) *</label>
+                    <RadzenDropDown TValue="Guid"
+                                    Data="@_platoonClasses"
+                                    TextProperty="Name"
+                                    ValueProperty="Id"
+                                    @bind-Value="_formPlatoonId"
+                                    Style="width: 100%;" />
+                </div>
+            }
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Họ và tên *</label>
+                <RadzenTextBox @bind-Value="_formFullName" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày sinh *</label>
+                <RadzenDatePicker TValue="DateTime"
+                                  @bind-Value="_formDobDateTime"
+                                  DateFormat="dd/MM/yyyy"
+                                  Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giới tính *</label>
+                <RadzenDropDown TValue="Gender" Data="@_genders" @bind-Value="_formGender" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Quê quán *</label>
+                <RadzenTextBox @bind-Value="_formHometown" Style="width: 100%;" Placeholder="Tỉnh / Thành phố" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Số điện thoại (tùy chọn)</label>
+                <RadzenTextBox @bind-Value="_formPhone" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Email (tùy chọn)</label>
+                <RadzenTextBox @bind-Value="_formEmail" Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu Hồ sơ Học viên"
+                          Icon="save"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@SaveStudentProfileAsync" />
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _activeMode = null)" />
+        </div>
+    </div>
+}
+
+<!-- Change Status or Transfer Platoon Panel -->
+@if (_canManageStudents && _targetStudent is not null && _activeMode is "STATUS" or "TRANSFER")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-gold-500);">
+        @if (_activeMode == "STATUS")
+        {
+            <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+                Đổi trạng thái học tập – @_targetStudent.FullName (<code>@_targetStudent.StudentCode</code>)
+            </h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trạng thái mới *</label>
+                    <RadzenDropDown TValue="StudentStatus" Data="@_statuses" @bind-Value="_newStatus" Style="width: 100%;" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày hiệu lực *</label>
+                    <RadzenDatePicker TValue="DateTime" @bind-Value="_statusEffectiveDateTime" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Căn cứ / Lý do thay đổi (FR-DATA-003) *</label>
+                    <RadzenTextBox @bind-Value="_actionReason" Style="width: 100%;" Placeholder="Quyết định bảo lưu/tốt nghiệp số..." />
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <RadzenButton Text="Xác nhận đổi trạng thái"
+                              Icon="published_with_changes"
+                              ButtonStyle="ButtonStyle.Primary"
+                              Disabled="@_isBusy"
+                              Click="@SubmitChangeStatusAsync" />
+                <RadzenButton Text="Đóng" ButtonStyle="ButtonStyle.Light" Click="@(() => _activeMode = null)" />
+            </div>
+        }
+        else if (_activeMode == "TRANSFER")
+        {
+            <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+                Chuyển lớp quản lý (PLATOON) – @_targetStudent.FullName (Hiện tại: <code>@_targetStudent.CurrentPlatoonCode</code>)
+            </h2>
+            <p style="margin: 0 0 12px; font-size: 13px; color: var(--aset-text-secondary);">
+                Chuyển lớp có hiệu lực ngay, bảo toàn toàn bộ lịch sử lớp cũ và không tự động xóa học viên khỏi các học phần đã mở trước đó (FR-ACA-006).
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trung đội / Lớp PLATOON chuyển đến *</label>
+                    <RadzenDropDown TValue="Guid"
+                                    Data="@_platoonClasses.Where(c => c.Id != _targetStudent.CurrentPlatoonClassId)"
+                                    TextProperty="Name"
+                                    ValueProperty="Id"
+                                    @bind-Value="_transferTargetPlatoonId"
+                                    Style="width: 100%;" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Quyết định / Lý do chuyển lớp *</label>
+                    <RadzenTextBox @bind-Value="_actionReason" Style="width: 100%;" Placeholder="Điều động biên chế..." />
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <RadzenButton Text="Thực hiện chuyển lớp"
+                              Icon="swap_horiz"
+                              ButtonStyle="ButtonStyle.Primary"
+                              Disabled="@_isBusy"
+                              Click="@SubmitTransferPlatoonAsync" />
+                <RadzenButton Text="Đóng" ButtonStyle="ButtonStyle.Light" Click="@(() => _activeMode = null)" />
+            </div>
+        }
+    </div>
+}
+
+<!-- Filters -->
+<div class="aset-card" style="margin-bottom: 16px;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
+        <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tìm kiếm học viên</label>
+            <RadzenTextBox @bind-Value="_searchTerm" Style="width: 100%;" Placeholder="Mã HV, họ tên, quê quán, email..." />
+        </div>
+        @if (_availableClasses.Count > 0)
+        {
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lọc theo Lớp</label>
+                <RadzenDropDown TValue="Guid?"
+                                Data="@_availableClasses"
+                                TextProperty="Name"
+                                ValueProperty="Id"
+                                @bind-Value="_classFilter"
+                                AllowClear="true"
+                                Placeholder="Tất cả lớp trong phạm vi"
+                                Style="width: 100%;" />
+            </div>
+        }
+        <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trạng thái học tập</label>
+            <RadzenDropDown TValue="StudentStatus?"
+                            Data="@_statusFilterOptions"
+                            @bind-Value="_statusFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả trạng thái"
+                            Style="width: 100%;" />
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <RadzenButton Text="Tìm kiếm" Icon="search" ButtonStyle="ButtonStyle.Primary" Click="@ReloadStudentsFirstPageAsync" />
+            <RadzenButton Text="Đặt lại" Icon="clear" ButtonStyle="ButtonStyle.Light" Click="@ResetFiltersAsync" />
+        </div>
+    </div>
+</div>
+
+<!-- Students DataGrid -->
+<div class="aset-card" style="margin-bottom: 20px;">
+    <RadzenDataGrid @ref="_studentsGrid"
+                    Data="@_students"
+                    Count="@_totalStudents"
+                    LoadData="@OnLoadStudentsAsync"
+                    IsLoading="@_isLoading"
+                    TItem="StudentListItemDto"
+                    AllowPaging="true"
+                    PageSize="15"
+                    ShowPagingSummary="true"
+                    PagingSummaryFormat="Trang {0}/{1} (Tổng {2} học viên)"
+                    EmptyText="Không có hồ sơ học viên nào phù hợp.">
+        <Columns>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Property="StudentCode" Title="Mã HV" Width="120px">
+                <Template Context="s"><code>@s.StudentCode</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Property="FullName" Title="Họ và tên" Width="195px" />
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Ngày sinh" Width="115px">
+                <Template Context="s">@s.DateOfBirth.ToString("dd/MM/yyyy")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Giới tính" Width="90px">
+                <Template Context="s">@s.Gender.ToVietnamese()</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Property="Hometown" Title="Quê quán" Width="135px" />
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Trung đội (PLATOON)" Width="140px">
+                <Template Context="s"><code>@s.CurrentPlatoonCode</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Lớp CUSTOM" Width="150px">
+                <Template Context="s">
+                    @if (s.ActiveCustomClassCodes.Count == 0)
+                    {
+                        <span style="color: var(--aset-text-secondary);">—</span>
+                    }
+                    else
+                    {
+                        <span>@string.Join(", ", s.ActiveCustomClassCodes)</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Trạng thái" Width="135px">
+                <Template Context="s">
+                    @if (s.Status == StudentStatus.Studying)
+                    {
+                        <span class="aset-badge aset-badge-success">@s.Status.ToVietnamese()</span>
+                    }
+                    else if (s.Status == StudentStatus.OnLeave)
+                    {
+                        <span class="aset-badge aset-badge-warning">@s.Status.ToVietnamese()</span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-danger">@s.Status.ToVietnamese()</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Thao tác" Width="285px">
+                <Template Context="s">
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <RadzenButton Text="Lịch sử"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Light"
+                                      Click="@(() => ViewStudentDetailAsync(s.Id))" />
+                        @if (_canManageStudents)
+                        {
+                            <RadzenButton Text="Sửa"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Secondary"
+                                          Click="@(() => OpenEditStudentForm(s))" />
+                            <RadzenButton Text="Trạng thái"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Warning"
+                                          Click="@(() => OpenStatusModal(s))" />
+                            <RadzenButton Text="Chuyển lớp"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Primary"
+                                          Click="@(() => OpenTransferModal(s))" />
+                        }
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+<!-- Student Full History Drawer -->
+@if (_selectedDetail is not null)
+{
+    <div class="aset-card" style="border-top: 4px solid var(--aset-navy-800);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <div>
+                <h2 style="margin: 0; font-size: 17.5px; color: var(--aset-navy-900);">
+                    Hồ sơ &amp; Lịch sử Học viên: @_selectedDetail.Profile.FullName (<code>@_selectedDetail.Profile.StudentCode</code>)
+                </h2>
+                <p style="margin: 3px 0 0; font-size: 13px; color: var(--aset-text-secondary);">
+                    Ngày sinh: @_selectedDetail.Profile.DateOfBirth.ToString("dd/MM/yyyy") ·
+                    Quê quán: @_selectedDetail.Profile.Hometown ·
+                    Email: @(_selectedDetail.Profile.Email ?? "Chưa cập nhật") ·
+                    SĐT: @(_selectedDetail.Profile.PhoneNumber ?? "Chưa cập nhật")
+                </p>
+            </div>
+
+            <RadzenButton Text="Đóng lịch sử" Icon="close" ButtonStyle="ButtonStyle.Light" Click="@(() => _selectedDetail = null)" />
+        </div>
+
+        <h3 style="margin: 0 0 8px; font-size: 15px; color: var(--aset-navy-900);">
+            1. Lịch sử Thay đổi Trạng thái Học tập (@_selectedDetail.StatusHistories.Count)
+        </h3>
+        <RadzenDataGrid Data="@_selectedDetail.StatusHistories"
+                        TItem="StudentStatusHistoryItemDto"
+                        Style="margin-bottom: 18px;"
+                        EmptyText="Chưa có lịch sử trạng thái.">
+            <Columns>
+                <RadzenDataGridColumn TItem="StudentStatusHistoryItemDto" Title="Ngày hiệu lực" Width="135px">
+                    <Template Context="h">@h.EffectiveDate.ToString("dd/MM/yyyy")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentStatusHistoryItemDto" Title="Trạng thái trước" Width="150px">
+                    <Template Context="h">@(h.PreviousStatus?.ToVietnamese() ?? "Khởi tạo mới")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentStatusHistoryItemDto" Title="Trạng thái mới" Width="150px">
+                    <Template Context="h"><strong>@h.NewStatus.ToVietnamese()</strong></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentStatusHistoryItemDto" Property="Reason" Title="Lý do / Quyết định" />
+                <RadzenDataGridColumn TItem="StudentStatusHistoryItemDto" Property="ChangedBy" Title="Người cập nhật" Width="150px" />
+                <RadzenDataGridColumn TItem="StudentStatusHistoryItemDto" Title="Thời điểm lưu" Width="155px">
+                    <Template Context="h">@BusinessTime.FormatDateTime(h.ChangedAt)</Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+
+        <h3 style="margin: 0 0 8px; font-size: 15px; color: var(--aset-navy-900);">
+            2. Lịch sử Tham gia Lớp PLATOON &amp; CUSTOM (@_selectedDetail.ClassMemberships.Count)
+        </h3>
+        <RadzenDataGrid Data="@_selectedDetail.ClassMemberships"
+                        TItem="ClassMemberHistoryItemDto"
+                        EmptyText="Chưa có lịch sử thành viên lớp.">
+            <Columns>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Property="ClassCode" Title="Mã lớp" Width="130px">
+                    <Template Context="m"><code>@m.ClassCode</code></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Property="ClassName" Title="Tên lớp" />
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Property="ClassType" Title="Loại lớp" Width="120px" />
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Bắt đầu" Width="155px">
+                    <Template Context="m">@BusinessTime.FormatDateTime(m.StartDate)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Kết thúc" Width="155px">
+                    <Template Context="m">
+                        @if (m.EndDate.HasValue)
+                        {
+                            <span>@BusinessTime.FormatDateTime(m.EndDate.Value)</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-success">Đang theo học</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Lý do">
+                    <Template Context="m">@(m.EndReason ?? m.Reason ?? "—")</Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private static readonly IReadOnlyList<Gender> _genders = Enum.GetValues<Gender>();
+    private static readonly IReadOnlyList<StudentStatus> _statuses = Enum.GetValues<StudentStatus>();
+    private static readonly IReadOnlyList<StudentStatus?> _statusFilterOptions =
+    [
+        StudentStatus.Studying,
+        StudentStatus.OnLeave,
+        StudentStatus.DroppedOut,
+        StudentStatus.Graduated
+    ];
+
+    private ActiveSessionValidationDto? _liveUser;
+    private RadzenDataGrid<StudentListItemDto>? _studentsGrid;
+    private IReadOnlyList<StudentListItemDto> _students = [];
+    private IReadOnlyList<SchoolClassListItemDto> _availableClasses = [];
+    private IReadOnlyList<SchoolClassListItemDto> _platoonClasses = [];
+    private int _totalStudents;
+    private StudentDetailDto? _selectedDetail;
+
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private bool _canManageStudents;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    private string? _searchTerm;
+    private Guid? _classFilter;
+    private StudentStatus? _statusFilter;
+
+    // Form & modal states
+    private string? _activeMode;
+    private StudentListItemDto? _targetStudent;
+    private Guid _editStudentId;
+    private string _formCode = string.Empty;
+    private string _formFullName = string.Empty;
+    private DateTime _formDobDateTime = new(2006, 1, 1);
+    private Gender _formGender = Gender.Male;
+    private string _formHometown = string.Empty;
+    private string? _formPhone;
+    private string? _formEmail;
+    private Guid _formPlatoonId;
+    private Guid? _formUserId;
+
+    private StudentStatus _newStatus = StudentStatus.OnLeave;
+    private DateTime _statusEffectiveDateTime = DateTime.Today;
+    private Guid _transferTargetPlatoonId;
+    private string _actionReason = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canManageStudents = _liveUser.Permissions.Contains(PermissionCatalog.Personnel.ManageStudents);
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Personnel.ViewClasses)
+            || _liveUser.Permissions.Contains(PermissionCatalog.Personnel.ManageClasses)
+            || _canManageStudents)
+        {
+            var classesRes = await Dispatcher.SendAsync(new GetClassesPagedQuery { PageIndex = 1, PageSize = 200, ActiveOnly = true });
+            if (classesRes.IsSuccess && classesRes.Value is not null)
+            {
+                _availableClasses = classesRes.Value.Items;
+                _platoonClasses = _availableClasses.Where(c => c.Type == ClassType.Platoon).ToList();
+                if (_platoonClasses.Count > 0)
+                {
+                    _formPlatoonId = _platoonClasses[0].Id;
+                }
+            }
+        }
+
+        await FetchStudentsPageAsync(1, 15);
+    }
+
+    private void ToggleCreateStudentForm()
+    {
+        if (_activeMode == "CREATE")
+        {
+            _activeMode = null;
+            return;
+        }
+
+        _activeMode = "CREATE";
+        _formCode = string.Empty;
+        _formFullName = string.Empty;
+        _formDobDateTime = new DateTime(2006, 1, 1);
+        _formGender = Gender.Male;
+        _formHometown = string.Empty;
+        _formPhone = null;
+        _formEmail = null;
+        _formUserId = null;
+        if (_platoonClasses.Count > 0)
+        {
+            _formPlatoonId = _platoonClasses[0].Id;
+        }
+        _error = null;
+    }
+
+    private void OpenEditStudentForm(StudentListItemDto student)
+    {
+        _activeMode = "EDIT";
+        _editStudentId = student.Id;
+        _formCode = student.StudentCode;
+        _formFullName = student.FullName;
+        _formDobDateTime = student.DateOfBirth.ToDateTime(TimeOnly.MinValue);
+        _formGender = student.Gender;
+        _formHometown = student.Hometown;
+        _formPhone = student.PhoneNumber;
+        _formEmail = student.Email;
+        _formUserId = student.UserId;
+        _error = null;
+    }
+
+    private void OpenStatusModal(StudentListItemDto student)
+    {
+        _targetStudent = student;
+        _activeMode = "STATUS";
+        _newStatus = student.Status == StudentStatus.Studying ? StudentStatus.OnLeave : StudentStatus.Studying;
+        _statusEffectiveDateTime = DateTime.Today;
+        _actionReason = string.Empty;
+        _error = null;
+    }
+
+    private void OpenTransferModal(StudentListItemDto student)
+    {
+        _targetStudent = student;
+        _activeMode = "TRANSFER";
+        _transferTargetPlatoonId = _platoonClasses
+            .FirstOrDefault(c => c.Id != student.CurrentPlatoonClassId)?.Id ?? Guid.Empty;
+        _actionReason = string.Empty;
+        _error = null;
+    }
+
+    private async Task SaveStudentProfileAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var dob = DateOnly.FromDateTime(_formDobDateTime);
+
+        if (_activeMode == "CREATE")
+        {
+            var outcome = await Dispatcher.SendAsync(new CreateStudentCommand(
+                _formCode,
+                _formFullName,
+                dob,
+                _formGender,
+                _formHometown,
+                _formPhone,
+                _formEmail,
+                _formPlatoonId));
+
+            if (outcome.IsSuccess)
+            {
+                _successMessage = $"Đã tạo hồ sơ học viên '{_formFullName}' ({_formCode}) và ghi nhận biên chế trung đội.";
+                _activeMode = null;
+                await ReloadStudentsFirstPageAsync();
+            }
+            else
+            {
+                _error = outcome.Error;
+            }
+        }
+        else
+        {
+            var outcome = await Dispatcher.SendAsync(new UpdateStudentProfileCommand(
+                _editStudentId,
+                _formFullName,
+                dob,
+                _formGender,
+                _formHometown,
+                _formPhone,
+                _formEmail,
+                _formUserId));
+
+            if (outcome.IsSuccess)
+            {
+                _successMessage = $"Đã cập nhật hồ sơ học viên '{_formFullName}'.";
+                _activeMode = null;
+                await ReloadStudentsFirstPageAsync();
+            }
+            else
+            {
+                _error = outcome.Error;
+            }
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task SubmitChangeStatusAsync()
+    {
+        if (_targetStudent is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new ChangeStudentStatusCommand(
+            _targetStudent.Id,
+            _newStatus,
+            DateOnly.FromDateTime(_statusEffectiveDateTime),
+            _actionReason));
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = $"Đã chuyển trạng thái học viên '{_targetStudent.FullName}' sang '{_newStatus.ToVietnamese()}' và lưu lịch sử.";
+            var keepId = _targetStudent.Id;
+            _activeMode = null;
+            await ReloadStudentsFirstPageAsync();
+            if (_selectedDetail?.Profile.Id == keepId)
+            {
+                await ViewStudentDetailAsync(keepId);
+            }
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task SubmitTransferPlatoonAsync()
+    {
+        if (_targetStudent is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new TransferStudentPlatoonCommand(
+            _targetStudent.Id,
+            _transferTargetPlatoonId,
+            _actionReason));
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = $"Đã chuyển lớp quản lý (PLATOON) cho học viên '{_targetStudent.FullName}' và bảo toàn lịch sử lớp cũ.";
+            var keepId = _targetStudent.Id;
+            _activeMode = null;
+            await ReloadStudentsFirstPageAsync();
+            if (_selectedDetail?.Profile.Id == keepId)
+            {
+                await ViewStudentDetailAsync(keepId);
+            }
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task ViewStudentDetailAsync(Guid studentId)
+    {
+        _error = null;
+        var outcome = await Dispatcher.SendAsync(new GetStudentDetailQuery(studentId));
+        if (outcome.IsSuccess)
+        {
+            _selectedDetail = outcome.Value;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+    }
+
+    private async Task OnLoadStudentsAsync(LoadDataArgs args)
+    {
+        var pageSize = args.Top ?? 15;
+        var pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchStudentsPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task ReloadStudentsFirstPageAsync()
+    {
+        if (_studentsGrid is not null)
+        {
+            await _studentsGrid.FirstPage(true);
+        }
+        else
+        {
+            await FetchStudentsPageAsync(1, 15);
+        }
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _searchTerm = null;
+        _classFilter = null;
+        _statusFilter = null;
+        await ReloadStudentsFirstPageAsync();
+    }
+
+    private async Task FetchStudentsPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        var outcome = await Dispatcher.SendAsync(new GetStudentsPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SearchTerm = _searchTerm,
+            ClassIdFilter = _classFilter,
+            StatusFilter = _statusFilter
+        });
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _students = outcome.Value.Items;
+            _totalStudents = outcome.Value.TotalCount;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+}

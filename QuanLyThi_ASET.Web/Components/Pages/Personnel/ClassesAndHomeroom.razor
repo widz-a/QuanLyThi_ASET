@@ -1,0 +1,640 @@
+@page "/nhan-su/lop-va-chu-nhiem"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Lớp, Membership &amp; Chủ nhiệm – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Quản lý Lớp (PLATOON / CUSTOM), Thành viên &amp; Chủ nhiệm</h1>
+        <p class="aset-page-subtitle">
+            Danh mục lớp thống nhất, lưu toàn bộ lịch sử membership và lịch sử phân công chủ nhiệm (FR-DATA-005..009)
+        </p>
+    </div>
+
+    @if (_canManageClasses)
+    {
+        <RadzenButton Text="@(_showCreateClass ? "Đóng biểu mẫu" : "Tạo Lớp mới")"
+                      Icon="@(_showCreateClass ? "close" : "add")"
+                      ButtonStyle="@(_showCreateClass ? ButtonStyle.Light : ButtonStyle.Primary)"
+                      Click="@(() => _showCreateClass = !_showCreateClass)" />
+    }
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Create Class Form -->
+@if (_showCreateClass && _canManageClasses)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            Tạo Lớp mới (Trung đội PLATOON hoặc Lớp chuyên đề CUSTOM)
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Loại lớp *</label>
+                <RadzenDropDown TValue="ClassType" Data="@_classTypes" @bind-Value="_newType" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã lớp (để trống để tự sinh theo FR-DATA-009)</label>
+                <RadzenTextBox @bind-Value="_newCode" Style="width: 100%;" Placeholder="Ví dụ: B3-D48 hoặc để trống" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tên lớp *</label>
+                <RadzenTextBox @bind-Value="_newName" Style="width: 100%;" Placeholder="Trung đội B3 - Khóa D48..." />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Khóa / Niên khóa</label>
+                <RadzenTextBox @bind-Value="_newCohort" Style="width: 100%;" Placeholder="Khóa D48" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ghi chú</label>
+                <RadzenTextBox @bind-Value="_newDesc" Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu tạo Lớp"
+                          Icon="save"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@CreateClassAsync" />
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _showCreateClass = false)" />
+        </div>
+    </div>
+}
+
+<!-- Filter & Classes Grid -->
+<div class="aset-card" style="margin-bottom: 20px;">
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px;">
+        <div style="flex: 1; min-width: 220px;">
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tìm kiếm lớp</label>
+            <RadzenTextBox @bind-Value="_searchTerm" Style="width: 100%;" Placeholder="Mã lớp, tên lớp, khóa..." />
+        </div>
+        <div style="width: 240px;">
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Phân loại lớp</label>
+            <RadzenDropDown TValue="ClassType?"
+                            Data="@_classTypeFilterOptions"
+                            @bind-Value="_typeFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả (PLATOON & CUSTOM)"
+                            Style="width: 100%;" />
+        </div>
+        <RadzenButton Text="Lọc"
+                      Icon="search"
+                      ButtonStyle="ButtonStyle.Primary"
+                      Click="@ReloadClassesFirstPageAsync" />
+    </div>
+
+    <RadzenDataGrid @ref="_classesGrid"
+                    Data="@_classes"
+                    Count="@_totalClasses"
+                    LoadData="@OnLoadClassesAsync"
+                    IsLoading="@_isLoading"
+                    TItem="SchoolClassListItemDto"
+                    AllowPaging="true"
+                    PageSize="12"
+                    ShowPagingSummary="true"
+                    PagingSummaryFormat="Trang {0}/{1} (Tổng {2} lớp)"
+                    EmptyText="Không có lớp nào trong phạm vi hiển thị.">
+        <Columns>
+            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Property="Code" Title="Mã lớp" Width="135px">
+                <Template Context="c"><code>@c.Code</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Property="Name" Title="Tên lớp" />
+            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Title="Loại lớp" Width="135px">
+                <Template Context="c">
+                    @if (c.Type == ClassType.Platoon)
+                    {
+                        <span class="aset-badge aset-badge-success">PLATOON</span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-warning">CUSTOM</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Property="ActiveStudentsCount" Title="Quân số hiện tại" Width="140px" TextAlign="TextAlign.Center" />
+            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Title="Chủ nhiệm đương nhiệm" Width="220px">
+                <Template Context="c">
+                    @if (!string.IsNullOrWhiteSpace(c.ActiveHomeroomStaffName))
+                    {
+                        <span>@c.ActiveHomeroomStaffName (<code>@c.ActiveHomeroomStaffCode</code>)</span>
+                    }
+                    else
+                    {
+                        <span style="color: var(--aset-text-secondary);">Chưa phân công</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Title="Chi tiết &amp; Lịch sử" Width="170px" TextAlign="TextAlign.Center">
+                <Template Context="c">
+                    <RadzenButton Text="Chi tiết & Quản lý"
+                                  Icon="visibility"
+                                  Size="ButtonSize.ExtraSmall"
+                                  ButtonStyle="ButtonStyle.Secondary"
+                                  Click="@(() => LoadClassDetailAsync(c.Id))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+<!-- Class Detail, Homeroom Management & Membership History -->
+@if (_selectedDetail is not null)
+{
+    <div class="aset-card" style="border-top: 4px solid var(--aset-navy-800);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+            <div>
+                <h2 style="margin: 0; font-size: 18px; color: var(--aset-navy-900);">
+                    Chi tiết Lớp: @_selectedDetail.ClassInfo.Name (<code>@_selectedDetail.ClassInfo.Code</code> – @_selectedDetail.ClassInfo.Type)
+                </h2>
+                <p style="margin: 4px 0 0; font-size: 13px; color: var(--aset-text-secondary);">
+                    Quân số đang hiệu lực: <strong>@_selectedDetail.ActiveMembers.Count</strong> học viên ·
+                    Chủ nhiệm đương nhiệm: <strong>@(_selectedDetail.ClassInfo.ActiveHomeroomStaffName ?? "Chưa phân công")</strong>
+                </p>
+            </div>
+
+            <RadzenButton Text="Đóng chi tiết"
+                          Icon="close"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _selectedDetail = null)" />
+        </div>
+
+        <!-- Homeroom Assignment Action (PQLHV) -->
+        @if (_canManageHomeroom)
+        {
+            <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
+                <div style="font-weight: 700; font-size: 14px; color: var(--aset-navy-900); margin-bottom: 10px;">
+                    Phân công / Thay đổi Cán bộ Chủ nhiệm (1 chủ nhiệm/lớp tại một thời điểm – FR-DATA-008)
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end;">
+                    <div>
+                        <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Chọn Cán bộ chủ nhiệm *</label>
+                        <RadzenDropDown TValue="Guid"
+                                        Data="@_staffLookup"
+                                        TextProperty="FullName"
+                                        ValueProperty="Id"
+                                        @bind-Value="_selectedHomeroomStaffId"
+                                        AllowFiltering="true"
+                                        Placeholder="Chọn cán bộ..."
+                                        Style="width: 100%;" />
+                    </div>
+                    <div>
+                        <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Căn cứ / Lý do phân công *</label>
+                        <RadzenTextBox @bind-Value="_homeroomReason" Style="width: 100%;" Placeholder="Quyết định phân công số..." />
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <RadzenButton Text="Phân công Chủ nhiệm"
+                                      Icon="assignment_ind"
+                                      ButtonStyle="ButtonStyle.Primary"
+                                      Disabled="@_isBusy"
+                                      Click="@AssignHomeroomAsync" />
+                        @if (_selectedDetail.ClassInfo.ActiveHomeroomStaffId.HasValue)
+                        {
+                            <RadzenButton Text="Kết thúc hiện tại"
+                                          ButtonStyle="ButtonStyle.Danger"
+                                          Disabled="@_isBusy"
+                                          Click="@EndHomeroomAsync" />
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Add Student to CUSTOM Class Action (PQLHV) -->
+        @if (_canManageClasses && _selectedDetail.ClassInfo.Type == ClassType.Custom)
+        {
+            <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
+                <div style="font-weight: 700; font-size: 14px; color: var(--aset-navy-900); margin-bottom: 10px;">
+                    Bổ sung Học viên vào lớp chuyên đề CUSTOM (FR-DATA-006)
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end;">
+                    <div>
+                        <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Chọn Học viên *</label>
+                        <RadzenDropDown TValue="Guid"
+                                        Data="@_studentsLookup"
+                                        TextProperty="FullName"
+                                        ValueProperty="Id"
+                                        @bind-Value="_customEnrollStudentId"
+                                        AllowFiltering="true"
+                                        Placeholder="Tìm và chọn học viên..."
+                                        Style="width: 100%;" />
+                    </div>
+                    <div>
+                        <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Lý do xếp lớp / rút lớp</label>
+                        <RadzenTextBox @bind-Value="_customMembershipReason" Style="width: 100%;" Placeholder="Xếp nhóm ngoại ngữ..." />
+                    </div>
+                    <div>
+                        <RadzenButton Text="Thêm vào lớp CUSTOM"
+                                      Icon="person_add"
+                                      ButtonStyle="ButtonStyle.Primary"
+                                      Disabled="@_isBusy"
+                                      Click="@AddCustomClassMemberAsync" />
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Membership History Grid -->
+        <h3 style="margin: 0 0 10px; font-size: 15px; color: var(--aset-navy-900);">
+            1. Danh sách Thành viên &amp; Lịch sử Membership (@_selectedDetail.MembershipHistory.Count bản ghi)
+        </h3>
+        <RadzenDataGrid Data="@_selectedDetail.MembershipHistory"
+                        TItem="ClassMemberHistoryItemDto"
+                        AllowPaging="true"
+                        PageSize="10"
+                        Style="margin-bottom: 20px;"
+                        EmptyText="Chưa có học viên nào trong lịch sử lớp này.">
+            <Columns>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Property="StudentCode" Title="Mã HV" Width="125px">
+                    <Template Context="m"><code>@m.StudentCode</code></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Property="StudentFullName" Title="Họ và tên" Width="200px" />
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Trạng thái HV" Width="130px">
+                    <Template Context="m">@m.StudentStatus.ToVietnamese()</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Bắt đầu" Width="150px">
+                    <Template Context="m">@BusinessTime.FormatDateTime(m.StartDate)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Kết thúc" Width="150px">
+                    <Template Context="m">
+                        @if (m.EndDate.HasValue)
+                        {
+                            <span>@BusinessTime.FormatDateTime(m.EndDate.Value)</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-success">Đang hiệu lực</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Lý do / Ghi chú">
+                    <Template Context="m">@(m.EndReason ?? m.Reason ?? "—")</Template>
+                </RadzenDataGridColumn>
+                @if (_canManageClasses && _selectedDetail.ClassInfo.Type == ClassType.Custom)
+                {
+                    <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Thao tác" Width="115px" TextAlign="TextAlign.Center">
+                        <Template Context="m">
+                            @if (m.EndDate is null)
+                            {
+                                <RadzenButton Text="Kết thúc"
+                                              Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Danger"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => EndCustomMemberAsync(m.MembershipId))" />
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                }
+            </Columns>
+        </RadzenDataGrid>
+
+        <!-- Homeroom Assignment History Grid -->
+        <h3 style="margin: 0 0 10px; font-size: 15px; color: var(--aset-navy-900);">
+            2. Lịch sử Phân công Cán bộ Chủ nhiệm (@_selectedDetail.HomeroomHistory.Count bản ghi)
+        </h3>
+        <RadzenDataGrid Data="@_selectedDetail.HomeroomHistory"
+                        TItem="HomeroomHistoryItemDto"
+                        EmptyText="Lớp này chưa có lịch sử phân công chủ nhiệm.">
+            <Columns>
+                <RadzenDataGridColumn TItem="HomeroomHistoryItemDto" Property="StaffCode" Title="Mã CB" Width="130px">
+                    <Template Context="h"><code>@h.StaffCode</code></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="HomeroomHistoryItemDto" Property="StaffFullName" Title="Cán bộ Chủ nhiệm" Width="210px" />
+                <RadzenDataGridColumn TItem="HomeroomHistoryItemDto" Title="Từ thời điểm" Width="155px">
+                    <Template Context="h">@BusinessTime.FormatDateTime(h.StartAt)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="HomeroomHistoryItemDto" Title="Đến thời điểm" Width="155px">
+                    <Template Context="h">
+                        @if (h.EndAt.HasValue)
+                        {
+                            <span>@BusinessTime.FormatDateTime(h.EndAt.Value)</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-success">Đương nhiệm</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="HomeroomHistoryItemDto" Property="AssignedBy" Title="Người giao" Width="140px" />
+                <RadzenDataGridColumn TItem="HomeroomHistoryItemDto" Title="Căn cứ / Lý do">
+                    <Template Context="h">@(h.EndReason ?? h.Reason ?? "—")</Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private static readonly IReadOnlyList<ClassType> _classTypes = Enum.GetValues<ClassType>();
+    private static readonly IReadOnlyList<ClassType?> _classTypeFilterOptions = [ClassType.Platoon, ClassType.Custom];
+
+    private ActiveSessionValidationDto? _liveUser;
+    private RadzenDataGrid<SchoolClassListItemDto>? _classesGrid;
+    private IReadOnlyList<SchoolClassListItemDto> _classes = [];
+    private int _totalClasses;
+    private SchoolClassDetailDto? _selectedDetail;
+    private IReadOnlyList<StaffLookupItemDto> _staffLookup = [];
+    private IReadOnlyList<StudentListItemDto> _studentsLookup = [];
+
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private bool _canManageClasses;
+    private bool _canManageHomeroom;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    private string? _searchTerm;
+    private ClassType? _typeFilter;
+
+    // Create Class state
+    private bool _showCreateClass;
+    private ClassType _newType = ClassType.Platoon;
+    private string? _newCode;
+    private string _newName = string.Empty;
+    private string? _newCohort = "Khóa D48";
+    private string? _newDesc;
+
+    // Homeroom & Custom Membership state
+    private Guid _selectedHomeroomStaffId;
+    private string _homeroomReason = string.Empty;
+    private Guid _customEnrollStudentId;
+    private string _customMembershipReason = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canManageClasses = _liveUser.Permissions.Contains(PermissionCatalog.Personnel.ManageClasses);
+        _canManageHomeroom = _liveUser.Permissions.Contains(PermissionCatalog.Personnel.ManageHomeroom);
+
+        await FetchClassesPageAsync(1, 12);
+
+        if (_canManageHomeroom)
+        {
+            var staffRes = await Dispatcher.SendAsync(new GetStaffLookupQuery(null, true));
+            if (staffRes.IsSuccess && staffRes.Value is not null)
+            {
+                _staffLookup = staffRes.Value;
+                if (_staffLookup.Count > 0)
+                {
+                    _selectedHomeroomStaffId = _staffLookup[0].Id;
+                }
+            }
+        }
+
+        if (_canManageClasses)
+        {
+            var stuRes = await Dispatcher.SendAsync(new GetStudentsPagedQuery { PageIndex = 1, PageSize = 200 });
+            if (stuRes.IsSuccess && stuRes.Value is not null)
+            {
+                _studentsLookup = stuRes.Value.Items;
+                if (_studentsLookup.Count > 0)
+                {
+                    _customEnrollStudentId = _studentsLookup[0].Id;
+                }
+            }
+        }
+    }
+
+    private async Task CreateClassAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new CreateClassCommand(
+            _newCode,
+            _newName,
+            _newType,
+            _newCohort,
+            _newDesc));
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = $"Đã tạo lớp '{_newName}' thành công.";
+            _showCreateClass = false;
+            _newCode = null;
+            _newName = string.Empty;
+            _newDesc = null;
+            await ReloadClassesFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task LoadClassDetailAsync(Guid classId)
+    {
+        _error = null;
+        var outcome = await Dispatcher.SendAsync(new GetClassDetailQuery(classId));
+        if (outcome.IsSuccess)
+        {
+            _selectedDetail = outcome.Value;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+    }
+
+    private async Task AssignHomeroomAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new AssignHomeroomTeacherCommand(
+            _selectedDetail.ClassInfo.Id,
+            _selectedHomeroomStaffId,
+            _homeroomReason));
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã phân công chủ nhiệm, lưu lịch sử và đồng bộ phạm vi dữ liệu tài khoản.";
+            _homeroomReason = string.Empty;
+            await LoadClassDetailAsync(_selectedDetail.ClassInfo.Id);
+            await ReloadClassesFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task EndHomeroomAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var reason = string.IsNullOrWhiteSpace(_homeroomReason)
+            ? "Kết thúc nhiệm kỳ phân công chủ nhiệm"
+            : _homeroomReason;
+
+        var outcome = await Dispatcher.SendAsync(new EndHomeroomAssignmentCommand(
+            _selectedDetail.ClassInfo.Id,
+            reason));
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã kết thúc phân công chủ nhiệm hiện tại và lưu lịch sử.";
+            _homeroomReason = string.Empty;
+            await LoadClassDetailAsync(_selectedDetail.ClassInfo.Id);
+            await ReloadClassesFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task AddCustomClassMemberAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new AddStudentToCustomClassCommand(
+            _selectedDetail.ClassInfo.Id,
+            _customEnrollStudentId,
+            _customMembershipReason));
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã bổ sung học viên vào lớp chuyên đề CUSTOM.";
+            _customMembershipReason = string.Empty;
+            await LoadClassDetailAsync(_selectedDetail.ClassInfo.Id);
+            await ReloadClassesFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task EndCustomMemberAsync(Guid membershipId)
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var reason = string.IsNullOrWhiteSpace(_customMembershipReason)
+            ? "Kết thúc tham gia lớp chuyên đề CUSTOM"
+            : _customMembershipReason;
+
+        var outcome = await Dispatcher.SendAsync(new EndCustomClassMembershipCommand(membershipId, reason));
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã kết thúc hiệu lực thành viên lớp CUSTOM và bảo toàn lịch sử.";
+            await LoadClassDetailAsync(_selectedDetail.ClassInfo.Id);
+            await ReloadClassesFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task OnLoadClassesAsync(LoadDataArgs args)
+    {
+        var pageSize = args.Top ?? 12;
+        var pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchClassesPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task ReloadClassesFirstPageAsync()
+    {
+        if (_classesGrid is not null)
+        {
+            await _classesGrid.FirstPage(true);
+        }
+        else
+        {
+            await FetchClassesPageAsync(1, 12);
+        }
+    }
+
+    private async Task FetchClassesPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        var outcome = await Dispatcher.SendAsync(new GetClassesPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SearchTerm = _searchTerm,
+            TypeFilter = _typeFilter
+        });
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _classes = outcome.Value.Items;
+            _totalClasses = outcome.Value.TotalCount;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+}

@@ -117,8 +117,11 @@ public static class PermissionCatalog
     {
         public const string ViewStudents = "Personnel.Students.View";
         public const string ManageStudents = "Personnel.Students.Manage";
+        public const string ViewClasses = "Personnel.Classes.View";
         public const string ManageClasses = "Personnel.Classes.Manage";
         public const string ManageHomeroom = "Personnel.Homeroom.Manage";
+        public const string ViewFacultiesAndLecturers = "Personnel.Faculties.View";
+        public const string ManageFaculties = "Personnel.Faculties.Manage";
         public const string ManageFacultyLecturers = "Personnel.Lecturers.Manage";
     }
 
@@ -179,8 +182,11 @@ public static class PermissionCatalog
 
         new(Personnel.ViewStudents, "Xem hồ sơ học viên theo phạm vi", "Nhân sự & Học viên", "Tra cứu thông tin học viên theo Data Scope"),
         new(Personnel.ManageStudents, "Quản lý hồ sơ & trạng thái học viên", "Nhân sự & Học viên", "PQLHV tạo/cập nhật hồ sơ và trạng thái học viên"),
+        new(Personnel.ViewClasses, "Xem danh sách lớp & thành viên theo phạm vi", "Nhân sự & Học viên", "Xem danh mục lớp PLATOON/CUSTOM, membership và chủ nhiệm theo Data Scope"),
         new(Personnel.ManageClasses, "Quản lý lớp PLATOON/CUSTOM & membership", "Nhân sự & Học viên", "PQLHV quản lý danh mục lớp và chuyển lớp"),
         new(Personnel.ManageHomeroom, "Phân công chủ nhiệm lớp", "Nhân sự & Học viên", "PQLHV phân công và lưu lịch sử chủ nhiệm"),
+        new(Personnel.ViewFacultiesAndLecturers, "Xem thông tin Khoa & Giảng viên", "Nhân sự & Học viên", "Xem danh mục khoa và giảng viên theo phạm vi"),
+        new(Personnel.ManageFaculties, "Quản lý danh mục Khoa", "Nhân sự & Học viên", "Tạo và cập nhật danh mục Khoa"),
         new(Personnel.ManageFacultyLecturers, "Quản lý giảng viên thuộc Khoa", "Nhân sự & Học viên", "Khoa quản lý hồ sơ giảng viên của khoa mình"),
 
         new(Academic.ViewCatalog, "Xem danh mục học thuật & học phần", "Học thuật", "Xem năm học, học kỳ, môn học, học phần theo phạm vi"),
@@ -221,6 +227,8 @@ public static class PermissionCatalog
             Reporting.ViewDashboard,
             Reporting.ExportReports,
             Personnel.ViewStudents,
+            Personnel.ViewClasses,
+            Personnel.ViewFacultiesAndLecturers,
             Academic.ViewCatalog,
             Examination.ViewSchedule,
             Grades.ViewGrades,
@@ -235,6 +243,9 @@ public static class PermissionCatalog
             Identity.ViewAccounts,
             Identity.AssignInvigilatorRole,
             Personnel.ViewStudents,
+            Personnel.ViewClasses,
+            Personnel.ViewFacultiesAndLecturers,
+            Personnel.ManageFaculties,
             Academic.ViewCatalog,
             Academic.ManageCatalog,
             Academic.ManageCourseOfferings,
@@ -258,6 +269,7 @@ public static class PermissionCatalog
             Identity.AssignHomeroomRole,
             Personnel.ViewStudents,
             Personnel.ManageStudents,
+            Personnel.ViewClasses,
             Personnel.ManageClasses,
             Personnel.ManageHomeroom,
             Academic.ViewCatalog,
@@ -273,6 +285,7 @@ public static class PermissionCatalog
             Reporting.ExportReports,
             Identity.ViewAccounts,
             Identity.ManageFacultyAccounts,
+            Personnel.ViewFacultiesAndLecturers,
             Personnel.ManageFacultyLecturers,
             Academic.ViewCatalog,
             Examination.ViewSchedule,
@@ -288,6 +301,7 @@ public static class PermissionCatalog
             Identity.ViewAccounts,
             Identity.CreateStudentAccounts,
             Personnel.ViewStudents,
+            Personnel.ViewClasses,
             Academic.ViewCatalog,
             Examination.ViewSchedule,
             Examination.ConfirmCandidateList,
@@ -300,6 +314,7 @@ public static class PermissionCatalog
             Reporting.ViewDashboard,
             Reporting.ExportReports,
             Personnel.ViewStudents,
+            Personnel.ViewFacultiesAndLecturers,
             Academic.ViewCatalog,
             Examination.ViewSchedule,
             Grades.ViewGrades,
@@ -319,6 +334,7 @@ public static class PermissionCatalog
         [
             Reporting.ViewDashboard,
             Reporting.ExportReports,
+            Personnel.ViewStudents,
             Academic.ViewCatalog,
             Examination.ViewSchedule,
             Examination.SubmitRetakeOrImprovement,
@@ -333,6 +349,8 @@ public static class PermissionCatalog
             Identity.ViewAccounts,
             Identity.ManageStaffAccounts,
             Identity.ManageRolesAndPermissions,
+            Personnel.ViewFacultiesAndLecturers,
+            Personnel.ManageFaculties,
             Audit.ViewOwnHistory,
             Audit.ViewSystemAudit
         ],
