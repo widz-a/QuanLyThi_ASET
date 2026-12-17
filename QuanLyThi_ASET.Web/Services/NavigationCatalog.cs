@@ -30,6 +30,29 @@ public static class NavigationCatalog
                 MatchAll: true),
 
             new(
+                Title: "Học phần & Snapshot Roster",
+                Href: "/hoc-thuat/hoc-phan",
+                Icon: "menu_book",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Academic.ViewCatalog,
+                    PermissionCatalog.Academic.ManageCourseOfferings,
+                    PermissionCatalog.Academic.EditCourseRoster
+                ]),
+
+            new(
+                Title: "Năm học, Học kỳ & Môn học",
+                Href: "/hoc-thuat/nam-hoc-va-mon-hoc",
+                Icon: "calendar_month",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Academic.ViewCatalog,
+                    PermissionCatalog.Academic.ManageCatalog
+                ]),
+
+            new(
                 Title: "Hồ sơ & Trạng thái Học viên",
                 Href: "/nhan-su/hoc-vien",
                 Icon: "school",

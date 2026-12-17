@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuanLyThi_ASET.Application.Abstractions;
+using QuanLyThi_ASET.Application.Features.Academic;
 using QuanLyThi_ASET.Application.Features.Audit;
 using QuanLyThi_ASET.Application.Features.Identity;
 using QuanLyThi_ASET.Application.Features.Personnel;
@@ -89,6 +90,7 @@ public static class DependencyInjection
 
         services.AddScoped<IIdentityAccountService, IdentityAccountService>();
         services.AddScoped<IPersonnelService, PersonnelService>();
+        services.AddScoped<IAcademicService, AcademicService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemHealthQueryService, SystemHealthQueryService>();

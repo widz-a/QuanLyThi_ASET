@@ -63,6 +63,7 @@ public static class DatabaseInitializer
         var auditDb = sp.GetRequiredService<AuditDbContext>();
         var identityDb = sp.GetRequiredService<IdentityDbContext>();
         var personnelDb = sp.GetRequiredService<PersonnelDbContext>();
+        var academicDb = sp.GetRequiredService<AcademicDbContext>();
         var passwordHasher = sp.GetRequiredService<IPasswordHasher<ApplicationUser>>();
 
         await SeedConfirmedBusinessConfigurationsAsync(auditDb, clock.BusinessNow, cancellationToken);
@@ -80,6 +81,15 @@ public static class DatabaseInitializer
         await PersonnelDemoSeeder.SeedDevelopmentPersonnelAsync(
             personnelDb,
             identityDb,
+            environment,
+            configuration,
+            clock.BusinessNow,
+            logger,
+            cancellationToken);
+
+        await AcademicDemoSeeder.SeedDevelopmentAcademicAsync(
+            academicDb,
+            personnelDb,
             environment,
             configuration,
             clock.BusinessNow,

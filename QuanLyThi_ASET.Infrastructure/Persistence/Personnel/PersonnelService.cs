@@ -7,6 +7,7 @@ using QuanLyThi_ASET.Domain.Common;
 using QuanLyThi_ASET.Domain.Identity;
 using QuanLyThi_ASET.Domain.Personnel;
 using QuanLyThi_ASET.Infrastructure.Identity;
+using QuanLyThi_ASET.Infrastructure.Persistence.Academic;
 using QuanLyThi_ASET.Infrastructure.Persistence.Identity;
 
 namespace QuanLyThi_ASET.Infrastructure.Persistence.Personnel;
@@ -19,6 +20,7 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Personnel;
 public sealed class PersonnelService(
     PersonnelDbContext personnelDb,
     IdentityDbContext identityDb,
+    AcademicDbContext academicDb,
     ICurrentUserService currentUser,
     IDataScopeService dataScopeService,
     IAuditService auditService,
@@ -887,7 +889,7 @@ public sealed class PersonnelService(
         CancellationToken cancellationToken = default)
     {
         var scope = await dataScopeService.GetCurrentUserScopeAsync(cancellationToken);
-        var dbQuery = ApplyStudentReadScope(personnelDb.Students.AsNoTracking(), scope);
+        var dbQuery = await ApplyStudentReadScopeAsync(personnelDb.Students.AsNoTracking(), scope, cancellationToken);
 
         if (query.StatusFilter.HasValue)
         {
@@ -938,8 +940,8 @@ public sealed class PersonnelService(
         CancellationToken cancellationToken = default)
     {
         var scope = await dataScopeService.GetCurrentUserScopeAsync(cancellationToken);
-        var student = await ApplyStudentReadScope(personnelDb.Students.AsNoTracking(), scope)
-            .FirstOrDefaultAsync(s => s.Id == studentId, cancellationToken);
+        var scopedStudents = await ApplyStudentReadScopeAsync(personnelDb.Students.AsNoTracking(), scope, cancellationToken);
+        var student = await scopedStudents.FirstOrDefaultAsync(s => s.Id == studentId, cancellationToken);
 
         if (student is null)
         {
@@ -1290,9 +1292,10 @@ public sealed class PersonnelService(
         throw new ForbiddenAccessException();
     }
 
-    private IQueryable<Student> ApplyStudentReadScope(
+    private async Task<IQueryable<Student>> ApplyStudentReadScopeAsync(
         IQueryable<Student> query,
-        UserDataScopeContext scope)
+        UserDataScopeContext scope,
+        CancellationToken cancellationToken)
     {
         var canSeeAll = scope.HasInstitutionWideAcademicRead
                         || scope.HasInstitutionWideAcademicManage
@@ -1304,23 +1307,73 @@ public sealed class PersonnelService(
             return query;
         }
 
-        if (currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents) && scope.HomeroomClassIds.Count > 0)
+        var hasHomeroomScope = currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
+                               && scope.HomeroomClassIds.Count > 0;
+
+        // Lecturer sees students enrolled in their assigned Course Offerings (04_RBAC_PERMISSION_MATRIX L45)
+        List<Guid> taughtStudentIds = [];
+        if (currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
+            && currentUser.Roles.Contains(SystemRoles.Lecturer))
         {
-            var classIds = scope.HomeroomClassIds.ToList();
-            return query.Where(s =>
+            var assignedOfferingIds = scope.AssignedCourseOfferingIds.ToHashSet();
+            if (currentUser.UserId.HasValue)
+            {
+                var selfUserId = currentUser.UserId.Value;
+                var myLecturerId = await (
+                    from l in personnelDb.Lecturers.AsNoTracking()
+                    join s in personnelDb.Staff.AsNoTracking() on l.StaffId equals s.Id
+                    where s.UserId == selfUserId
+                    select (Guid?)l.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (myLecturerId.HasValue)
+                {
+                    var dbCourseIds = await academicDb.CourseOfferingLecturers
+                        .AsNoTracking()
+                        .Where(cl => cl.LecturerId == myLecturerId.Value && cl.IsActive)
+                        .Select(cl => cl.CourseOfferingId)
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var cid in dbCourseIds)
+                    {
+                        assignedOfferingIds.Add(cid);
+                    }
+                }
+            }
+
+            if (assignedOfferingIds.Count > 0)
+            {
+                var courseIds = assignedOfferingIds.ToList();
+                taughtStudentIds = await academicDb.CourseOfferingStudents
+                    .AsNoTracking()
+                    .Where(cos => courseIds.Contains(cos.CourseOfferingId)
+                                  && cos.EnrollmentStatus == Domain.Academic.RosterEnrollmentStatus.Active)
+                    .Select(cos => cos.StudentId)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+            }
+        }
+
+        var hasLecturerStudentScope = currentUser.Roles.Contains(SystemRoles.Lecturer)
+                                      && currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents);
+        var hasSelfStudentScope = currentUser.Roles.Contains(SystemRoles.Student) && currentUser.UserId.HasValue;
+
+        if (!hasHomeroomScope && !hasLecturerStudentScope && !hasSelfStudentScope)
+        {
+            throw new ForbiddenAccessException("Bạn không có quyền truy cập danh sách hồ sơ học viên.");
+        }
+
+        var classIds = scope.HomeroomClassIds.ToList();
+        var actorUserId = currentUser.UserId ?? Guid.Empty;
+        var selfStudentId = scope.SelfStudentId ?? Guid.Empty;
+
+        return query.Where(s =>
+            (hasHomeroomScope && (
                 classIds.Contains(s.CurrentPlatoonClassId)
                 || personnelDb.ClassMemberships.Any(m =>
-                    m.StudentId == s.Id && classIds.Contains(m.ClassId) && m.EndDate == null));
-        }
-
-        // Student viewing their own profile (04_RBAC_PERMISSION_MATRIX L45: Học viên -> Hồ sơ mình)
-        if (currentUser.Roles.Contains(SystemRoles.Student) && currentUser.UserId.HasValue)
-        {
-            var selfUserId = currentUser.UserId.Value;
-            return query.Where(s => s.UserId == selfUserId || (scope.SelfStudentId.HasValue && s.Id == scope.SelfStudentId.Value));
-        }
-
-        throw new ForbiddenAccessException("Bạn không có quyền truy cập danh sách hồ sơ học viên.");
+                    m.StudentId == s.Id && classIds.Contains(m.ClassId) && m.EndDate == null)))
+            || (hasLecturerStudentScope && taughtStudentIds.Contains(s.Id))
+            || (hasSelfStudentScope && (s.UserId == actorUserId || (selfStudentId != Guid.Empty && s.Id == selfStudentId))));
     }
 
     private async Task<IReadOnlyList<SchoolClassListItemDto>> BuildClassListItemDtosAsync(

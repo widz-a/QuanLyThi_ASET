@@ -1,0 +1,604 @@
+@page "/hoc-thuat/nam-hoc-va-mon-hoc"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Academic
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Năm học, Học kỳ &amp; Môn học – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Danh mục Năm học, Học kỳ &amp; Môn học</h1>
+        <p class="aset-page-subtitle">
+            Cấu trúc Năm học → Học kỳ → Môn học (không quản lý tín chỉ/số tiết theo đặc tả; hỗ trợ tự sinh mã môn duy nhất FR-DATA-009)
+        </p>
+    </div>
+
+    @if (_canManageCatalog)
+    {
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <RadzenButton Text="Thêm Năm học"
+                          Icon="event"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => OpenForm("YEAR"))" />
+            <RadzenButton Text="Thêm Học kỳ"
+                          Icon="date_range"
+                          ButtonStyle="ButtonStyle.Secondary"
+                          Click="@(() => OpenForm("SEMESTER"))" />
+            <RadzenButton Text="Thêm Môn học"
+                          Icon="library_add"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Click="@(() => OpenForm("SUBJECT"))" />
+        </div>
+    }
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Create / Edit Academic Year Form -->
+@if (_canManageCatalog && _activeForm is "YEAR" or "EDIT_YEAR")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            @(_activeForm == "YEAR" ? "Thêm Năm học mới" : $"Cập nhật Năm học ({_yearCode})")
+        </h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            @if (_activeForm == "YEAR")
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã năm học *</label>
+                    <RadzenTextBox @bind-Value="_yearCode" Style="width: 100%;" Placeholder="Ví dụ: 2027-2028" />
+                </div>
+            }
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tên năm học *</label>
+                <RadzenTextBox @bind-Value="_yearName" Style="width: 100%;" Placeholder="Năm học 2027 - 2028" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày bắt đầu *</label>
+                <RadzenDatePicker TValue="DateTime" @bind-Value="_yearStart" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày kết thúc *</label>
+                <RadzenDatePicker TValue="DateTime" @bind-Value="_yearEnd" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+                <RadzenCheckBox @bind-Value="_yearIsCurrent" Name="yrCurrent" />
+                <label for="yrCurrent" style="font-weight: 600; font-size: 13.5px;">Năm học hiện hành</label>
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu Năm học" Icon="save" ButtonStyle="ButtonStyle.Primary" Disabled="@_isBusy" Click="@SaveYearAsync" />
+            <RadzenButton Text="Đóng" ButtonStyle="ButtonStyle.Light" Click="@(() => _activeForm = null)" />
+        </div>
+    </div>
+}
+
+<!-- Create / Edit Semester Form -->
+@if (_canManageCatalog && _activeForm is "SEMESTER" or "EDIT_SEMESTER")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-gold-500);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            @(_activeForm == "SEMESTER" ? "Thêm Học kỳ mới" : $"Cập nhật Học kỳ ({_semCode})")
+        </h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            @if (_activeForm == "SEMESTER")
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Thuộc Năm học *</label>
+                    <RadzenDropDown TValue="Guid" Data="@_years" TextProperty="Name" ValueProperty="Id" @bind-Value="_semYearId" Style="width: 100%;" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã học kỳ *</label>
+                    <RadzenTextBox @bind-Value="_semCode" Style="width: 100%;" Placeholder="Ví dụ: 2026-2027-HK3" />
+                </div>
+            }
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tên học kỳ *</label>
+                <RadzenTextBox @bind-Value="_semName" Style="width: 100%;" Placeholder="Học kỳ 1 (2026 - 2027)" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Thứ tự kỳ (1–4) *</label>
+                <RadzenNumeric TValue="int" Min="1" Max="4" @bind-Value="_semTermNumber" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày bắt đầu *</label>
+                <RadzenDatePicker TValue="DateTime" @bind-Value="_semStart" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày kết thúc *</label>
+                <RadzenDatePicker TValue="DateTime" @bind-Value="_semEnd" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+                <RadzenCheckBox @bind-Value="_semIsCurrent" Name="semCurrent" />
+                <label for="semCurrent" style="font-weight: 600; font-size: 13.5px;">Học kỳ hiện hành</label>
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu Học kỳ" Icon="save" ButtonStyle="ButtonStyle.Primary" Disabled="@_isBusy" Click="@SaveSemesterAsync" />
+            <RadzenButton Text="Đóng" ButtonStyle="ButtonStyle.Light" Click="@(() => _activeForm = null)" />
+        </div>
+    </div>
+}
+
+<!-- Create / Edit Subject Form -->
+@if (_canManageCatalog && _activeForm is "SUBJECT" or "EDIT_SUBJECT")
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-800);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            @(_activeForm == "SUBJECT" ? "Thêm Môn học mới" : $"Cập nhật Môn học ({_subCode})")
+        </h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            @if (_activeForm == "SUBJECT")
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã môn (để trống để tự sinh theo FR-DATA-009)</label>
+                    <RadzenTextBox @bind-Value="_subCode" Style="width: 100%;" Placeholder="Ví dụ: ATPM-305 hoặc để trống" />
+                </div>
+            }
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tên môn học *</label>
+                <RadzenTextBox @bind-Value="_subName" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Khoa phụ trách *</label>
+                <RadzenDropDown TValue="Guid" Data="@_faculties" TextProperty="Name" ValueProperty="Id" @bind-Value="_subFacultyId" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mô tả</label>
+                <RadzenTextBox @bind-Value="_subDesc" Style="width: 100%;" />
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+                <RadzenCheckBox @bind-Value="_subHasPractice" Name="subHasPractice" />
+                <label for="subHasPractice" style="font-weight: 600; font-size: 13.5px;">Có cột điểm Thực hành (TH) mặc định</label>
+            </div>
+            @if (_activeForm == "EDIT_SUBJECT")
+            {
+                <div style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+                    <RadzenCheckBox @bind-Value="_subIsActive" Name="subActive" />
+                    <label for="subActive" style="font-weight: 600; font-size: 13.5px;">Đang sử dụng</label>
+                </div>
+            }
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu Môn học" Icon="save" ButtonStyle="ButtonStyle.Primary" Disabled="@_isBusy" Click="@SaveSubjectAsync" />
+            <RadzenButton Text="Đóng" ButtonStyle="ButtonStyle.Light" Click="@(() => _activeForm = null)" />
+        </div>
+    </div>
+}
+
+<!-- Years & Semesters Grids -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px; margin-bottom: 20px;">
+    <div class="aset-card">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">1. Năm học (@_years.Count)</h2>
+        <RadzenDataGrid Data="@_years" TItem="AcademicYearItemDto" EmptyText="Chưa có dữ liệu Năm học.">
+            <Columns>
+                <RadzenDataGridColumn TItem="AcademicYearItemDto" Property="Code" Title="Mã" Width="115px">
+                    <Template Context="y"><code>@y.Code</code></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AcademicYearItemDto" Property="Name" Title="Năm học" />
+                <RadzenDataGridColumn TItem="AcademicYearItemDto" Title="Thời gian" Width="190px">
+                    <Template Context="y">@y.StartDate.ToString("dd/MM/yyyy") – @y.EndDate.ToString("dd/MM/yyyy")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AcademicYearItemDto" Title="Trạng thái" Width="125px">
+                    <Template Context="y">
+                        @if (y.IsCurrent)
+                        {
+                            <span class="aset-badge aset-badge-success">Hiện hành</span>
+                        }
+                        else
+                        {
+                            <span class="aset-tz-pill" style="font-size: 11px; padding: 2px 8px;">Lưu trữ</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                @if (_canManageCatalog)
+                {
+                    <RadzenDataGridColumn TItem="AcademicYearItemDto" Title="" Width="75px" TextAlign="TextAlign.Center">
+                        <Template Context="y">
+                            <RadzenButton Text="Sửa" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="@(() => OpenEditYear(y))" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                }
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+
+    <div class="aset-card">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">2. Học kỳ (@_semesters.Count)</h2>
+        <RadzenDataGrid Data="@_semesters" TItem="SemesterItemDto" EmptyText="Chưa có dữ liệu Học kỳ.">
+            <Columns>
+                <RadzenDataGridColumn TItem="SemesterItemDto" Property="Code" Title="Mã HK" Width="135px">
+                    <Template Context="s"><code>@s.Code</code></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="SemesterItemDto" Property="Name" Title="Tên học kỳ" />
+                <RadzenDataGridColumn TItem="SemesterItemDto" Property="CourseOfferingsCount" Title="Số HP" Width="75px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="SemesterItemDto" Title="Hiện hành" Width="115px">
+                    <Template Context="s">
+                        @if (s.IsCurrent)
+                        {
+                            <span class="aset-badge aset-badge-success">Hiện hành</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                @if (_canManageCatalog)
+                {
+                    <RadzenDataGridColumn TItem="SemesterItemDto" Title="" Width="75px" TextAlign="TextAlign.Center">
+                        <Template Context="s">
+                            <RadzenButton Text="Sửa" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="@(() => OpenEditSemester(s))" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                }
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+</div>
+
+<!-- Subjects Catalog Grid -->
+<div class="aset-card">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+        <h2 style="margin: 0; font-size: 16.5px; color: var(--aset-navy-900);">
+            3. Danh mục Môn học (@_totalSubjects)
+        </h2>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <RadzenTextBox @bind-Value="_subjectSearch" Style="width: 240px;" Placeholder="Tìm mã môn, tên môn..." />
+            @if (_faculties.Count > 0)
+            {
+                <RadzenDropDown TValue="Guid?"
+                                Data="@_faculties"
+                                TextProperty="Name"
+                                ValueProperty="Id"
+                                @bind-Value="_facultyFilter"
+                                AllowClear="true"
+                                Placeholder="Tất cả Khoa"
+                                Style="width: 240px;" />
+            }
+            <RadzenButton Text="Lọc" Icon="search" ButtonStyle="ButtonStyle.Primary" Click="@ReloadSubjectsFirstPageAsync" />
+        </div>
+    </div>
+
+    <RadzenDataGrid @ref="_subjectsGrid"
+                    Data="@_subjects"
+                    Count="@_totalSubjects"
+                    LoadData="@OnLoadSubjectsAsync"
+                    IsLoading="@_isLoadingSubjects"
+                    TItem="SubjectItemDto"
+                    AllowPaging="true"
+                    PageSize="15"
+                    ShowPagingSummary="true"
+                    PagingSummaryFormat="Trang {0}/{1} (Tổng {2} môn học)"
+                    EmptyText="Không có môn học nào trong phạm vi hiển thị.">
+        <Columns>
+            <RadzenDataGridColumn TItem="SubjectItemDto" Property="Code" Title="Mã môn" Width="130px">
+                <Template Context="s"><code>@s.Code</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SubjectItemDto" Property="Name" Title="Tên môn học" />
+            <RadzenDataGridColumn TItem="SubjectItemDto" Property="FacultyName" Title="Khoa phụ trách" Width="250px" />
+            <RadzenDataGridColumn TItem="SubjectItemDto" Title="Công thức BP mặc định" Width="190px">
+                <Template Context="s">
+                    @if (s.DefaultHasPractice)
+                    {
+                        <span class="aset-badge aset-badge-success">Có điểm Thực hành (TH)</span>
+                    }
+                    else
+                    {
+                        <span class="aset-tz-pill" style="font-size: 11.5px; padding: 2px 8px;">Không có TH</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SubjectItemDto" Property="CourseOfferingsCount" Title="Số HP đã mở" Width="125px" TextAlign="TextAlign.Center" />
+            <RadzenDataGridColumn TItem="SubjectItemDto" Title="Trạng thái" Width="130px">
+                <Template Context="s">
+                    @if (s.IsActive)
+                    {
+                        <span class="aset-badge aset-badge-success">Đang dùng</span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-warning">Ngừng dùng</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            @if (_canManageCatalog)
+            {
+                <RadzenDataGridColumn TItem="SubjectItemDto" Title="Thao tác" Width="105px" TextAlign="TextAlign.Center">
+                    <Template Context="s">
+                        <RadzenButton Text="Cập nhật" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="@(() => OpenEditSubject(s))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            }
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@code {
+    private ActiveSessionValidationDto? _liveUser;
+    private IReadOnlyList<AcademicYearItemDto> _years = [];
+    private IReadOnlyList<SemesterItemDto> _semesters = [];
+    private IReadOnlyList<FacultyItemDto> _faculties = [];
+    private IReadOnlyList<SubjectItemDto> _subjects = [];
+    private RadzenDataGrid<SubjectItemDto>? _subjectsGrid;
+    private int _totalSubjects;
+
+    private bool _isLoadingSubjects = true;
+    private bool _isBusy;
+    private bool _canManageCatalog;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+    private string? _activeForm;
+
+    // Year form
+    private Guid _editYearId;
+    private string _yearCode = string.Empty;
+    private string _yearName = string.Empty;
+    private DateTime _yearStart = new(2026, 8, 15);
+    private DateTime _yearEnd = new(2027, 7, 31);
+    private bool _yearIsCurrent;
+
+    // Semester form
+    private Guid _editSemId;
+    private Guid _semYearId;
+    private string _semCode = string.Empty;
+    private string _semName = string.Empty;
+    private int _semTermNumber = 1;
+    private DateTime _semStart = new(2026, 8, 20);
+    private DateTime _semEnd = new(2027, 1, 15);
+    private bool _semIsCurrent;
+
+    // Subject form
+    private Guid _editSubId;
+    private string? _subCode;
+    private string _subName = string.Empty;
+    private Guid _subFacultyId;
+    private bool _subHasPractice = true;
+    private string? _subDesc;
+    private bool _subIsActive = true;
+
+    private string? _subjectSearch;
+    private Guid? _facultyFilter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canManageCatalog = _liveUser.Permissions.Contains(PermissionCatalog.Academic.ManageCatalog);
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Personnel.ViewFacultiesAndLecturers) || _canManageCatalog)
+        {
+            var facRes = await Dispatcher.SendAsync(new GetFacultiesQuery(null, false));
+            if (facRes.IsSuccess && facRes.Value is not null)
+            {
+                _faculties = facRes.Value;
+                if (_faculties.Count > 0)
+                {
+                    _subFacultyId = _faculties[0].Id;
+                }
+            }
+        }
+
+        await LoadYearsAndSemestersAsync();
+        await FetchSubjectsPageAsync(1, 15);
+    }
+
+    private void OpenForm(string mode)
+    {
+        _activeForm = _activeForm == mode ? null : mode;
+        _error = null;
+        _successMessage = null;
+
+        if (mode == "SEMESTER" && _years.Count > 0)
+        {
+            var curYear = _years.FirstOrDefault(y => y.IsCurrent) ?? _years[0];
+            _semYearId = curYear.Id;
+            _semStart = curYear.StartDate.ToDateTime(TimeOnly.MinValue);
+            _semEnd = curYear.EndDate.ToDateTime(TimeOnly.MinValue);
+        }
+        else if (mode == "SUBJECT")
+        {
+            _subCode = null;
+            _subName = string.Empty;
+            _subDesc = null;
+            _subHasPractice = true;
+            _subIsActive = true;
+        }
+    }
+
+    private void OpenEditYear(AcademicYearItemDto y)
+    {
+        _activeForm = "EDIT_YEAR";
+        _editYearId = y.Id;
+        _yearCode = y.Code;
+        _yearName = y.Name;
+        _yearStart = y.StartDate.ToDateTime(TimeOnly.MinValue);
+        _yearEnd = y.EndDate.ToDateTime(TimeOnly.MinValue);
+        _yearIsCurrent = y.IsCurrent;
+    }
+
+    private void OpenEditSemester(SemesterItemDto s)
+    {
+        _activeForm = "EDIT_SEMESTER";
+        _editSemId = s.Id;
+        _semCode = s.Code;
+        _semName = s.Name;
+        _semTermNumber = s.TermNumber;
+        _semStart = s.StartDate.ToDateTime(TimeOnly.MinValue);
+        _semEnd = s.EndDate.ToDateTime(TimeOnly.MinValue);
+        _semIsCurrent = s.IsCurrent;
+    }
+
+    private void OpenEditSubject(SubjectItemDto s)
+    {
+        _activeForm = "EDIT_SUBJECT";
+        _editSubId = s.Id;
+        _subCode = s.Code;
+        _subName = s.Name;
+        _subFacultyId = s.FacultyId;
+        _subHasPractice = s.DefaultHasPractice;
+        _subDesc = s.Description;
+        _subIsActive = s.IsActive;
+    }
+
+    private async Task SaveYearAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var start = DateOnly.FromDateTime(_yearStart);
+        var end = DateOnly.FromDateTime(_yearEnd);
+
+        var outcome = _activeForm == "YEAR"
+            ? await Dispatcher.SendAsync(new CreateAcademicYearCommand(_yearCode, _yearName, start, end, _yearIsCurrent))
+            : (await Dispatcher.SendAsync(new UpdateAcademicYearCommand(_editYearId, _yearName, start, end, _yearIsCurrent, true))) is var u
+                ? new DispatchOutcome<Guid>(u.IsSuccess, _editYearId, u.Error)
+                : default!;
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã lưu thông tin Năm học thành công.";
+            _activeForm = null;
+            await LoadYearsAndSemestersAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task SaveSemesterAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var start = DateOnly.FromDateTime(_semStart);
+        var end = DateOnly.FromDateTime(_semEnd);
+
+        var outcome = _activeForm == "SEMESTER"
+            ? await Dispatcher.SendAsync(new CreateSemesterCommand(_semYearId, _semCode, _semName, _semTermNumber, start, end, _semIsCurrent))
+            : (await Dispatcher.SendAsync(new UpdateSemesterCommand(_editSemId, _semName, _semTermNumber, start, end, _semIsCurrent, true))) is var u
+                ? new DispatchOutcome<Guid>(u.IsSuccess, _editSemId, u.Error)
+                : default!;
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã lưu thông tin Học kỳ thành công.";
+            _activeForm = null;
+            await LoadYearsAndSemestersAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task SaveSubjectAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = _activeForm == "SUBJECT"
+            ? await Dispatcher.SendAsync(new CreateSubjectCommand(_subCode, _subName, _subFacultyId, _subHasPractice, _subDesc))
+            : (await Dispatcher.SendAsync(new UpdateSubjectCommand(_editSubId, _subName, _subFacultyId, _subHasPractice, _subDesc, _subIsActive))) is var u
+                ? new DispatchOutcome<Guid>(u.IsSuccess, _editSubId, u.Error)
+                : default!;
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã lưu thông tin Môn học thành công.";
+            _activeForm = null;
+            await ReloadSubjectsFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task LoadYearsAndSemestersAsync()
+    {
+        var yrRes = await Dispatcher.SendAsync(new GetAcademicYearsQuery(true));
+        if (yrRes.IsSuccess && yrRes.Value is not null)
+        {
+            _years = yrRes.Value;
+        }
+
+        var semRes = await Dispatcher.SendAsync(new GetSemestersQuery(null, true));
+        if (semRes.IsSuccess && semRes.Value is not null)
+        {
+            _semesters = semRes.Value;
+        }
+    }
+
+    private async Task OnLoadSubjectsAsync(LoadDataArgs args)
+    {
+        var pageSize = args.Top ?? 15;
+        var pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchSubjectsPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task ReloadSubjectsFirstPageAsync()
+    {
+        if (_subjectsGrid is not null)
+        {
+            await _subjectsGrid.FirstPage(true);
+        }
+        else
+        {
+            await FetchSubjectsPageAsync(1, 15);
+        }
+    }
+
+    private async Task FetchSubjectsPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoadingSubjects = true;
+        var outcome = await Dispatcher.SendAsync(new GetSubjectsPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SearchTerm = _subjectSearch,
+            FacultyIdFilter = _facultyFilter
+        });
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _subjects = outcome.Value.Items;
+            _totalSubjects = outcome.Value.TotalCount;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoadingSubjects = false;
+    }
+}
