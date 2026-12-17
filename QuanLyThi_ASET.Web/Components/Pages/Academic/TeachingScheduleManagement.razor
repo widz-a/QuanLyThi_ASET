@@ -1,0 +1,1446 @@
+@page "/hoc-thuat/thoi-khoa-bieu"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Academic
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Thời khóa biểu &amp; Tiến độ Giảng dạy – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Thời khóa biểu &amp; Quản lý Lịch giảng dạy</h1>
+        <p class="aset-page-subtitle">
+            Lập kế hoạch lịch dạy theo Tuần / Tháng / Học kỳ, kiểm tra trùng lịch 4 chiều, quản lý lịch bù/dạy thay/nghỉ và theo dõi tiến độ tiết học (FR-TT-001..009)
+        </p>
+    </div>
+
+    @if (_canManageSchedule)
+    {
+        <RadzenButton Text="@(_showCreatePanel ? "Đóng biểu mẫu xếp lịch" : "Xếp buổi học dự kiến")"
+                      Icon="@(_showCreatePanel ? "close" : "add_alarm")"
+                      ButtonStyle="@(_showCreatePanel ? ButtonStyle.Light : ButtonStyle.Primary)"
+                      Click="@ToggleCreatePanelAsync" />
+    }
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Live Conflict Check Alert Box -->
+@if (_previewConflicts.Count > 0)
+{
+    <div class="aset-card" style="margin-bottom: 16px; border-left: 4px solid #C92A2A; background: #FFF5F5;">
+        <div style="font-weight: 700; color: #C92A2A; margin-bottom: 6px; font-size: 14px;">
+            Phát hiện @_previewConflicts.Count xung đột thời khóa biểu (FR-TT-005):
+        </div>
+        <ul style="margin: 0; padding-left: 18px; color: #842029; font-size: 13px;">
+            @foreach (var cf in _previewConflicts)
+            {
+                <li style="margin-bottom: 3px;">
+                    <strong>[@cf.Kind.ToVietnamese()]</strong> @cf.Description
+                </li>
+            }
+        </ul>
+    </div>
+}
+else if (_conflictCheckedClean)
+{
+    <div style="background-color: #EBFBEE; color: #2B8A3E; border: 1px solid #B2F2BB; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px;">
+        Kiểm tra xung đột hoàn tất: Khung tiết, Giảng viên, Lớp/Học viên và Phòng học hoàn toàn hợp lệ, không có trùng lịch.
+    </div>
+}
+
+<!-- Create Planned Lesson Panel (QLĐT) -->
+@if (_showCreatePanel && _canManageSchedule)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            Xếp Buổi học Dự kiến mới (Tách biệt với Sổ đầu bài thực tế – FR-TT-002, FR-TT-009)
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">1. Học phần (Course Offering) *</label>
+                <RadzenDropDown TValue="Guid"
+                                Data="@_manageableOfferings"
+                                TextProperty="Code"
+                                ValueProperty="Id"
+                                @bind-Value="_createOfferingId"
+                                Change="@(_ => OnCreateOfferingChangedAsync())"
+                                AllowFiltering="true"
+                                Style="width: 100%;">
+                    <Template Context="co">
+                        <span><strong>@co.Code</strong> – @co.SubjectName (@co.ClassCode)</span>
+                    </Template>
+                </RadzenDropDown>
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">2. Ngày học đầu tiên *</label>
+                <RadzenDatePicker TValue="DateTime"
+                                  @bind-Value="_createFirstDateDt"
+                                  DateFormat="dd/MM/yyyy"
+                                  Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">3. Tiết bắt đầu – Tiết kết thúc *</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <RadzenNumeric TValue="int" Min="1" Max="16" @bind-Value="_createStartPeriod" Style="width: 100%;" />
+                    <span>đến</span>
+                    <RadzenNumeric TValue="int" Min="1" Max="16" @bind-Value="_createEndPeriod" Style="width: 100%;" />
+                </div>
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">4. Lặp hàng tuần (1 = đơn lẻ)</label>
+                <RadzenNumeric TValue="int" Min="1" Max="25" @bind-Value="_createRepeatWeeks" Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">5. Phòng học / Địa điểm *</label>
+                <RadzenTextBox @bind-Value="_createRoomName" Placeholder="Ví dụ: P.201 - Giảng đường A1" Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">6. Giảng viên chính *</label>
+                <RadzenDropDown TValue="Guid"
+                                Data="@_lecturers"
+                                TextProperty="FullName"
+                                ValueProperty="LecturerId"
+                                @bind-Value="_createMainLecturerId"
+                                AllowFiltering="true"
+                                Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">7. Giảng viên hỗ trợ (0..N)</label>
+                <RadzenDropDown TValue="IEnumerable<Guid>"
+                                Data="@_lecturers.Where(l => l.LecturerId != _createMainLecturerId)"
+                                TextProperty="FullName"
+                                ValueProperty="LecturerId"
+                                @bind-Value="_createSupportingIds"
+                                Multiple="true"
+                                AllowFiltering="true"
+                                Placeholder="Chọn giảng viên hỗ trợ..."
+                                Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">8. Loại lịch</label>
+                <RadzenDropDown TValue="ScheduledLessonKind"
+                                Data="@_createKindOptions"
+                                @bind-Value="_createKind"
+                                Style="width: 100%;">
+                    <Template Context="k">@k.ToVietnamese()</Template>
+                </RadzenDropDown>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nội dung bài giảng dự kiến *</label>
+                <RadzenTextBox @bind-Value="_createContent" Placeholder="Nhập tên bài / chuyên đề giảng dạy dự kiến..." Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ghi chú / Lý do (bắt buộc nếu dạy thay/bù)</label>
+                <RadzenTextBox @bind-Value="_createReason" Placeholder="Lý do hoặc ghi chú xếp lịch..." Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <RadzenCheckBox @bind-Value="_createAuthorizedOverride" Name="chkCreateOverride" />
+                <label for="chkCreateOverride" style="font-size: 13px; font-weight: 600;">
+                    Điều động giảng viên ngoài danh sách phân công mặc định của Học phần (FR-TT-003)
+                </label>
+            </div>
+            @if (_createAuthorizedOverride)
+            {
+                <RadzenTextBox @bind-Value="_createOverrideReason"
+                               Placeholder="Nhập căn cứ / lý do điều động giảng viên *"
+                               Style="min-width: 340px;" />
+            }
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Kiểm tra xung đột"
+                          Icon="fact_check"
+                          ButtonStyle="ButtonStyle.Info"
+                          Disabled="@_isBusy"
+                          Click="@PreviewCreateConflictsAsync" />
+            <RadzenButton Text="Lưu lịch dự kiến"
+                          Icon="save"
+                          ButtonStyle="ButtonStyle.Primary"
+                          IsBusy="@_isBusy"
+                          Click="@SubmitCreateLessonsAsync" />
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Disabled="@_isBusy"
+                          Click="@(() => _showCreatePanel = false)" />
+        </div>
+    </div>
+}
+
+<!-- Edit / Adjust Lesson Panel -->
+@if (_editingLesson is not null && _canManageSchedule)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid #E67700;">
+        <h2 style="margin: 0 0 10px; font-size: 16px; color: var(--aset-navy-900);">
+            Điều chỉnh Lịch / Đổi Phòng / Đổi Giảng viên: @_editingLesson.CourseOfferingCode (@_editingLesson.ClassCode) – Ngày gốc @_editingLesson.LessonDate.ToString("dd/MM/yyyy")
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày học mới *</label>
+                <RadzenDatePicker TValue="DateTime" @bind-Value="_editDateDt" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tiết bắt đầu – kết thúc *</label>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <RadzenNumeric TValue="int" Min="1" Max="16" @bind-Value="_editStartPeriod" Style="width: 100%;" />
+                    <span>–</span>
+                    <RadzenNumeric TValue="int" Min="1" Max="16" @bind-Value="_editEndPeriod" Style="width: 100%;" />
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Phòng / Địa điểm mới *</label>
+                <RadzenTextBox @bind-Value="_editRoomName" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Phân loại điều chỉnh</label>
+                <RadzenDropDown TValue="ScheduledLessonKind" Data="@_allKinds" @bind-Value="_editKind" Style="width: 100%;">
+                    <Template Context="k">@k.ToVietnamese()</Template>
+                </RadzenDropDown>
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giảng viên chính *</label>
+                <RadzenDropDown TValue="Guid"
+                                Data="@_lecturers"
+                                TextProperty="FullName"
+                                ValueProperty="LecturerId"
+                                @bind-Value="_editMainLecturerId"
+                                AllowFiltering="true"
+                                Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giảng viên hỗ trợ</label>
+                <RadzenDropDown TValue="IEnumerable<Guid>"
+                                Data="@_lecturers.Where(l => l.LecturerId != _editMainLecturerId)"
+                                TextProperty="FullName"
+                                ValueProperty="LecturerId"
+                                @bind-Value="_editSupportingIds"
+                                Multiple="true"
+                                AllowFiltering="true"
+                                Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nội dung dự kiến *</label>
+                <RadzenTextBox @bind-Value="_editContent" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do điều chỉnh lịch (bắt buộc lưu vết FR-TT-008) *</label>
+                <RadzenTextBox @bind-Value="_editChangeReason" Placeholder="Nhập rõ lý do đổi lịch / đổi phòng / đổi giảng viên..." Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <RadzenCheckBox @bind-Value="_editAuthorizedOverride" Name="chkEditOverride" />
+                <label for="chkEditOverride" style="font-size: 13px; font-weight: 600;">Điều động giảng viên ngoài danh sách Học phần</label>
+            </div>
+            @if (_editAuthorizedOverride)
+            {
+                <RadzenTextBox @bind-Value="_editOverrideReason" Placeholder="Lý do điều động / dạy thay *" Style="min-width: 320px;" />
+            }
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Kiểm tra xung đột"
+                          Icon="fact_check"
+                          ButtonStyle="ButtonStyle.Info"
+                          Disabled="@_isBusy"
+                          Click="@PreviewEditConflictsAsync" />
+            <RadzenButton Text="Lưu điều chỉnh"
+                          Icon="check_circle"
+                          ButtonStyle="ButtonStyle.Warning"
+                          IsBusy="@_isBusy"
+                          Click="@SubmitUpdateLessonAsync" />
+            <RadzenButton Text="Đóng"
+                          ButtonStyle="ButtonStyle.Light"
+                          Disabled="@_isBusy"
+                          Click="@(() => _editingLesson = null)" />
+        </div>
+    </div>
+}
+
+<!-- Cancel Lesson Panel -->
+@if (_cancellingLesson is not null && _canManageSchedule)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid #C92A2A;">
+        <h2 style="margin: 0 0 10px; font-size: 16px; color: #C92A2A;">
+            Báo nghỉ / Hủy buổi học: @_cancellingLesson.CourseOfferingCode (@_cancellingLesson.ClassCode) – Ngày @_cancellingLesson.LessonDate.ToString("dd/MM/yyyy") (Tiết @_cancellingLesson.StartPeriod–@_cancellingLesson.EndPeriod)
+        </h2>
+        <div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 320px;">
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do báo nghỉ / hủy buổi học *</label>
+                <RadzenTextBox @bind-Value="_cancelReason" Placeholder="Nhập lý do nghỉ học để lưu lịch sử và danh sách học viên ảnh hưởng..." Style="width: 100%;" />
+            </div>
+            <RadzenButton Text="Xác nhận báo nghỉ"
+                          Icon="event_busy"
+                          ButtonStyle="ButtonStyle.Danger"
+                          IsBusy="@_isBusy"
+                          Click="@SubmitCancelLessonAsync" />
+            <RadzenButton Text="Đóng"
+                          ButtonStyle="ButtonStyle.Light"
+                          Disabled="@_isBusy"
+                          Click="@(() => _cancellingLesson = null)" />
+        </div>
+    </div>
+}
+
+<!-- Make-up Lesson Panel -->
+@if (_makeUpSourceLesson is not null && _canManageSchedule)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid #1971C2;">
+        <h2 style="margin: 0 0 10px; font-size: 16px; color: var(--aset-navy-900);">
+            Xếp Lịch Học bù cho buổi gốc ngày @_makeUpSourceLesson.LessonDate.ToString("dd/MM/yyyy") – @_makeUpSourceLesson.CourseOfferingCode (@_makeUpSourceLesson.ClassCode)
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày học bù *</label>
+                <RadzenDatePicker TValue="DateTime" @bind-Value="_makeUpDateDt" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tiết bắt đầu – kết thúc *</label>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <RadzenNumeric TValue="int" Min="1" Max="16" @bind-Value="_makeUpStartPeriod" Style="width: 100%;" />
+                    <span>–</span>
+                    <RadzenNumeric TValue="int" Min="1" Max="16" @bind-Value="_makeUpEndPeriod" Style="width: 100%;" />
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Phòng / Địa điểm học bù *</label>
+                <RadzenTextBox @bind-Value="_makeUpRoomName" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giảng viên chính *</label>
+                <RadzenDropDown TValue="Guid"
+                                Data="@_lecturers"
+                                TextProperty="FullName"
+                                ValueProperty="LecturerId"
+                                @bind-Value="_makeUpMainLecturerId"
+                                AllowFiltering="true"
+                                Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nội dung buổi học bù *</label>
+                <RadzenTextBox @bind-Value="_makeUpContent" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do xếp lịch bù *</label>
+                <RadzenTextBox @bind-Value="_makeUpReason" Placeholder="Nhập lý do xếp lịch học bù..." Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 12px;">
+            @if (_makeUpSourceLesson.Status is ScheduledLessonStatus.Draft or ScheduledLessonStatus.Scheduled)
+            {
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <RadzenCheckBox @bind-Value="_makeUpRescheduleOriginal" Name="chkVacateOrig" />
+                    <label for="chkVacateOrig" style="font-size: 13px; font-weight: 600;">
+                        Đồng thời đánh dấu buổi gốc (@_makeUpSourceLesson.LessonDate.ToString("dd/MM/yyyy")) là "Đã chuyển sang buổi khác"
+                    </label>
+                </div>
+            }
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <RadzenCheckBox @bind-Value="_makeUpAuthorizedOverride" Name="chkMakeUpOverride" />
+                <label for="chkMakeUpOverride" style="font-size: 13px; font-weight: 600;">Giảng viên dạy thay ngoài danh sách Học phần</label>
+            </div>
+            @if (_makeUpAuthorizedOverride)
+            {
+                <RadzenTextBox @bind-Value="_makeUpOverrideReason" Placeholder="Lý do dạy thay *" Style="min-width: 260px;" />
+            }
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu lịch học bù"
+                          Icon="published_with_changes"
+                          ButtonStyle="ButtonStyle.Primary"
+                          IsBusy="@_isBusy"
+                          Click="@SubmitMakeUpLessonAsync" />
+            <RadzenButton Text="Đóng"
+                          ButtonStyle="ButtonStyle.Light"
+                          Disabled="@_isBusy"
+                          Click="@(() => _makeUpSourceLesson = null)" />
+        </div>
+    </div>
+}
+
+<!-- Section 1: Calendar View (Week / Month / Semester) -->
+<div class="aset-card" style="margin-bottom: 18px;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px;">
+        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <RadzenButton Text="Theo Tuần"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="@(_viewMode == ScheduleCalendarViewMode.Week ? ButtonStyle.Primary : ButtonStyle.Light)"
+                          Click="@(() => SwitchViewModeAsync(ScheduleCalendarViewMode.Week))" />
+            <RadzenButton Text="Theo Tháng"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="@(_viewMode == ScheduleCalendarViewMode.Month ? ButtonStyle.Primary : ButtonStyle.Light)"
+                          Click="@(() => SwitchViewModeAsync(ScheduleCalendarViewMode.Month))" />
+            <RadzenButton Text="Theo Học kỳ"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="@(_viewMode == ScheduleCalendarViewMode.Semester ? ButtonStyle.Primary : ButtonStyle.Light)"
+                          Click="@(() => SwitchViewModeAsync(ScheduleCalendarViewMode.Semester))" />
+
+            <span style="margin: 0 6px; color: #ADB5BD;">|</span>
+
+            <RadzenButton Icon="chevron_left"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => ShiftAnchorDateAsync(-1))" />
+            <RadzenButton Text="Hôm nay"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Secondary"
+                          Click="@GoToTodayAsync" />
+            <RadzenButton Icon="chevron_right"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => ShiftAnchorDateAsync(1))" />
+
+            <RadzenDatePicker TValue="DateTime"
+                              @bind-Value="_anchorDateDt"
+                              DateFormat="dd/MM/yyyy"
+                              Change="@(_ => ReloadCalendarAndProgressAsync())"
+                              Style="width: 145px;" />
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <RadzenDropDown TValue="Guid?"
+                            Data="@_semesters"
+                            TextProperty="Name"
+                            ValueProperty="Id"
+                            @bind-Value="_semesterFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả Học kỳ"
+                            Change="@(_ => ReloadCalendarAndProgressAsync())"
+                            Style="width: 215px;" />
+
+            <RadzenDropDown TValue="Guid?"
+                            Data="@_visibleOfferingsLookup"
+                            TextProperty="Code"
+                            ValueProperty="Id"
+                            @bind-Value="_offeringFilter"
+                            AllowClear="true"
+                            AllowFiltering="true"
+                            Placeholder="Lọc theo Học phần"
+                            Change="@(_ => ReloadCalendarAndProgressAsync())"
+                            Style="width: 220px;" />
+
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <RadzenCheckBox @bind-Value="_includeCancelled" Name="chkIncCancel" TValue="bool" Change="@(_ => LoadCalendarAsync())" />
+                <label for="chkIncCancel" style="font-size: 12.5px;">Hiện buổi nghỉ/đã dời</label>
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <LoadingIndicator Message="Đang tải dữ liệu thời khóa biểu..." />
+    }
+    else if (_calendar is not null)
+    {
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; background: #F8F9FA; border: 1px solid #E9ECEF; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 13.5px;">
+            <div>
+                <strong>Khung thời gian (@GetViewModeLabel(_calendar.ViewMode)):</strong>
+                @_calendar.RangeStartDate.ToString("dd/MM/yyyy") – @_calendar.RangeEndDate.ToString("dd/MM/yyyy")
+            </div>
+            <div style="display: flex; gap: 18px;">
+                <span>Buổi dự kiến hiệu lực: <strong>@_calendar.TotalActiveLessons buổi</strong></span>
+                <span>Tổng số tiết kế hoạch trong kỳ xem: <strong>@_calendar.TotalPlannedPeriodsInRange tiết</strong></span>
+            </div>
+        </div>
+
+        @if (_viewMode == ScheduleCalendarViewMode.Week)
+        {
+            <!-- 7-Day Visual Weekly Board (Thứ Hai -> Chủ Nhật) -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 16px;">
+                @for (int offset = 0; offset < 7; offset++)
+                {
+                    var day = _calendar.RangeStartDate.AddDays(offset);
+                    var dayLessons = _calendar.Lessons.Where(x => x.LessonDate == day).OrderBy(x => x.StartPeriod).ToList();
+
+                    <div style="border: 1px solid #DEE2E6; border-radius: 6px; background: #FFFFFF; padding: 10px; min-height: 135px;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--aset-navy-900); border-bottom: 1px solid #E9ECEF; padding-bottom: 6px; margin-bottom: 8px; display: flex; justify-content: space-between;">
+                            <span>@GetVietnameseDayName(day.DayOfWeek)</span>
+                            <span style="color: #495057;">@day.ToString("dd/MM")</span>
+                        </div>
+
+                        @if (dayLessons.Count == 0)
+                        {
+                            <div style="color: #ADB5BD; font-size: 12px; font-style: italic; padding-top: 12px;">Không có lịch</div>
+                        }
+                        else
+                        {
+                            @foreach (var item in dayLessons)
+                            {
+                                var isInactive = item.Status is ScheduledLessonStatus.Cancelled or ScheduledLessonStatus.RescheduledOut;
+                                <div style="border-left: 3px solid @(isInactive ? "#ADB5BD" : item.LessonKind == ScheduledLessonKind.MakeUp ? "#1971C2" : "var(--aset-navy-700)"); background: @(isInactive ? "#F1F3F5" : "#F8FAFC"); border-radius: 4px; padding: 7px 8px; margin-bottom: 8px; font-size: 12px; @(isInactive ? "opacity: 0.75;" : "")">
+                                    <div style="font-weight: 700; color: var(--aset-navy-900);">
+                                        Tiết @item.StartPeriod–@item.EndPeriod (@item.PeriodCount tiết) · @item.ClassCode
+                                    </div>
+                                    <div style="font-weight: 600; margin-top: 2px;">@item.SubjectName</div>
+                                    <div style="color: #495057; margin-top: 2px;">Phòng: @item.RoomOrLocationName</div>
+                                    <div style="color: #495057;">GV: @item.MainLecturerName</div>
+                                    <div style="margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap;">
+                                        <span class="aset-badge @(isInactive ? "aset-badge-neutral" : "aset-badge-info")">@item.LessonKind.ToVietnamese()</span>
+                                        @if (isInactive)
+                                        {
+                                            <span class="aset-badge aset-badge-warning">@item.Status.ToVietnamese()</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        <RadzenDataGrid Data="@_calendar.Lessons"
+                        TItem="ScheduledLessonItemDto"
+                        AllowPaging="true"
+                        PageSize="12"
+                        AllowSorting="true"
+                        EmptyText="Chưa có buổi học dự kiến nào trong khoảng thời gian đã chọn.">
+            <Columns>
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Ngày học" Width="125px">
+                    <Template Context="l">
+                        <strong>@l.LessonDate.ToString("dd/MM/yyyy")</strong>
+                        <div style="font-size: 11.5px; color: #6C757D;">@GetVietnameseDayName(l.LessonDate.DayOfWeek)</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Tiết (Số tiết)" Width="115px">
+                    <Template Context="l">
+                        <strong>Tiết @l.StartPeriod–@l.EndPeriod</strong>
+                        <div style="font-size: 11.5px; color: #495057;">(@l.PeriodCount tiết)</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Học phần &amp; Môn học" Width="230px">
+                    <Template Context="l">
+                        <strong>@l.CourseOfferingCode</strong>
+                        <div style="font-size: 12.5px;">@l.SubjectName</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Lớp" Width="120px">
+                    <Template Context="l">
+                        <strong>@l.ClassCode</strong>
+                        <div style="font-size: 11.5px; color: #6C757D;">@l.ClassType</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Property="RoomOrLocationName" Title="Phòng / Địa điểm" Width="175px" />
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Giảng viên chính &amp; hỗ trợ" Width="195px">
+                    <Template Context="l">
+                        <div><strong>@l.MainLecturerName</strong></div>
+                        @if (l.SupportingLecturers.Count > 0)
+                        {
+                            <div style="font-size: 11.5px; color: #495057;">
+                                +@l.SupportingLecturers.Count hỗ trợ: @string.Join(", ", l.SupportingLecturers.Select(s => s.FullName))
+                            </div>
+                        }
+                        @if (l.IsAuthorizedAssignmentOverride)
+                        {
+                            <span class="aset-badge aset-badge-warning" title="@l.AssignmentOverrideReason">Điều động ngoài HP</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Nội dung dự kiến" MinWidth="210px">
+                    <Template Context="l">
+                        <div>@l.PlannedContent</div>
+                        @if (!string.IsNullOrWhiteSpace(l.ReferenceLessonSummary))
+                        {
+                            <div style="font-size: 11.5px; color: #1971C2;">Liên kết buổi gốc: @l.ReferenceLessonSummary</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(l.CancellationOrChangeReason))
+                        {
+                            <div style="font-size: 11.5px; color: #862E9C;">Lý do: @l.CancellationOrChangeReason</div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Loại / Trạng thái" Width="150px">
+                    <Template Context="l">
+                        <div><span class="aset-badge aset-badge-info">@l.LessonKind.ToVietnamese()</span></div>
+                        <div style="margin-top: 4px;">
+                            @if (l.Status == ScheduledLessonStatus.Scheduled)
+                            {
+                                <span class="aset-badge aset-badge-success">@l.Status.ToVietnamese()</span>
+                            }
+                            else if (l.Status == ScheduledLessonStatus.Draft)
+                            {
+                                <span class="aset-badge aset-badge-neutral">@l.Status.ToVietnamese()</span>
+                            }
+                            else
+                            {
+                                <span class="aset-badge aset-badge-warning">@l.Status.ToVietnamese()</span>
+                            }
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+
+                @if (_canManageSchedule)
+                {
+                    <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Thao tác QLĐT" Width="210px" TextAlign="TextAlign.Center">
+                        <Template Context="l">
+                            <div style="display: flex; gap: 4px; justify-content: center; flex-wrap: wrap;">
+                                @if (l.Status is ScheduledLessonStatus.Draft or ScheduledLessonStatus.Scheduled)
+                                {
+                                    <RadzenButton Text="Sửa"
+                                                  Size="ButtonSize.ExtraSmall"
+                                                  ButtonStyle="ButtonStyle.Warning"
+                                                  Click="@(() => OpenEditLessonPanel(l))" />
+                                    <RadzenButton Text="Nghỉ"
+                                                  Size="ButtonSize.ExtraSmall"
+                                                  ButtonStyle="ButtonStyle.Danger"
+                                                  Click="@(() => OpenCancelLessonPanel(l))" />
+                                }
+                                <RadzenButton Text="Học bù"
+                                              Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Info"
+                                              Click="@(() => OpenMakeUpPanel(l))" />
+                                <RadzenButton Icon="history"
+                                              Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Title="Xem lịch sử thay đổi"
+                                              Click="@(() => LoadChangeHistoryForOfferingAsync(l.CourseOfferingId, l.CourseOfferingCode))" />
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                }
+            </Columns>
+        </RadzenDataGrid>
+    }
+</div>
+
+<!-- Section 2: Course Teaching Progress & Period Tracking (FR-TT-006, FR-TT-007) -->
+<div class="aset-card" style="margin-bottom: 18px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+        <div>
+            <h2 style="margin: 0; font-size: 16.5px; color: var(--aset-navy-900);">
+                Thống kê Tiến độ Số tiết Giảng dạy theo Học phần (FR-TT-006, FR-TT-007)
+            </h2>
+            <div style="font-size: 12.5px; color: #6C757D;">
+                Theo dõi định mức tiết kế hoạch, số tiết đã xếp lịch, số tiết thực tế đã xác nhận (tích hợp Sổ đầu bài ở Slice 3B) và số tiết còn thiếu
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+            <RadzenTextBox @bind-Value="_progressSearchTerm"
+                           Placeholder="Tìm mã học phần / môn học..."
+                           Style="width: 230px;" />
+            <RadzenButton Text="Lọc"
+                          Icon="search"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Secondary"
+                          Click="@(() => FetchProgressPageAsync(1, 10))" />
+        </div>
+    </div>
+
+    @if (_editingPlanOffering is not null && _canManageSchedule)
+    {
+        <div style="background: #F8F9FA; border: 1px solid #DEE2E6; border-radius: 6px; padding: 12px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+            <div>
+                <div style="font-weight: 700; font-size: 13.5px; color: var(--aset-navy-900);">
+                    Định mức kế hoạch: @_editingPlanOffering.CourseOfferingCode (@_editingPlanOffering.ClassCode)
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-size: 12.5px; font-weight: 600;">Tổng số tiết kế hoạch mục tiêu</label>
+                <RadzenNumeric TValue="int?" Min="1" Max="500" @bind-Value="_planTargetPeriods" Placeholder="Để trống = theo tổng lịch xếp" Style="width: 170px;" />
+            </div>
+            <div style="flex: 1; min-width: 240px;">
+                <label style="display: block; font-size: 12.5px; font-weight: 600;">Ghi chú kế hoạch</label>
+                <RadzenTextBox @bind-Value="_planNotes" Style="width: 100%;" />
+            </div>
+            <RadzenButton Text="Lưu định mức"
+                          Icon="save"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Primary"
+                          IsBusy="@_isBusy"
+                          Click="@SubmitPlanHeaderAsync" />
+            <RadzenButton Text="Đóng"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _editingPlanOffering = null)" />
+        </div>
+    }
+
+    <RadzenDataGrid Data="@_progressItems"
+                    Count="@_totalProgressItems"
+                    LoadData="@OnProgressGridLoadDataAsync"
+                    TItem="CourseTeachingProgressItemDto"
+                    AllowPaging="true"
+                    PageSize="10"
+                    EmptyText="Không có học phần nào trong phạm vi dữ liệu.">
+        <Columns>
+            <RadzenDataGridColumn TItem="CourseTeachingProgressItemDto" Title="Học phần &amp; Môn học" Width="230px">
+                <Template Context="p">
+                    <strong>@p.CourseOfferingCode</strong>
+                    <div style="font-size: 12.5px;">@p.SubjectName</div>
+                    <div style="font-size: 11.5px; color: #6C757D;">@p.SemesterCode · @p.FacultyName</div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CourseTeachingProgressItemDto" Title="Lớp &amp; GV chính" Width="165px">
+                <Template Context="p">
+                    <strong>@p.ClassCode</strong> (@p.ActiveStudentsCount HV)
+                    <div style="font-size: 12px; color: #495057;">GV: @(p.DefaultMainLecturerName ?? "—")</div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CourseTeachingProgressItemDto" Title="Trạng thái TKB" Width="130px">
+                <Template Context="p">
+                    @if (p.ScheduleStatus == TeachingScheduleStatus.Published)
+                    {
+                        <span class="aset-badge aset-badge-success">Đã công bố</span>
+                    }
+                    else if (p.ScheduleStatus == TeachingScheduleStatus.Draft)
+                    {
+                        <span class="aset-badge aset-badge-warning">Bản nháp</span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-neutral">Chưa lập lịch</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CourseTeachingProgressItemDto" Title="Tiết kế hoạch (Đã xếp)" Width="155px">
+                <Template Context="p">
+                    <strong>@p.EffectivePlannedPeriods tiết</strong>
+                    <div style="font-size: 11.5px; color: #495057;">
+                        Đã xếp: @p.ScheduledPlannedPeriods tiết (@p.ActiveLessonsCount buổi)
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CourseTeachingProgressItemDto" Title="Tiết thực tế / Còn thiếu" Width="165px">
+                <Template Context="p">
+                    <div>Thực tế xác nhận: <strong>@p.ConfirmedActualPeriods tiết</strong></div>
+                    <div style="font-size: 12px; color: @(p.RemainingPeriods > 0 ? "#C92A2A" : "#2B8A3E");">
+                        Còn thiếu: <strong>@p.RemainingPeriods tiết</strong> (@p.CompletionPercentage.ToString("0.#")%)
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CourseTeachingProgressItemDto" Title="Biến động buổi" Width="135px">
+                <Template Context="p">
+                    <div style="font-size: 12px;">Nghỉ/dời: <strong>@p.CancelledLessonsCount</strong></div>
+                    <div style="font-size: 12px; color: #1971C2;">Học bù: <strong>@p.MakeUpLessonsCount</strong></div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CourseTeachingProgressItemDto" Title="Thao tác" Width="235px" TextAlign="TextAlign.Center">
+                <Template Context="p">
+                    <div style="display: flex; gap: 5px; justify-content: center; flex-wrap: wrap;">
+                        @if (_canManageSchedule && p.CourseOfferingStatus != CourseOfferingStatus.Closed)
+                        {
+                            <RadzenButton Text="Định mức"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Light"
+                                          Click="@(() => OpenPlanEditor(p))" />
+                            @if (p.ActiveLessonsCount > 0 && p.ScheduleStatus != TeachingScheduleStatus.Published)
+                            {
+                                <RadzenButton Text="Công bố"
+                                              Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Success"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => PublishScheduleAsync(p.CourseOfferingId))" />
+                            }
+                        }
+                        <RadzenButton Text="Lịch sử đổi lịch"
+                                      Icon="history"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Secondary"
+                                      Click="@(() => LoadChangeHistoryForOfferingAsync(p.CourseOfferingId, p.CourseOfferingCode))" />
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+<!-- Section 3: Schedule Change History & Affected Roster Snapshot (FR-TT-008) -->
+@if (_selectedHistoryOfferingId.HasValue)
+{
+    <div class="aset-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h2 style="margin: 0; font-size: 16px; color: var(--aset-navy-900);">
+                Nhật ký Thay đổi Thời khóa biểu &amp; Đối tượng Ảnh hưởng: @_selectedHistoryOfferingCode (@_changeHistories.Count bản ghi)
+            </h2>
+            <RadzenButton Text="Đóng nhật ký"
+                          Icon="close"
+                          Size="ButtonSize.ExtraSmall"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _selectedHistoryOfferingId = null)" />
+        </div>
+
+        <RadzenDataGrid Data="@_changeHistories"
+                        TItem="ScheduleChangeHistoryItemDto"
+                        AllowPaging="true"
+                        PageSize="8"
+                        EmptyText="Chưa có lịch sử biến động thời khóa biểu cho học phần này.">
+            <Columns>
+                <RadzenDataGridColumn TItem="ScheduleChangeHistoryItemDto" Title="Thời điểm (UTC+7)" Width="150px">
+                    <Template Context="h">@BusinessTime.FormatDateTime(h.ChangedAt)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduleChangeHistoryItemDto" Title="Loại biến động" Width="170px">
+                    <Template Context="h">
+                        <span class="aset-badge aset-badge-info">@h.ChangeType.ToVietnamese()</span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduleChangeHistoryItemDto" Title="Lịch cũ -> Lịch mới" MinWidth="280px">
+                    <Template Context="h">
+                        @if (!string.IsNullOrWhiteSpace(h.BeforeSnapshotJson))
+                        {
+                            <div style="font-size: 11.5px; color: #862E9C; word-break: break-word;">
+                                <strong>Trước:</strong> @h.BeforeSnapshotJson
+                            </div>
+                        }
+                        <div style="font-size: 11.5px; color: #0B7285; word-break: break-word;">
+                            <strong>Sau:</strong> @h.AfterSnapshotJson
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduleChangeHistoryItemDto" Property="Reason" Title="Lý do thay đổi" Width="210px" />
+                <RadzenDataGridColumn TItem="ScheduleChangeHistoryItemDto" Title="Lớp &amp; HV ảnh hưởng" Width="210px">
+                    <Template Context="h">
+                        <div><strong>Lớp @h.AffectedClassCode</strong> (@h.AffectedStudentCount HV)</div>
+                        @if (h.AffectedStudents.Count > 0)
+                        {
+                            <div style="font-size: 11px; color: #495057;">
+                                @string.Join(", ", h.AffectedStudents.Take(4).Select(s => $"{s.StudentCode}"))@(h.AffectedStudents.Count > 4 ? ", ..." : "")
+                            </div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScheduleChangeHistoryItemDto" Property="ChangedBy" Title="Người thực hiện" Width="135px" />
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private static readonly IReadOnlyList<ScheduledLessonKind> _createKindOptions =
+    [
+        ScheduledLessonKind.Regular,
+        ScheduledLessonKind.Substitute,
+        ScheduledLessonKind.MakeUp
+    ];
+
+    private static readonly IReadOnlyList<ScheduledLessonKind> _allKinds =
+        Enum.GetValues<ScheduledLessonKind>();
+
+    private ActiveSessionValidationDto? _liveUser;
+    private bool _canManageSchedule;
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    // Lookups
+    private IReadOnlyList<SemesterItemDto> _semesters = [];
+    private IReadOnlyList<CourseOfferingListItemDto> _visibleOfferingsLookup = [];
+    private IReadOnlyList<CourseOfferingListItemDto> _manageableOfferings = [];
+    private IReadOnlyList<LecturerItemDto> _lecturers = [];
+
+    // Calendar State
+    private ScheduleCalendarViewMode _viewMode = ScheduleCalendarViewMode.Week;
+    private DateTime _anchorDateDt = DateTime.Today;
+    private Guid? _semesterFilter;
+    private Guid? _offeringFilter;
+    private bool _includeCancelled = true;
+    private TeachingScheduleCalendarResultDto? _calendar;
+
+    // Progress Grid State
+    private IReadOnlyList<CourseTeachingProgressItemDto> _progressItems = [];
+    private int _totalProgressItems;
+    private string? _progressSearchTerm;
+
+    // Conflict Preview State
+    private IReadOnlyList<ScheduleConflictItemDto> _previewConflicts = [];
+    private bool _conflictCheckedClean;
+
+    // Create Panel State
+    private bool _showCreatePanel;
+    private Guid _createOfferingId;
+    private DateTime _createFirstDateDt = DateTime.Today;
+    private int _createStartPeriod = 1;
+    private int _createEndPeriod = 4;
+    private int _createRepeatWeeks = 1;
+    private string _createRoomName = string.Empty;
+    private Guid _createMainLecturerId;
+    private IEnumerable<Guid> _createSupportingIds = [];
+    private ScheduledLessonKind _createKind = ScheduledLessonKind.Regular;
+    private string _createContent = string.Empty;
+    private string? _createReason;
+    private bool _createAuthorizedOverride;
+    private string? _createOverrideReason;
+
+    // Edit Lesson State
+    private ScheduledLessonItemDto? _editingLesson;
+    private DateTime _editDateDt = DateTime.Today;
+    private int _editStartPeriod = 1;
+    private int _editEndPeriod = 4;
+    private string _editRoomName = string.Empty;
+    private ScheduledLessonKind _editKind = ScheduledLessonKind.Regular;
+    private Guid _editMainLecturerId;
+    private IEnumerable<Guid> _editSupportingIds = [];
+    private string _editContent = string.Empty;
+    private string _editChangeReason = string.Empty;
+    private bool _editAuthorizedOverride;
+    private string? _editOverrideReason;
+
+    // Cancel Lesson State
+    private ScheduledLessonItemDto? _cancellingLesson;
+    private string _cancelReason = string.Empty;
+
+    // Make-Up Lesson State
+    private ScheduledLessonItemDto? _makeUpSourceLesson;
+    private DateTime _makeUpDateDt = DateTime.Today;
+    private int _makeUpStartPeriod = 1;
+    private int _makeUpEndPeriod = 4;
+    private string _makeUpRoomName = string.Empty;
+    private Guid _makeUpMainLecturerId;
+    private string _makeUpContent = string.Empty;
+    private string _makeUpReason = string.Empty;
+    private bool _makeUpRescheduleOriginal = true;
+    private bool _makeUpAuthorizedOverride;
+    private string? _makeUpOverrideReason;
+
+    // Plan Header Editor State
+    private CourseTeachingProgressItemDto? _editingPlanOffering;
+    private int? _planTargetPeriods;
+    private string? _planNotes;
+
+    // History Drawer State
+    private Guid? _selectedHistoryOfferingId;
+    private string _selectedHistoryOfferingCode = string.Empty;
+    private IReadOnlyList<ScheduleChangeHistoryItemDto> _changeHistories = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canManageSchedule = _liveUser.Permissions.Contains(PermissionCatalog.TeachingSchedule.Manage);
+
+        var semRes = await Dispatcher.SendAsync(new GetSemestersQuery(null, false));
+        if (semRes.IsSuccess && semRes.Value is not null)
+        {
+            _semesters = semRes.Value;
+            var curSem = _semesters.FirstOrDefault(s => s.IsCurrent);
+            if (curSem is not null)
+            {
+                _semesterFilter = curSem.Id;
+            }
+        }
+
+        var coRes = await Dispatcher.SendAsync(new GetCourseOfferingsPagedQuery { PageIndex = 1, PageSize = 100 });
+        if (coRes.IsSuccess && coRes.Value is not null)
+        {
+            _visibleOfferingsLookup = coRes.Value.Items;
+            _manageableOfferings = _visibleOfferingsLookup
+                .Where(x => x.Status != CourseOfferingStatus.Closed)
+                .ToList();
+        }
+
+        if (_canManageSchedule)
+        {
+            var lecRes = await Dispatcher.SendAsync(new GetLecturersPagedQuery { PageIndex = 1, PageSize = 200, ActiveOnly = true });
+            if (lecRes.IsSuccess && lecRes.Value is not null)
+            {
+                _lecturers = lecRes.Value.Items;
+            }
+        }
+
+        await ReloadCalendarAndProgressAsync();
+    }
+
+    private async Task ReloadCalendarAndProgressAsync()
+    {
+        await LoadCalendarAsync();
+        await FetchProgressPageAsync(1, 10);
+    }
+
+    private async Task LoadCalendarAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetTeachingScheduleCalendarQuery(
+            ViewMode: _viewMode,
+            AnchorDate: DateOnly.FromDateTime(_anchorDateDt),
+            SemesterIdFilter: _semesterFilter,
+            CourseOfferingIdFilter: _offeringFilter,
+            IncludeCancelled: _includeCancelled));
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _calendar = res.Value;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task OnProgressGridLoadDataAsync(LoadDataArgs args)
+    {
+        int pageSize = args.Top ?? 10;
+        int pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchProgressPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task FetchProgressPageAsync(int pageIndex, int pageSize)
+    {
+        var res = await Dispatcher.SendAsync(new GetCourseTeachingProgressPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SemesterIdFilter = _semesterFilter,
+            CourseOfferingIdFilter = _offeringFilter,
+            SearchTerm = _progressSearchTerm
+        });
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _progressItems = res.Value.Items;
+            _totalProgressItems = res.Value.TotalCount;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task SwitchViewModeAsync(ScheduleCalendarViewMode mode)
+    {
+        _viewMode = mode;
+        await LoadCalendarAsync();
+    }
+
+    private async Task ShiftAnchorDateAsync(int direction)
+    {
+        _anchorDateDt = _viewMode switch
+        {
+            ScheduleCalendarViewMode.Week => _anchorDateDt.AddDays(7 * direction),
+            ScheduleCalendarViewMode.Month => _anchorDateDt.AddMonths(direction),
+            _ => _anchorDateDt.AddMonths(4 * direction)
+        };
+        await LoadCalendarAsync();
+    }
+
+    private async Task GoToTodayAsync()
+    {
+        _anchorDateDt = DateTime.Today;
+        await LoadCalendarAsync();
+    }
+
+    private async Task ToggleCreatePanelAsync()
+    {
+        _showCreatePanel = !_showCreatePanel;
+        _previewConflicts = [];
+        _conflictCheckedClean = false;
+
+        if (_showCreatePanel && _manageableOfferings.Count > 0 && _createOfferingId == Guid.Empty)
+        {
+            _createOfferingId = _manageableOfferings[0].Id;
+            await OnCreateOfferingChangedAsync();
+        }
+    }
+
+    private async Task OnCreateOfferingChangedAsync()
+    {
+        _previewConflicts = [];
+        _conflictCheckedClean = false;
+        if (_createOfferingId == Guid.Empty)
+        {
+            return;
+        }
+
+        var detailRes = await Dispatcher.SendAsync(new GetCourseOfferingDetailQuery(_createOfferingId));
+        if (detailRes.IsSuccess && detailRes.Value is not null)
+        {
+            var main = detailRes.Value.ActiveLecturers.FirstOrDefault(l => l.Role == LecturerAssignmentRole.Main);
+            if (main is not null)
+            {
+                _createMainLecturerId = main.LecturerId;
+            }
+
+            _createSupportingIds = detailRes.Value.ActiveLecturers
+                .Where(l => l.Role == LecturerAssignmentRole.Supporting)
+                .Select(l => l.LecturerId)
+                .ToList();
+        }
+    }
+
+    private async Task PreviewCreateConflictsAsync()
+    {
+        _error = null;
+        _conflictCheckedClean = false;
+        var res = await Dispatcher.SendAsync(new CheckScheduledLessonConflictsQuery(
+            _createOfferingId,
+            DateOnly.FromDateTime(_createFirstDateDt),
+            _createStartPeriod,
+            _createEndPeriod,
+            _createMainLecturerId,
+            _createSupportingIds.ToList(),
+            _createRoomName,
+            ExcludeScheduledLessonId: null));
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _previewConflicts = res.Value;
+            _conflictCheckedClean = _previewConflicts.Count == 0;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task SubmitCreateLessonsAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+        _previewConflicts = [];
+        _conflictCheckedClean = false;
+
+        var res = await Dispatcher.SendAsync(new CreateScheduledLessonCommand(
+            CourseOfferingId: _createOfferingId,
+            FirstLessonDate: DateOnly.FromDateTime(_createFirstDateDt),
+            StartPeriod: _createStartPeriod,
+            EndPeriod: _createEndPeriod,
+            MainLecturerId: _createMainLecturerId,
+            SupportingLecturerIds: _createSupportingIds.ToList(),
+            RoomOrLocationName: _createRoomName,
+            PlannedContent: _createContent,
+            LessonKind: _createKind,
+            RepeatWeeksCount: _createRepeatWeeks,
+            IsAuthorizedAssignmentOverride: _createAuthorizedOverride,
+            AssignmentOverrideReason: _createOverrideReason,
+            NotesOrReason: _createReason));
+
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _successMessage = $"Đã xếp thành công {res.Value.Count} buổi học dự kiến vào thời khóa biểu.";
+            _showCreatePanel = false;
+            _anchorDateDt = _createFirstDateDt;
+            await ReloadCalendarAndProgressAsync();
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void OpenEditLessonPanel(ScheduledLessonItemDto lesson)
+    {
+        _editingLesson = lesson;
+        _cancellingLesson = null;
+        _makeUpSourceLesson = null;
+        _previewConflicts = [];
+        _conflictCheckedClean = false;
+
+        _editDateDt = lesson.LessonDate.ToDateTime(TimeOnly.MinValue);
+        _editStartPeriod = lesson.StartPeriod;
+        _editEndPeriod = lesson.EndPeriod;
+        _editRoomName = lesson.RoomOrLocationName;
+        _editKind = lesson.LessonKind;
+        _editMainLecturerId = lesson.MainLecturerId;
+        _editSupportingIds = lesson.SupportingLecturers.Select(x => x.LecturerId).ToList();
+        _editContent = lesson.PlannedContent;
+        _editAuthorizedOverride = lesson.IsAuthorizedAssignmentOverride;
+        _editOverrideReason = lesson.AssignmentOverrideReason;
+        _editChangeReason = string.Empty;
+    }
+
+    private async Task PreviewEditConflictsAsync()
+    {
+        if (_editingLesson is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _conflictCheckedClean = false;
+        var res = await Dispatcher.SendAsync(new CheckScheduledLessonConflictsQuery(
+            _editingLesson.CourseOfferingId,
+            DateOnly.FromDateTime(_editDateDt),
+            _editStartPeriod,
+            _editEndPeriod,
+            _editMainLecturerId,
+            _editSupportingIds.ToList(),
+            _editRoomName,
+            ExcludeScheduledLessonId: _editingLesson.Id));
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _previewConflicts = res.Value;
+            _conflictCheckedClean = _previewConflicts.Count == 0;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task SubmitUpdateLessonAsync()
+    {
+        if (_editingLesson is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+        _previewConflicts = [];
+        _conflictCheckedClean = false;
+
+        var res = await Dispatcher.SendAsync(new UpdateScheduledLessonCommand(
+            ScheduledLessonId: _editingLesson.Id,
+            NewLessonDate: DateOnly.FromDateTime(_editDateDt),
+            NewStartPeriod: _editStartPeriod,
+            NewEndPeriod: _editEndPeriod,
+            LessonKind: _editKind,
+            NewMainLecturerId: _editMainLecturerId,
+            NewSupportingLecturerIds: _editSupportingIds.ToList(),
+            NewRoomOrLocationName: _editRoomName,
+            NewPlannedContent: _editContent,
+            IsAuthorizedAssignmentOverride: _editAuthorizedOverride,
+            AssignmentOverrideReason: _editOverrideReason,
+            ChangeReason: _editChangeReason));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            var offeringId = _editingLesson.CourseOfferingId;
+            var offeringCode = _editingLesson.CourseOfferingCode;
+            _editingLesson = null;
+            _successMessage = "Đã cập nhật buổi học dự kiến và ghi nhận lịch sử thay đổi.";
+            await ReloadCalendarAndProgressAsync();
+            if (_selectedHistoryOfferingId == offeringId)
+            {
+                await LoadChangeHistoryForOfferingAsync(offeringId, offeringCode);
+            }
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void OpenCancelLessonPanel(ScheduledLessonItemDto lesson)
+    {
+        _cancellingLesson = lesson;
+        _editingLesson = null;
+        _makeUpSourceLesson = null;
+        _cancelReason = string.Empty;
+    }
+
+    private async Task SubmitCancelLessonAsync()
+    {
+        if (_cancellingLesson is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new CancelScheduledLessonCommand(_cancellingLesson.Id, _cancelReason));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _cancellingLesson = null;
+            _successMessage = "Đã ghi nhận báo nghỉ / hủy buổi học và giải phóng phòng/giảng viên.";
+            await ReloadCalendarAndProgressAsync();
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void OpenMakeUpPanel(ScheduledLessonItemDto sourceLesson)
+    {
+        _makeUpSourceLesson = sourceLesson;
+        _editingLesson = null;
+        _cancellingLesson = null;
+
+        _makeUpDateDt = sourceLesson.LessonDate.AddDays(3).ToDateTime(TimeOnly.MinValue);
+        _makeUpStartPeriod = sourceLesson.StartPeriod;
+        _makeUpEndPeriod = sourceLesson.EndPeriod;
+        _makeUpRoomName = sourceLesson.RoomOrLocationName;
+        _makeUpMainLecturerId = sourceLesson.MainLecturerId;
+        _makeUpContent = $"Học bù: {sourceLesson.PlannedContent}";
+        _makeUpReason = string.Empty;
+        _makeUpRescheduleOriginal = sourceLesson.Status is ScheduledLessonStatus.Draft or ScheduledLessonStatus.Scheduled;
+        _makeUpAuthorizedOverride = sourceLesson.IsAuthorizedAssignmentOverride;
+        _makeUpOverrideReason = sourceLesson.AssignmentOverrideReason;
+    }
+
+    private async Task SubmitMakeUpLessonAsync()
+    {
+        if (_makeUpSourceLesson is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new CreateMakeUpScheduledLessonCommand(
+            CourseOfferingId: _makeUpSourceLesson.CourseOfferingId,
+            ReferenceOriginalLessonId: _makeUpSourceLesson.Id,
+            CancelOrRescheduleOriginalIfActive: _makeUpRescheduleOriginal,
+            MakeUpDate: DateOnly.FromDateTime(_makeUpDateDt),
+            StartPeriod: _makeUpStartPeriod,
+            EndPeriod: _makeUpEndPeriod,
+            MainLecturerId: _makeUpMainLecturerId,
+            SupportingLecturerIds: _makeUpSourceLesson.SupportingLecturers.Select(x => x.LecturerId).ToList(),
+            RoomOrLocationName: _makeUpRoomName,
+            PlannedContent: _makeUpContent,
+            IsAuthorizedAssignmentOverride: _makeUpAuthorizedOverride,
+            AssignmentOverrideReason: _makeUpOverrideReason,
+            Reason: _makeUpReason));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _makeUpSourceLesson = null;
+            _successMessage = "Đã xếp buổi học bù thành công và liên kết với buổi học gốc.";
+            await ReloadCalendarAndProgressAsync();
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void OpenPlanEditor(CourseTeachingProgressItemDto item)
+    {
+        _editingPlanOffering = item;
+        _planTargetPeriods = item.TargetPlannedPeriods;
+        _planNotes = item.Notes;
+    }
+
+    private async Task SubmitPlanHeaderAsync()
+    {
+        if (_editingPlanOffering is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new UpsertTeachingSchedulePlanCommand(
+            _editingPlanOffering.CourseOfferingId,
+            _planTargetPeriods,
+            _planNotes));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _editingPlanOffering = null;
+            _successMessage = "Đã cập nhật định mức số tiết kế hoạch của học phần.";
+            await FetchProgressPageAsync(1, 10);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task PublishScheduleAsync(Guid courseOfferingId)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new PublishTeachingScheduleCommand(courseOfferingId));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã kiểm tra không trùng lịch và công bố chính thức Thời khóa biểu học phần.";
+            await ReloadCalendarAndProgressAsync();
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task LoadChangeHistoryForOfferingAsync(Guid courseOfferingId, string offeringCode)
+    {
+        _error = null;
+        var res = await Dispatcher.SendAsync(new GetScheduleChangeHistoriesQuery(courseOfferingId));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _selectedHistoryOfferingId = courseOfferingId;
+            _selectedHistoryOfferingCode = offeringCode;
+            _changeHistories = res.Value;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private static string GetViewModeLabel(ScheduleCalendarViewMode mode) => mode switch
+    {
+        ScheduleCalendarViewMode.Week => "Tuần",
+        ScheduleCalendarViewMode.Month => "Tháng",
+        ScheduleCalendarViewMode.Semester => "Học kỳ",
+        _ => mode.ToString()
+    };
+
+    private static string GetVietnameseDayName(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => "Thứ Hai",
+        DayOfWeek.Tuesday => "Thứ Ba",
+        DayOfWeek.Wednesday => "Thứ Tư",
+        DayOfWeek.Thursday => "Thứ Năm",
+        DayOfWeek.Friday => "Thứ Sáu",
+        DayOfWeek.Saturday => "Thứ Bảy",
+        DayOfWeek.Sunday => "Chủ Nhật",
+        _ => day.ToString()
+    };
+}

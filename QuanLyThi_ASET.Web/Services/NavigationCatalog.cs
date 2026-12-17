@@ -30,6 +30,17 @@ public static class NavigationCatalog
                 MatchAll: true),
 
             new(
+                Title: "Thời khóa biểu & Tiến độ tiết",
+                Href: "/hoc-thuat/thoi-khoa-bieu",
+                Icon: "event_note",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.TeachingSchedule.View,
+                    PermissionCatalog.TeachingSchedule.Manage
+                ]),
+
+            new(
                 Title: "Học phần & Snapshot Roster",
                 Href: "/hoc-thuat/hoc-phan",
                 Icon: "menu_book",

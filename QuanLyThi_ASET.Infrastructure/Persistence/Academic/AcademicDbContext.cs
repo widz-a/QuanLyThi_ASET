@@ -25,6 +25,12 @@ public sealed class AcademicDbContext(
     public DbSet<CourseOfferingStudent> CourseOfferingStudents => Set<CourseOfferingStudent>();
     public DbSet<CourseOfferingRosterHistory> CourseOfferingRosterHistories => Set<CourseOfferingRosterHistory>();
 
+    // Slice 3A: Teaching Schedule, Scheduled Lessons, Lesson Lecturers & Change Histories
+    public DbSet<TeachingSchedule> TeachingSchedules => Set<TeachingSchedule>();
+    public DbSet<ScheduledLesson> ScheduledLessons => Set<ScheduledLesson>();
+    public DbSet<ScheduledLessonLecturer> ScheduledLessonLecturers => Set<ScheduledLessonLecturer>();
+    public DbSet<ScheduleChangeHistory> ScheduleChangeHistories => Set<ScheduleChangeHistory>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -215,6 +221,137 @@ public sealed class AcademicDbContext(
             b.HasIndex(x => new { x.CourseOfferingId, x.PerformedAt })
                 .IsDescending(false, true)
                 .HasDatabaseName("IX_CourseOfferingRosterHistories_Course_PerformedAt");
+        });
+
+        // =====================================================================
+        // SLICE 3A: TEACHING SCHEDULE & SCHEDULED LESSONS ([Academic])
+        // =====================================================================
+
+        modelBuilder.Entity<TeachingSchedule>(b =>
+        {
+            b.ToTable("TeachingSchedules");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.PublishedBy).HasMaxLength(256);
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.DeletedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasQueryFilter(x => !x.IsDeleted);
+
+            b.HasIndex(x => x.CourseOfferingId)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_TeachingSchedules_CourseOfferingId");
+
+            b.HasIndex(x => new { x.SemesterId, x.ClassId })
+                .HasDatabaseName("IX_TeachingSchedules_SemesterId_ClassId");
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<Semester>()
+                .WithMany()
+                .HasForeignKey(x => x.SemesterId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ScheduledLesson>(b =>
+        {
+            b.ToTable("ScheduledLessons");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+            b.Ignore(x => x.IsEffectiveSlot);
+
+            b.Property(x => x.LessonKind).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.RoomOrLocationName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.NormalizedLocationKey).HasMaxLength(80);
+            b.Property(x => x.PlannedContent).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.AssignmentOverrideReason).HasMaxLength(500);
+            b.Property(x => x.CancellationOrChangeReason).HasMaxLength(500);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.DeletedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasQueryFilter(x => !x.IsDeleted);
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.LessonDate, x.StartPeriod })
+                .HasDatabaseName("IX_ScheduledLessons_Course_Date_Start");
+
+            b.HasIndex(x => new { x.ClassId, x.LessonDate, x.StartPeriod, x.EndPeriod })
+                .HasDatabaseName("IX_ScheduledLessons_Class_Date_Period");
+
+            b.HasIndex(x => new { x.NormalizedLocationKey, x.LessonDate, x.StartPeriod, x.EndPeriod })
+                .HasFilter("[NormalizedLocationKey] IS NOT NULL AND [IsDeleted] = 0")
+                .HasDatabaseName("IX_ScheduledLessons_Room_Date_Period");
+
+            b.HasIndex(x => new { x.MainLecturerId, x.LessonDate })
+                .HasDatabaseName("IX_ScheduledLessons_MainLecturer_Date");
+
+            b.HasOne<TeachingSchedule>()
+                .WithMany()
+                .HasForeignKey(x => x.TeachingScheduleId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<ScheduledLesson>()
+                .WithMany()
+                .HasForeignKey(x => x.ReferenceScheduledLessonId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ScheduledLessonLecturer>(b =>
+        {
+            b.ToTable("ScheduledLessonLecturers");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.Role).HasConversion<string>().HasMaxLength(24).IsRequired();
+
+            b.HasIndex(x => x.ScheduledLessonId)
+                .IsUnique()
+                .HasFilter("[Role] = 'Main'")
+                .HasDatabaseName("UX_ScheduledLessonLecturers_SingleMain");
+
+            b.HasIndex(x => new { x.ScheduledLessonId, x.LecturerId })
+                .IsUnique()
+                .HasDatabaseName("UX_ScheduledLessonLecturers_Lesson_Lecturer");
+
+            b.HasIndex(x => x.LecturerId)
+                .HasDatabaseName("IX_ScheduledLessonLecturers_LecturerId");
+        });
+
+        modelBuilder.Entity<ScheduleChangeHistory>(b =>
+        {
+            b.ToTable("ScheduleChangeHistories");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.ChangeType).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            b.Property(x => x.AffectedClassCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.ChangedBy).HasMaxLength(256).IsRequired();
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.ChangedAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_ScheduleChangeHistories_Course_ChangedAt");
+
+            b.HasIndex(x => new { x.ScheduledLessonId, x.ChangedAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_ScheduleChangeHistories_Lesson_ChangedAt");
         });
     }
 }

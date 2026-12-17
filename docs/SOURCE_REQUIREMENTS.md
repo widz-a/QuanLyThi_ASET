@@ -25,7 +25,6 @@ Không bao gồm:
 - Quản trị toàn bộ nhà trường.
 - Thi tốt nghiệp.
 - Quản lý điểm tích lũy toàn khóa/điểm trung bình học kỳ.
-- Thời khóa biểu/lịch học và tiến độ giảng dạy.
 - Tài liệu đính kèm.
 - Backup/restore.
 - Sơ đồ chỗ ngồi.
@@ -86,7 +85,7 @@ Dữ liệu danh mục được tạo trực tiếp trong ứng dụng. Excel đ
 - Quản lý hồ sơ học viên, lớp/trung đội, tổ chức học viên.
 - Quản lý danh sách đủ điều kiện dự thi, theo dõi vắng thi và kết quả.
 - Thống kê theo lớp/trung đội.
-- Xác nhận danh sách dự thi theo phân công/ủy quyền.
+- Phê duyệt biên bản xét duyệt tư cách dự thi trong phạm vi lớp được phân công; kết quả đã duyệt là căn cứ lập danh sách thí sinh.
 - Tạo tài khoản học viên toàn trường.
 - Được chỉnh sửa roster học phần theo quy trình đã thống nhất.
 
@@ -112,7 +111,7 @@ Dữ liệu danh mục được tạo trực tiếp trong ứng dụng. Excel đ
 - Tạo tài khoản học viên thuộc lớp.
 - Xem chi tiết điểm thành phần và điểm học phần.
 - Xem lịch thi, tình trạng dự thi, thống kê, thi lại và báo cáo trong phạm vi.
-- Xác nhận danh sách dự thi theo ủy quyền của PQLHV.
+- Phê duyệt cuối cùng biên bản xét duyệt tư cách dự thi trong phạm vi lớp được phân công; không có bước xác nhận danh sách dự thi riêng.
 - Kiểm tra/xác nhận yêu cầu phúc khảo trước khi chuyển QLĐT.
 - Không tự sửa điểm.
 - Lưu lịch sử phân công chủ nhiệm: lớp, cán bộ, thời gian bắt đầu/kết thúc, người thực hiện.
@@ -249,11 +248,11 @@ Danh mục cố định:
 Không quản lý thiết bị/cơ sở vật chất. Phòng được tái sử dụng nếu không trùng lịch; không xếp vượt sức chứa.
 
 ### 5.5 Danh sách dự thi
-- Tạo từ lớp hoặc từ học phần/môn học.
-- Có thể thêm/xóa thủ công.
-- Chủ nhiệm kiểm tra/xác nhận danh sách đủ điều kiện trong phạm vi lớp theo ủy quyền PQLHV; không cần PQLHV duyệt lần hai.
-- Chủ nhiệm có thể đề xuất thêm/bớt, phải có lý do và audit.
-- QLĐT tổ chức thi từ danh sách đã xác nhận.
+- Danh sách thí sinh được tạo từ kết quả biên bản xét duyệt tư cách đã được Chủ nhiệm lớp phê duyệt.
+- Chủ nhiệm lớp kiểm tra và phê duyệt cuối cùng biên bản xét duyệt tư cách trong phạm vi lớp được phân công; không cần PQLHV duyệt lần hai.
+- Nếu phát hiện sai sót, Chủ nhiệm trả lại biên bản kèm lý do để bổ sung/chỉnh sửa; mọi thay đổi phải được audit.
+- QLĐT tổ chức thi từ danh sách học viên đủ điều kiện trong biên bản đã duyệt.
+- Không duy trì bước xác nhận danh sách dự thi riêng sau bước phê duyệt tư cách.
 - Điều kiện dự thi cơ bản gồm BP ≥ 5, trạng thái học tập hợp lệ và các điều kiện bổ sung do QLĐT cấu hình (8.53C). Không cho phép QLĐT bỏ qua điều kiện bằng ngoại lệ thủ công.
 - Nếu hệ thống phát hiện học viên không đủ điều kiện: tự động chuyển trạng thái `Không đủ điều kiện`, ghi lý do, loại khỏi danh sách dự thi và thông báo QLĐT.
 - Điều kiện dự thi được kiểm tra khi tạo danh sách, trước công bố và trước khi kỳ thi bắt đầu.
@@ -736,3 +735,41 @@ Các nội dung dưới đây không phải câu hỏi cần tiếp tục phỏn
 | 8.55 | Làm tròn BP | Làm tròn BP đến 0,5 trước khi tính HP; HP tiếp tục làm tròn đến 0,5 |
 
 **Ghi chú:** Câu 8.54 và các câu 8.56–8.70 không được hỏi tiếp sau khi người dùng yêu cầu giảm câu hỏi lặp lại. Không được tự coi các phương án chưa trả lời là quyết định đã được người dùng xác nhận. Khi cần triển khai, áp dụng nguyên tắc an toàn: không tự suy diễn quyền nhạy cảm; lưu lịch sử; giữ nguyên dữ liệu cũ; và nêu rõ giả định trong SRS/ADR.
+
+
+---
+
+# Bổ sung yêu cầu nghiệp vụ – Thời khóa biểu, sổ đầu bài, chuyên cần và xét tư cách dự thi
+
+Nguồn: nội dung người dùng cung cấp trong cuộc trao đổi ngày 17/12/2026. Nội dung dưới đây được giữ sát ý nguồn; các điểm cần làm rõ được ghi tại `08_OPEN_DECISIONS.md`.
+
+## Quản lý thời khóa biểu và lịch giảng dạy
+- Lập thời khóa biểu theo tuần, tháng, học kỳ.
+- Phân công giảng viên chính và giảng viên hỗ trợ.
+- Phân công phòng học, địa điểm học.
+- Xác định môn học, lớp học, số tiết và nội dung dự kiến.
+- Điều chỉnh lịch học, đổi phòng, đổi giảng viên.
+- Quản lý lịch học bù, học thay, nghỉ học.
+- Kiểm tra trùng lịch giảng viên, lớp và phòng học.
+- Theo dõi số tiết đã thực hiện và số tiết còn thiếu.
+- Thống kê tiến độ giảng dạy theo từng học phần.
+- Khi thay đổi lịch, lưu lịch cũ, lịch mới, người thực hiện, thời gian, lý do và lớp/học viên chịu ảnh hưởng.
+
+## Quản lý sổ đầu bài điện tử
+Mỗi bản ghi gồm học phần, lớp, ngày học thực tế, tiết bắt đầu/kết thúc, giảng viên trực tiếp giảng dạy, nội dung, số tiết thực tế, sĩ số, số có mặt, danh sách học viên vắng và ghi chú. Có thể bổ sung giảng viên dạy thay, tình trạng hoàn thành nội dung, lý do nghỉ/chuyển lịch, nhận xét tình hình học tập, xác nhận giảng viên và xác nhận cán bộ quản lý lớp theo quy trình được Học viện phê duyệt.
+
+Quy trình: giảng viên lập sổ; giảng viên xác nhận buổi học; chủ nhiệm/cán bộ có thẩm quyền kiểm tra; QLĐT theo dõi; tổng hợp dữ liệu cho báo cáo tiến độ và hồ sơ xét tư cách dự thi.
+
+Yêu cầu kiểm soát: không ghi nhận số tiết thực tế vượt giới hạn hợp lý so với lịch mà không có giải trình; cảnh báo buổi đã diễn ra chưa có sổ; cảnh báo chưa xác nhận; phát hiện lịch thực tế không khớp lịch được duyệt; không sửa bản ghi đã xác nhận nếu chưa mở lại; lưu toàn bộ lịch sử chỉnh sửa; phân biệt lịch dự kiến với buổi học thực tế, không nhập chung hai dữ liệu.
+
+## Quản lý chuyên cần và quá trình học tập
+Liên kết trực tiếp với sổ đầu bài làm căn cứ lập biên bản xét duyệt tư cách thi. Mỗi học viên có hồ sơ chuyên cần riêng theo từng học phần; theo dõi chuyên cần, số buổi vắng có lý do/không lý do, số tiết tham gia thực tế, lịch sử theo học phần, thống kê theo lớp/trung đội/toàn trường và cảnh báo bất thường.
+
+Ngưỡng đã được người dùng xác nhận: tổng số tiết vắng vượt quá 8 tiết trong một học phần/Course Offering thì không đủ điều kiện dự thi theo tiêu chí chuyên cần. Đúng 8 tiết vắng chưa làm mất tư cách dự thi theo riêng tiêu chí này. Hệ thống vẫn phân biệt vắng có lý do và không lý do; ngưỡng áp dụng trên tổng số tiết vắng.
+
+## Quản lý biên bản xét duyệt tư cách dự thi
+Nguồn dữ liệu: sổ đầu bài, chuyên cần, điểm bộ phận (BP), trạng thái học viên và điều kiện dự thi bổ sung.
+
+Hệ thống phân loại từng học viên: đủ điều kiện, chưa đủ điều kiện, chờ bổ sung dữ liệu. Chủ nhiệm lớp kiểm tra, đối chiếu trường hợp đặc biệt và là người phê duyệt cuối cùng trong phạm vi lớp được phân công. Nếu chưa đạt yêu cầu rà soát, Chủ nhiệm trả lại biên bản kèm lý do. Hệ thống lập biên bản gồm thông tin Học viện/khoa/lớp, học phần, học kỳ/năm học, tổng số học viên, danh sách đủ điều kiện, danh sách không đủ điều kiện và lý do, trường hợp cần xem xét bổ sung, thời gian lập, người lập, người phê duyệt và trạng thái. Hỗ trợ xuất PDF và Excel. Danh sách thí sinh cho phân hệ tổ chức thi được lấy trực tiếp từ biên bản đã phê duyệt; không có bước xác nhận danh sách dự thi riêng.
+
+Yêu cầu snapshot: biên bản phải lưu snapshot dữ liệu tại thời điểm phê duyệt. Nếu điểm hoặc chuyên cần thay đổi sau đó, biên bản cũ không được âm thầm thay đổi theo.

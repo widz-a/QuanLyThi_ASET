@@ -21,13 +21,14 @@ Hệ thống quản lý dữ liệu nền tối thiểu phục vụ:
 - Năm học, học kỳ, môn học, học phần.
 - Kỳ thi, môn thi, ca thi, phòng thi, danh sách thí sinh, phân công cán bộ coi thi.
 - Điểm thành phần, điểm cuối kỳ, tính điểm học phần, thi lại, cải thiện, bổ sung và phúc khảo.
+- Thời khóa biểu/lịch giảng dạy, sổ đầu bài điện tử, chuyên cần, biên bản xét duyệt tư cách dự thi.
 - Thông báo, hạn xử lý, báo cáo, dashboard, RBAC và Audit Log.
 
 ### 1.3 Ngoài phạm vi
 - Quản trị toàn bộ hoạt động nhà trường.
 - Thi tốt nghiệp.
 - Điểm tích lũy toàn khóa hoặc GPA/học kỳ.
-- Thời khóa biểu, lịch học và tiến độ giảng dạy.
+
 - Upload/download tài liệu đính kèm.
 - Backup/restore.
 - Sơ đồ chỗ ngồi.
@@ -60,7 +61,7 @@ Hệ thống quản lý dữ liệu nền tối thiểu phục vụ:
 2. **QLĐT:** chủ trì quy trình học phần, thi, điểm CP, phúc khảo, khóa/mở khóa, báo cáo.
 3. **PQLHV:** quản lý học viên, lớp/trung đội và tổ chức học viên; tạo tài khoản học viên.
 4. **Khoa:** quản lý giảng viên thuộc khoa, phân công theo thẩm quyền, kiểm tra/xác nhận điểm thành phần.
-5. **Chủ nhiệm lớp/trung đội:** cán bộ thuộc PQLHV, được giao quản lý một hay nhiều lớp; xác nhận danh sách dự thi và kiểm tra yêu cầu phúc khảo.
+5. **Chủ nhiệm lớp/trung đội:** cán bộ thuộc PQLHV, được giao quản lý một hay nhiều lớp; kiểm tra và phê duyệt cuối cùng biên bản xét duyệt tư cách dự thi trong phạm vi lớp được giao; kiểm tra yêu cầu phúc khảo.
 6. **Giảng viên:** nhập KTTX/TH/GHP trong học phần được phân công.
 7. **Cán bộ coi thi:** điểm danh, ghi nhận vi phạm/sự cố và xác nhận hoàn thành ca thi; không nhập điểm.
 8. **Học viên:** xem lịch thi/điểm, đăng ký thi lại/cải thiện và gửi phúc khảo.
@@ -117,7 +118,7 @@ Hệ thống quản lý dữ liệu nền tối thiểu phục vụ:
 - **FR-EX-012:** Mỗi phòng có đúng 2 cán bộ coi thi theo quyết định hiện tại.
 - **FR-EX-013:** Thi vấn đáp yêu cầu ít nhất một giảng viên thuộc khoa giảng dạy môn học hiện diện ở mỗi phòng; QLĐT vẫn nhập điểm.
 - **FR-EX-014:** Kiểm tra trùng phòng, cán bộ coi thi, học viên và giảng viên bắt buộc có mặt.
-- **FR-EX-015:** Chủ nhiệm xác nhận danh sách đủ điều kiện trong phạm vi được giao; không cần PQLHV duyệt lần hai.
+- **FR-EX-015:** Không duy trì quy trình xác nhận danh sách dự thi độc lập. Việc Chủ nhiệm phê duyệt tư cách dự thi được thực hiện thông qua biên bản xét duyệt tư cách; danh sách học viên đủ điều kiện từ biên bản đã phê duyệt là đầu vào chính thức để QLĐT tổ chức thi. Không cần PQLHV duyệt lần hai.
 - **FR-EX-016:** Điều kiện dự thi gồm BP ≥ 5, trạng thái học tập hợp lệ và điều kiện bổ sung do QLĐT cấu hình. Không cho phép bỏ qua điều kiện bằng ngoại lệ thủ công.
 - **FR-EX-017:** Kiểm tra điều kiện khi tạo danh sách, trước công bố và trước khi thi bắt đầu.
 - **FR-EX-018:** Không có bước khóa danh sách dự thi riêng; danh sách được cập nhật đến khi kỳ thi bắt đầu.
@@ -192,7 +193,56 @@ Hệ thống quản lý dữ liệu nền tối thiểu phục vụ:
 - **FR-REP-006:** Tìm kiếm toàn hệ thống theo mã/tên học viên, mã/tên học phần, mã kỳ thi; kết quả tuân thủ quyền và Data Scope.
 - **FR-REP-007:** Không lưu lịch sử tìm kiếm hoặc autocomplete nâng cao.
 
-### 3.9 Audit và lịch sử
+### 3.9 Quản lý thời khóa biểu và lịch giảng dạy
+- **FR-TT-001:** Quản lý lịch giảng dạy theo năm học, học kỳ và Course Offering; hỗ trợ xem theo tuần, tháng và học kỳ.
+- **FR-TT-002:** Lịch dự kiến phải xác định Course Offering/học phần, lớp, giảng viên chính, giảng viên hỗ trợ (nếu có), phòng/địa điểm, ngày học, tiết bắt đầu/kết thúc, số tiết và nội dung dự kiến.
+- **FR-TT-003:** Cho phép phân công giảng viên chính và giảng viên hỗ trợ cho buổi/lịch học; phải phù hợp với phân công Course Offering hoặc được ghi nhận là thay đổi có thẩm quyền.
+- **FR-TT-004:** Cho phép điều chỉnh lịch, đổi phòng, đổi giảng viên; quản lý riêng lịch học bù, học thay và nghỉ/hủy buổi học.
+- **FR-TT-005:** Kiểm tra xung đột lịch của giảng viên, lớp và phòng học trước khi lưu/công bố thay đổi.
+- **FR-TT-006:** Theo dõi số tiết theo kế hoạch, số tiết thực tế đã thực hiện và số tiết còn thiếu theo từng Course Offering.
+- **FR-TT-007:** Thống kê tiến độ giảng dạy theo học phần.
+- **FR-TT-008:** Mỗi lần thay đổi lịch phải lưu lịch cũ, lịch mới, người thay đổi, thời gian, lý do và danh sách lớp/học viên chịu ảnh hưởng tại thời điểm thay đổi.
+- **FR-TT-009:** Lịch học dự kiến và buổi học thực tế là hai loại dữ liệu riêng biệt; không được dùng một bản ghi để đại diện đồng thời cho cả kế hoạch và thực tế.
+- **FR-TT-010:** Việc ghi nhận buổi học thực tế phải tham chiếu lịch dự kiến nếu có; cho phép ghi nhận buổi phát sinh/học bù theo quy trình, không tự tạo lịch dự kiến giả.
+
+### 3.10 Quản lý sổ đầu bài điện tử
+- **FR-LOG-001:** Mỗi buổi học thực tế có bản ghi sổ đầu bài gắn với học phần/Course Offering và lớp; lớp có thể là PLATOON hoặc CUSTOM theo học phần.
+- **FR-LOG-002:** Bản ghi gồm ngày học thực tế, tiết bắt đầu/kết thúc, giảng viên trực tiếp giảng dạy, nội dung bài học, số tiết thực tế, sĩ số, số có mặt, danh sách học viên vắng và ghi chú.
+- **FR-LOG-003:** Hỗ trợ thông tin giảng viên dạy thay, tình trạng hoàn thành nội dung, lý do nghỉ/chuyển lịch và nhận xét tình hình học tập.
+- **FR-LOG-004:** Giảng viên lập sổ đầu bài và xác nhận thông tin buổi học đã thực hiện.
+- **FR-LOG-005:** Chủ nhiệm hoặc cán bộ quản lý lớp có thẩm quyền kiểm tra/xác nhận theo quy trình được Học viện phê duyệt. Vai trò xác nhận cụ thể phải được cấu hình theo permission; không mặc định mọi chủ nhiệm đều có quyền phê duyệt cuối.
+- **FR-LOG-006:** QLĐT theo dõi tình trạng lập sổ, xác nhận, tiến độ giảng dạy và các trường hợp bất thường.
+- **FR-LOG-007:** Cảnh báo buổi học dự kiến đã diễn ra nhưng chưa có sổ đầu bài.
+- **FR-LOG-008:** Cảnh báo buổi học đã có sổ nhưng chưa được giảng viên xác nhận.
+- **FR-LOG-009:** Phát hiện và cảnh báo khác biệt giữa lịch dự kiến được duyệt và dữ liệu buổi học thực tế.
+- **FR-LOG-010:** Không cho phép số tiết thực tế vượt giới hạn hợp lý so với lịch tương ứng nếu không có giải trình. Ngưỡng và cách phê duyệt ngoại lệ cần được cấu hình/chốt; không tự đặt con số cố định.
+- **FR-LOG-011:** Bản ghi đã xác nhận không được sửa trực tiếp; phải qua quy trình mở lại có thẩm quyền, lý do và audit.
+- **FR-LOG-012:** Lưu lịch sử tạo, xác nhận, mở lại và chỉnh sửa; không ghi đè snapshot đã xác nhận.
+- **FR-LOG-013:** Có thể xuất sổ đầu bài/báo cáo ra PDF và Excel; mẫu biểu chính thức cần được xác nhận riêng.
+
+### 3.11 Quản lý chuyên cần và quá trình học tập
+- **FR-ATT-001:** Mỗi học viên có hồ sơ chuyên cần riêng theo từng Course Offering.
+- **FR-ATT-002:** Chuyên cần được ghi nhận từ buổi học thực tế/sổ đầu bài; không nhập lại độc lập làm nguồn dữ liệu thứ hai nếu đã có dữ liệu điểm danh tại buổi học.
+- **FR-ATT-003:** Theo dõi số buổi và số tiết vắng có lý do, không lý do; số tiết tham gia thực tế; lịch sử theo học phần.
+- **FR-ATT-004:** Thống kê chuyên cần theo lớp, trung đội và toàn trường theo Data Scope.
+- **FR-ATT-005:** Cảnh báo học viên có tình trạng chuyên cần bất thường.
+- **FR-ATT-006:** Chuyên cần là một nguồn dữ liệu đầu vào của hồ sơ xét duyệt tư cách dự thi.
+- **FR-ATT-007:** Học viên có tổng số tiết vắng vượt quá 8 tiết trong một Course Offering thì không đủ điều kiện dự thi theo tiêu chí chuyên cần. Đúng 8 tiết vắng chưa bị đánh trượt bởi riêng tiêu chí này. Hệ thống vẫn phải lưu và phân biệt số tiết vắng có lý do và không lý do; quy tắc ngưỡng áp dụng trên tổng số tiết vắng.
+
+### 3.12 Quản lý biên bản xét duyệt tư cách dự thi
+- **FR-ELG-001:** Hệ thống tổng hợp dữ liệu xét tư cách từ sổ đầu bài, chuyên cần, điểm bộ phận (BP), trạng thái học viên và các điều kiện dự thi bổ sung đã được cấu hình/phê duyệt.
+- **FR-ELG-002:** Hệ thống đánh giá từng học viên theo từng Course Offering và phân loại: Đủ điều kiện, Chưa đủ điều kiện, Chờ bổ sung dữ liệu.
+- **FR-ELG-003:** Trạng thái Chờ bổ sung dữ liệu được dùng khi thiếu/sai/không được xác nhận dữ liệu nguồn; không được tự suy diễn thiếu dữ liệu thành không đạt.
+- **FR-ELG-004:** Chủ nhiệm lớp là người kiểm tra và phê duyệt cuối cùng biên bản xét duyệt tư cách dự thi trong phạm vi lớp được phân công. Chủ nhiệm đối chiếu danh sách đủ điều kiện, không đủ điều kiện, các trường hợp chờ bổ sung dữ liệu và lý do; có thể trả lại để bổ sung/chỉnh sửa kèm lý do.
+- **FR-ELG-005:** Hệ thống lập biên bản gồm thông tin Học viện, khoa, lớp, học phần, học kỳ, năm học, tổng số học viên, danh sách đủ điều kiện, danh sách không đủ điều kiện kèm lý do, trường hợp cần xem xét bổ sung, thời gian lập, người lập, Chủ nhiệm lớp phê duyệt và trạng thái phê duyệt.
+- **FR-ELG-006:** Người phê duyệt cuối cùng là Chủ nhiệm lớp được phân công quản lý lớp tại thời điểm phê duyệt. Hệ thống phải kiểm tra Data Scope và hiệu lực phân công Chủ nhiệm; không cho phép Chủ nhiệm phê duyệt lớp ngoài phạm vi được giao.
+- **FR-ELG-007:** Biên bản hỗ trợ xuất PDF và Excel.
+- **FR-ELG-008:** Khi phê duyệt, hệ thống phải lưu snapshot bất biến của dữ liệu và kết quả xét duyệt tại thời điểm phê duyệt, bao gồm các giá trị nguồn cần thiết, trạng thái, lý do, danh sách, người thực hiện và timestamp.
+- **FR-ELG-009:** Thay đổi điểm, chuyên cần, trạng thái học viên hoặc dữ liệu nguồn sau phê duyệt không được làm thay đổi biên bản đã duyệt. Nếu cần xét lại, phải tạo phiên bản/biên bản mới, liên kết với biên bản trước và lưu lý do.
+- **FR-ELG-010:** Chỉ danh sách/phiên bản biên bản đã được Chủ nhiệm phê duyệt mới được chuyển làm đầu vào chính thức cho phân hệ tổ chức thi. QLĐT sử dụng kết quả đã duyệt để lập Exam/Candidate list; không yêu cầu một bước xác nhận roster riêng lần nữa.
+- **FR-ELG-011:** Lưu toàn bộ lịch sử lập, gửi Chủ nhiệm, trả lại, phê duyệt, từ chối và tạo phiên bản mới. Trạng thái tối thiểu gồm Draft, PendingApproval, Returned, Approved; việc xét lại sau phê duyệt tạo phiên bản mới, không sửa snapshot cũ.
+
+### 3.13 Audit và lịch sử
 - **FR-AUD-001:** Ghi login/logout, login thất bại, CRUD, tạo tài khoản, đổi role/permission, sửa danh sách thi/lịch thi, nhập/sửa/xác nhận điểm, yêu cầu sửa điểm, khóa/mở khóa, phúc khảo, xuất dữ liệu quan trọng, đổi trạng thái học viên và phân công chủ nhiệm/nghiệp vụ.
 - **FR-AUD-002:** Audit record có actor, action, object, timestamp, before/after khi có, reason khi có, IP.
 - **FR-AUD-003:** Người dùng xem lịch sử hoạt động cá nhân của chính mình; không xem lịch sử người khác trừ quyền Audit được cấp.
@@ -211,7 +261,9 @@ Hệ thống quản lý dữ liệu nền tối thiểu phục vụ:
 9. Khóa bảng điểm đồng thời công bố điểm.
 10. Dữ liệu học thuật đã phát sinh không được xóa vật lý.
 11. Quyền phải được kiểm tra server-side theo Permission và Data Scope.
-12. Không triển khai các chức năng đã loại khỏi phạm vi.
+12. Lịch dự kiến, buổi học thực tế, chuyên cần và biên bản xét tư cách dự thi phải là các bản ghi riêng có liên kết rõ ràng.
+13. Biên bản xét tư cách đã phê duyệt là snapshot bất biến; thay đổi dữ liệu nguồn chỉ tác động phiên bản xét duyệt mới.
+14. Không triển khai các chức năng đã loại khỏi phạm vi.
 
 ## 5. Yêu cầu phi chức năng
 

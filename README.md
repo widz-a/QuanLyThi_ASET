@@ -58,7 +58,7 @@ dotnet ef database update --context IdentityDbContext --project QuanLyThi_ASET.I
 dotnet ef database update --context PersonnelDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context AcademicDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 ```
-*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 38 quyền + `BusinessConfigurations`, và chỉ tạo dữ liệu mẫu [9 tài khoản, 3 Khoa, 4 Lớp, 4 Giảng viên, 8 Học viên, 2 Năm học, 3 Học kỳ, 4 Môn học, 3 Học phần kèm Snapshot Roster] khi chạy ở môi trường `Development`).*
+*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 41 quyền + `BusinessConfigurations`, và chỉ tạo dữ liệu mẫu [9 tài khoản, 3 Khoa, 4 Lớp, 4 Giảng viên, 8 Học viên, 2 Năm học, 3 Học kỳ, 4 Môn học, 3 Học phần kèm Snapshot Roster và 3 Thời khóa biểu học phần] khi chạy ở môi trường `Development`).*
 
 ### Chạy ứng dụng và Kiểm thử
 ```powershell
@@ -70,6 +70,7 @@ dotnet run --project QuanLyThi_ASET.Web
 ```
 - Đăng nhập (Static SSR): `/dang-nhap` (Mật khẩu mẫu ở `Development`: `Aset@2026` cho `admin`, `bgd_demo`, `qldt_demo`, `pqlhv_demo`, `khoa_cntt`, `chunhiem_b1`, `giangvien_01`, `coithi_01`, `hocvien_01`)
 - Khởi tạo Admin lần đầu (chỉ mở khi chưa có `ADMIN`): `/khoi-tao-admin`
+- Thời khóa biểu Tuần/Tháng/Học kỳ & Tiến độ Số tiết: `/hoc-thuat/thoi-khoa-bieu`
 - Quản lý Học phần, Phân công Giảng viên & Snapshot Roster: `/hoc-thuat/hoc-phan`
 - Quản lý Năm học, Học kỳ & Danh mục Môn học: `/hoc-thuat/nam-hoc-va-mon-hoc`
 - Hồ sơ Học viên, Trạng thái & Chuyển lớp: `/nhan-su/hoc-vien`

@@ -37,6 +37,7 @@ public static class AcademicDemoSeeder
 
         if (await academicDb.AcademicYears.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
+            await SeedDevelopmentTeachingSchedulesAsync(academicDb, now, logger, cancellationToken);
             return;
         }
 
@@ -206,6 +207,8 @@ public static class AcademicDemoSeeder
 
         await academicDb.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Seeded Development-only [Academic] demo data (2 AcademicYears, 3 Semesters, 4 Subjects, 3 CourseOfferings with Snapshot Rosters).");
+
+        await SeedDevelopmentTeachingSchedulesAsync(academicDb, now, logger, cancellationToken);
     }
 
     private static async Task SeedSingleOfferingWithSnapshotAsync(
@@ -295,5 +298,233 @@ public static class AcademicDemoSeeder
             null,
             now,
             "dev-demo-seeder"));
+    }
+
+    private static async Task SeedDevelopmentTeachingSchedulesAsync(
+        AcademicDbContext academicDb,
+        DateTimeOffset now,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        if (await academicDb.TeachingSchedules.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var offerings = await academicDb.CourseOfferings
+            .AsNoTracking()
+            .ToDictionaryAsync(o => o.Id, cancellationToken);
+
+        if (!offerings.TryGetValue(IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, out var coAtpmB1)
+            || !offerings.TryGetValue(DemoCourseOfferingDtsoB2Id, out var coDtsoB2)
+            || !offerings.TryGetValue(DemoCourseOfferingEng1Id, out var coTacnEng1))
+        {
+            return;
+        }
+
+        var offeringLecturers = await academicDb.CourseOfferingLecturers
+            .AsNoTracking()
+            .Where(l => l.IsActive)
+            .ToListAsync(cancellationToken);
+        var lecsByOffering = offeringLecturers.ToLookup(l => l.CourseOfferingId);
+
+        // 1. Schedule for HP-ATPM-261-B1 (PLATOON B1-D48, Target = 45 tiết, Mondays periods 1-4 at P.201 + 1 Cancelled & Make-Up on Friday)
+        var atpmMain = lecsByOffering[coAtpmB1.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
+        var atpmSups = lecsByOffering[coAtpmB1.Id].Where(x => x.Role == LecturerAssignmentRole.Supporting).Select(x => x.LecturerId).ToList();
+
+        var schAtpm = TeachingSchedule.Create(
+            coAtpmB1.Id,
+            coAtpmB1.SemesterId,
+            coAtpmB1.ClassId,
+            targetPlannedPeriods: 45,
+            notes: "Kế hoạch giảng dạy học kỳ 1 (2026-2027) cho Trung đội B1-D48",
+            now,
+            "dev-demo-seeder");
+        schAtpm.Publish(now, "dev-demo-seeder");
+        academicDb.TeachingSchedules.Add(schAtpm);
+
+        var atpmDates = new (DateOnly Date, string Content, bool CancelAndMakeUp)[]
+        {
+            (new DateOnly(2026, 12, 7), "Bài 1: Tổng quan bảo mật vòng đời phát triển phần mềm (SSDLC)", false),
+            (new DateOnly(2026, 12, 14), "Bài 2: Phân tích bề mặt tấn công và Mô hình hóa mối đe dọa (STRIDE)", true),
+            (new DateOnly(2026, 12, 21), "Bài 3: Phòng chống lỗi xác thực, phân quyền và quản lý phiên", false),
+            (new DateOnly(2026, 12, 28), "Bài 4: Thực hành kiểm thử bảo mật tĩnh (SAST) và rà soát mã nguồn", false)
+        };
+
+        foreach (var item in atpmDates)
+        {
+            var lesson = ScheduledLesson.Create(
+                schAtpm.Id,
+                coAtpmB1.Id,
+                coAtpmB1.ClassId,
+                item.Date,
+                startPeriod: 1,
+                endPeriod: 4,
+                ScheduledLessonKind.Regular,
+                ScheduledLessonStatus.Scheduled,
+                atpmMain,
+                "P.201 - Giảng đường A1",
+                item.Content,
+                isAuthorizedAssignmentOverride: false,
+                assignmentOverrideReason: null,
+                referenceScheduledLessonId: null,
+                changeOrMakeUpReason: null,
+                now,
+                "dev-demo-seeder");
+
+            academicDb.ScheduledLessons.Add(lesson);
+            AddLessonLecturers(academicDb, lesson.Id, atpmMain, atpmSups);
+
+            if (item.CancelAndMakeUp)
+            {
+                lesson.MarkRescheduledOut(now, "dev-demo-seeder", "Chuyển sang sáng Thứ Sáu 18/12/2026 do lớp tham gia huấn luyện điều lệnh Học viện");
+
+                var makeUp = ScheduledLesson.Create(
+                    schAtpm.Id,
+                    coAtpmB1.Id,
+                    coAtpmB1.ClassId,
+                    new DateOnly(2026, 12, 18),
+                    startPeriod: 1,
+                    endPeriod: 4,
+                    ScheduledLessonKind.MakeUp,
+                    ScheduledLessonStatus.Scheduled,
+                    atpmMain,
+                    "P.203 - Phòng máy thực hành ATTT",
+                    "Bài 2 (Học bù): Phân tích bề mặt tấn công và Mô hình hóa mối đe dọa (STRIDE)",
+                    isAuthorizedAssignmentOverride: false,
+                    assignmentOverrideReason: null,
+                    referenceScheduledLessonId: lesson.Id,
+                    changeOrMakeUpReason: "Bù buổi ngày 14/12/2026 do lịch huấn luyện điều lệnh",
+                    now,
+                    "dev-demo-seeder");
+
+                academicDb.ScheduledLessons.Add(makeUp);
+                AddLessonLecturers(academicDb, makeUp.Id, atpmMain, atpmSups);
+
+                academicDb.ScheduleChangeHistories.Add(ScheduleChangeHistory.Record(
+                    schAtpm.Id,
+                    coAtpmB1.Id,
+                    makeUp.Id,
+                    lesson.Id,
+                    ScheduleChangeType.MakeUpScheduled,
+                    """{"LessonDate":"14/12/2026","StartPeriod":1,"EndPeriod":4,"Room":"P.201 - Giảng đường A1"}""",
+                    """{"LessonDate":"18/12/2026","StartPeriod":1,"EndPeriod":4,"Room":"P.203 - Phòng máy thực hành ATTT"}""",
+                    "Bù buổi ngày 14/12/2026 do lịch huấn luyện điều lệnh",
+                    coAtpmB1.ClassId,
+                    "B1-D48",
+                    4,
+                    "[]",
+                    now,
+                    "dev-demo-seeder",
+                    null));
+            }
+        }
+
+        // 2. Schedule for HP-DTSO-261-B2 (PLATOON B2-D48, Target = 45 tiết, Tuesdays periods 1-4 at P.302)
+        var dtsoMain = lecsByOffering[coDtsoB2.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
+        var schDtso = TeachingSchedule.Create(
+            coDtsoB2.Id,
+            coDtsoB2.SemesterId,
+            coDtsoB2.ClassId,
+            targetPlannedPeriods: 45,
+            notes: "Kế hoạch giảng dạy Điều tra số cho Trung đội B2-D48",
+            now,
+            "dev-demo-seeder");
+        schDtso.Publish(now, "dev-demo-seeder");
+        academicDb.TeachingSchedules.Add(schDtso);
+
+        foreach (var (date, content) in new[]
+        {
+            (new DateOnly(2026, 12, 15), "Chuyên đề 1: Quy trình thu thập và bảo toàn chứng cứ điện tử"),
+            (new DateOnly(2026, 12, 22), "Chuyên đề 2: Phân tích bộ nhớ khả biến (RAM Forensics)")
+        })
+        {
+            var lesson = ScheduledLesson.Create(
+                schDtso.Id,
+                coDtsoB2.Id,
+                coDtsoB2.ClassId,
+                date,
+                startPeriod: 1,
+                endPeriod: 4,
+                ScheduledLessonKind.Regular,
+                ScheduledLessonStatus.Scheduled,
+                dtsoMain,
+                "P.302 - Phòng Lab Điều tra số",
+                content,
+                false,
+                null,
+                null,
+                null,
+                now,
+                "dev-demo-seeder");
+
+            academicDb.ScheduledLessons.Add(lesson);
+            AddLessonLecturers(academicDb, lesson.Id, dtsoMain, []);
+        }
+
+        // 3. Schedule for HP-TACN-261-N1 (CUSTOM ANH-N1-D48, Target = 30 tiết, Wednesdays periods 1-3 at P.105 - zero conflict with B1/B2!)
+        var tacnMain = lecsByOffering[coTacnEng1.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
+        var schTacn = TeachingSchedule.Create(
+            coTacnEng1.Id,
+            coTacnEng1.SemesterId,
+            coTacnEng1.ClassId,
+            targetPlannedPeriods: 30,
+            notes: "Lịch giảng dạy lớp CUSTOM Tiếng Anh chuyên ngành Nhóm 1",
+            now,
+            "dev-demo-seeder");
+        schTacn.Publish(now, "dev-demo-seeder");
+        academicDb.TeachingSchedules.Add(schTacn);
+
+        foreach (var (date, content) in new[]
+        {
+            (new DateOnly(2026, 12, 16), "Unit 1: Cybersecurity Terminology & Technical Reading"),
+            (new DateOnly(2026, 12, 23), "Unit 2: Incident Response Reports & Security Briefings")
+        })
+        {
+            var lesson = ScheduledLesson.Create(
+                schTacn.Id,
+                coTacnEng1.Id,
+                coTacnEng1.ClassId,
+                date,
+                startPeriod: 1,
+                endPeriod: 3,
+                ScheduledLessonKind.Regular,
+                ScheduledLessonStatus.Scheduled,
+                tacnMain,
+                "P.105 - Phòng ngoại ngữ đa phương tiện",
+                content,
+                false,
+                null,
+                null,
+                null,
+                now,
+                "dev-demo-seeder");
+
+            academicDb.ScheduledLessons.Add(lesson);
+            AddLessonLecturers(academicDb, lesson.Id, tacnMain, []);
+        }
+
+        await academicDb.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Seeded Development-only Slice 3A Teaching Schedules & Scheduled Lessons across PLATOON and CUSTOM offerings.");
+    }
+
+    private static void AddLessonLecturers(
+        AcademicDbContext academicDb,
+        Guid lessonId,
+        Guid mainLecturerId,
+        IReadOnlyCollection<Guid> supportingLecturerIds)
+    {
+        academicDb.ScheduledLessonLecturers.Add(ScheduledLessonLecturer.Create(
+            lessonId,
+            mainLecturerId,
+            LecturerAssignmentRole.Main));
+
+        foreach (var supId in supportingLecturerIds)
+        {
+            academicDb.ScheduledLessonLecturers.Add(ScheduledLessonLecturer.Create(
+                lessonId,
+                supId,
+                LecturerAssignmentRole.Supporting));
+        }
     }
 }

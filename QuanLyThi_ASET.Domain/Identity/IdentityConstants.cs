@@ -133,6 +133,12 @@ public static class PermissionCatalog
         public const string EditCourseRoster = "Academic.CourseOfferings.EditRoster";
     }
 
+    public static class TeachingSchedule
+    {
+        public const string View = "Academic.Schedule.View";
+        public const string Manage = "Academic.Schedule.Manage";
+    }
+
     public static class Examination
     {
         public const string ViewSchedule = "Examination.Schedule.View";
@@ -194,9 +200,12 @@ public static class PermissionCatalog
         new(Academic.ManageCourseOfferings, "Mở và quản lý học phần", "Học thuật", "QLĐT mở Course Offering và phân công giảng viên"),
         new(Academic.EditCourseRoster, "Chỉnh sửa danh sách học viên học phần", "Học thuật", "QLĐT và PQLHV chỉnh sửa snapshot roster có lưu vết (FR-ACA-005)"),
 
+        new(TeachingSchedule.View, "Xem thời khóa biểu & tiến độ tiết học", "Thời khóa biểu & Giảng dạy", "Xem lịch giảng dạy tuần/tháng/học kỳ và thống kê tiến độ số tiết theo phạm vi (FR-TT-001..007)"),
+        new(TeachingSchedule.Manage, "Lập và điều chỉnh thời khóa biểu/lịch giảng dạy", "Thời khóa biểu & Giảng dạy", "QLĐT lập lịch dự kiến, lịch bù, học thay, đổi phòng/giảng viên và hủy buổi học (FR-TT-002..008)"),
+
         new(Examination.ViewSchedule, "Xem lịch thi & phòng thi", "Kỳ thi", "Xem lịch thi, SBD, phòng thi theo phạm vi"),
         new(Examination.ManageExams, "Tạo, phân phòng và công bố kỳ thi", "Kỳ thi", "QLĐT điều phối toàn bộ kỳ thi và lịch thi (FR-EX-001)"),
-        new(Examination.ConfirmCandidateList, "Xác nhận danh sách đủ điều kiện dự thi", "Kỳ thi", "Chủ nhiệm xác nhận danh sách dự thi của lớp được giao (FR-EX-015)"),
+        new(Examination.ConfirmCandidateList, "Xác nhận danh sách dự thi (Ngừng dùng – Đã hợp nhất vào Biên bản tư cách)", "Kỳ thi", "Giữ tương thích ngược Slice 1; nghiệp vụ v1.5 hợp nhất vào Chủ nhiệm phê duyệt biên bản xét tư cách dự thi (FR-EX-015)"),
         new(Examination.RecordAttendanceAndIncidents, "Điểm danh và ghi biên bản ca thi", "Kỳ thi", "Cán bộ coi thi điểm danh, lập biên bản và hoàn thành ca thi (FR-EX-023..024)"),
         new(Examination.SubmitRetakeOrImprovement, "Đăng ký thi lại / thi cải thiện", "Kỳ thi", "Học viên gửi hoặc hủy trước hạn yêu cầu đăng ký thi lại/cải thiện"),
         new(Examination.ApproveRegistrations, "Duyệt đăng ký thi & lập danh sách thi bổ sung", "Kỳ thi", "QLĐT duyệt/từ chối/chuyển đăng ký và lập danh sách thi bổ sung"),
@@ -230,6 +239,7 @@ public static class PermissionCatalog
             Personnel.ViewClasses,
             Personnel.ViewFacultiesAndLecturers,
             Academic.ViewCatalog,
+            TeachingSchedule.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Audit.ViewOwnHistory
@@ -250,6 +260,8 @@ public static class PermissionCatalog
             Academic.ManageCatalog,
             Academic.ManageCourseOfferings,
             Academic.EditCourseRoster,
+            TeachingSchedule.View,
+            TeachingSchedule.Manage,
             Examination.ViewSchedule,
             Examination.ManageExams,
             Examination.ApproveRegistrations,
@@ -274,6 +286,7 @@ public static class PermissionCatalog
             Personnel.ManageHomeroom,
             Academic.ViewCatalog,
             Academic.EditCourseRoster,
+            TeachingSchedule.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Audit.ViewOwnHistory,
@@ -288,6 +301,7 @@ public static class PermissionCatalog
             Personnel.ViewFacultiesAndLecturers,
             Personnel.ManageFacultyLecturers,
             Academic.ViewCatalog,
+            TeachingSchedule.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Grades.ConfirmComponentGrades,
@@ -303,6 +317,7 @@ public static class PermissionCatalog
             Personnel.ViewStudents,
             Personnel.ViewClasses,
             Academic.ViewCatalog,
+            TeachingSchedule.View,
             Examination.ViewSchedule,
             Examination.ConfirmCandidateList,
             Grades.ViewGrades,
@@ -316,6 +331,7 @@ public static class PermissionCatalog
             Personnel.ViewStudents,
             Personnel.ViewFacultiesAndLecturers,
             Academic.ViewCatalog,
+            TeachingSchedule.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Grades.EnterComponentGrades,
@@ -336,6 +352,7 @@ public static class PermissionCatalog
             Reporting.ExportReports,
             Personnel.ViewStudents,
             Academic.ViewCatalog,
+            TeachingSchedule.View,
             Examination.ViewSchedule,
             Examination.SubmitRetakeOrImprovement,
             Grades.ViewGrades,
@@ -371,9 +388,10 @@ public static class PermissionCatalog
                 !perms.Contains(Grades.EnterComponentGrades)
                 && !perms.Contains(Grades.EnterFinalGrades)
                 && !perms.Contains(Grades.LockOrUnlockGradeSheet)
-                && !perms.Contains(Examination.ManageExams),
+                && !perms.Contains(Examination.ManageExams)
+                && !perms.Contains(TeachingSchedule.Manage),
                 "RBAC_BGD_SEPARATION_OF_DUTIES",
-                "Ban Giám đốc (BGĐ) không trực tiếp sửa điểm, duyệt/khóa bảng điểm hoặc quản lý kỳ thi.");
+                "Ban Giám đốc (BGĐ) không trực tiếp sửa điểm, duyệt/khóa bảng điểm, điều chỉnh lịch dạy hoặc quản lý kỳ thi.");
         }
 
         if (string.Equals(roleCode, SystemRoles.SystemAdmin, StringComparison.OrdinalIgnoreCase))
@@ -383,9 +401,10 @@ public static class PermissionCatalog
                 && !perms.Contains(Grades.EnterFinalGrades)
                 && !perms.Contains(Grades.LockOrUnlockGradeSheet)
                 && !perms.Contains(Grades.ProcessAppeal)
-                && !perms.Contains(Examination.ManageExams),
+                && !perms.Contains(Examination.ManageExams)
+                && !perms.Contains(TeachingSchedule.Manage),
                 "RBAC_ADMIN_SEPARATION_OF_DUTIES",
-                "Admin hệ thống chỉ nắm quyền kỹ thuật, không mặc nhiên được cấp quyền quyết định điểm hoặc kỳ thi của QLĐT.");
+                "Admin hệ thống chỉ nắm quyền kỹ thuật, không mặc nhiên được cấp quyền quyết định điểm, lịch dạy hoặc kỳ thi của QLĐT.");
         }
 
         if (string.Equals(roleCode, SystemRoles.Invigilator, StringComparison.OrdinalIgnoreCase))
@@ -393,9 +412,10 @@ public static class PermissionCatalog
             Guard.Ensure(
                 !perms.Contains(Grades.EnterComponentGrades)
                 && !perms.Contains(Grades.EnterFinalGrades)
-                && !perms.Contains(Grades.LockOrUnlockGradeSheet),
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet)
+                && !perms.Contains(TeachingSchedule.Manage),
                 "RBAC_INVIGILATOR_NO_GRADE_ENTRY",
-                "Cán bộ coi thi chỉ điểm danh và ghi biên bản, tuyệt đối không có quyền nhập hoặc khóa điểm.");
+                "Cán bộ coi thi chỉ điểm danh và ghi biên bản ca thi, tuyệt đối không có quyền nhập điểm hoặc lập lịch giảng dạy.");
         }
 
         if (string.Equals(roleCode, SystemRoles.Lecturer, StringComparison.OrdinalIgnoreCase))
