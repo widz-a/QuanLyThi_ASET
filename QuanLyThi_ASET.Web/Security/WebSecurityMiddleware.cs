@@ -1,17 +1,21 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using QuanLyThi_ASET.Application.Common;
+using QuanLyThi_ASET.Application.Features.Identity;
 using QuanLyThi_ASET.Domain.Common;
 using QuanLyThi_ASET.Infrastructure.Security;
 
 namespace QuanLyThi_ASET.Web.Security;
 
 /// <summary>
-/// Attaches Correlation ID, hydrates HTTP actor context, and enforces baseline security headers (SRS Section 5.2).
+/// Attaches Correlation ID, hydrates HTTP actor context from live validated session, and enforces security headers.
+/// Runs AFTER UseAuthentication() so HttpContext.User is available.
 /// </summary>
 public sealed class CorrelationAndSecurityHeadersMiddleware(RequestDelegate next)
 {
     public const string CorrelationHeaderName = "X-Correlation-Id";
+    public const string ValidatedSessionItemKey = "aset:validated_session";
 
     public async Task InvokeAsync(
         HttpContext context,
@@ -24,9 +28,18 @@ public sealed class CorrelationAndSecurityHeadersMiddleware(RequestDelegate next
             correlationContext.SetCorrelationId(incoming.ToString());
         }
 
-        currentUserContext.HydrateFromPrincipal(
-            context.User,
-            context.Connection.RemoteIpAddress?.ToString());
+        var ipAddress = context.Connection.RemoteIpAddress?.ToString();
+
+        if (context.Items.TryGetValue(ValidatedSessionItemKey, out var cachedObj)
+            && cachedObj is ActiveSessionValidationDto validatedSession)
+        {
+            var sessionKey = context.User.FindFirst(ScopedCurrentUserContext.SessionKeyClaimType)?.Value ?? string.Empty;
+            currentUserContext.HydrateFromValidatedSession(validatedSession, sessionKey, ipAddress);
+        }
+        else
+        {
+            currentUserContext.HydrateFromPrincipal(context.User, ipAddress);
+        }
 
         context.Response.OnStarting(() =>
         {

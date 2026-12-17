@@ -1,12 +1,18 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuanLyThi_ASET.Application.Abstractions;
+using QuanLyThi_ASET.Application.Features.Audit;
+using QuanLyThi_ASET.Application.Features.Identity;
 using QuanLyThi_ASET.Application.Features.System;
 using QuanLyThi_ASET.Domain.Common;
+using QuanLyThi_ASET.Domain.Identity;
 using QuanLyThi_ASET.Infrastructure.BackgroundJobs;
 using QuanLyThi_ASET.Infrastructure.Email;
 using QuanLyThi_ASET.Infrastructure.HealthChecks;
+using QuanLyThi_ASET.Infrastructure.Identity;
 using QuanLyThi_ASET.Infrastructure.Persistence;
 using QuanLyThi_ASET.Infrastructure.Persistence.Academic;
 using QuanLyThi_ASET.Infrastructure.Persistence.Audit;
@@ -37,6 +43,7 @@ public static class DependencyInjection
                 $"Thiếu cấu hình chuỗi kết nối SQL Server 'ConnectionStrings:{DefaultConnectionStringName}'.");
         }
 
+        services.TryAddSingleton<IConfiguration>(configuration);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IBusinessClock, VietnamBusinessClock>();
         services.AddMemoryCache();
@@ -62,7 +69,26 @@ public static class DependencyInjection
         RegisterBoundedDbContext<NotificationDbContext>(services, DatabaseSchemas.Notification);
         RegisterBoundedDbContext<AuditDbContext>(services, DatabaseSchemas.Audit);
 
+        // ASP.NET Core Identity Core + BCrypt PasswordHasher (SRS Section 5.2, ADR-004, ADR-010)
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.Password.RequiredLength = AccountDelegationPolicy.MinPasswordLength;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+                options.User.RequireUniqueEmail = false; // Handled via filtered unique index so optional student emails can be NULL
+                options.Lockout.AllowedForNewUsers = true;
+            })
+            .AddRoles<ApplicationRole>()
+            .AddEntityFrameworkStores<IdentityDbContext>();
+
+        // Override default PBKDF2 PasswordHasher with BCrypt
+        services.AddSingleton<IPasswordHasher<ApplicationUser>, BcryptPasswordHasher<ApplicationUser>>();
+
+        services.AddScoped<IIdentityAccountService, IdentityAccountService>();
         services.AddScoped<IAuditService, AuditService>();
+        services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemHealthQueryService, SystemHealthQueryService>();
 
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
@@ -85,7 +111,7 @@ public static class DependencyInjection
     private static void RegisterBoundedDbContext<TContext>(
         IServiceCollection services,
         string schemaName)
-        where TContext : BoundedDbContextBase
+        where TContext : DbContext, IBoundedDbContext
     {
         services.AddDbContext<TContext>((sp, options) =>
         {

@@ -1,0 +1,25 @@
+@inherits LayoutComponentBase
+
+<div style="min-height: 100vh; background: linear-gradient(135deg, var(--aset-navy-950) 0%, var(--aset-navy-800) 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px;">
+    <div style="width: 100%; max-width: 520px; background-color: var(--aset-surface); border-radius: 10px; box-shadow: 0 16px 40px rgba(8, 23, 46, 0.38); overflow: hidden; border: 1px solid rgba(255,255,255,0.12);">
+        <div style="background-color: var(--aset-navy-900); padding: 22px 26px; border-bottom: 3px solid var(--aset-gold-500); display: flex; align-items: center; gap: 14px;">
+            <div class="aset-brand-emblem" style="width: 46px; height: 46px; font-size: 15px;">ASET</div>
+            <div>
+                <div style="color: #F0B429; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">
+                    Học viện Kỹ thuật và Công nghệ An ninh
+                </div>
+                <div style="color: #FFFFFF; font-size: 16px; font-weight: 700; margin-top: 2px;">
+                    Phần mềm quản lý điểm và quản lý thi
+                </div>
+            </div>
+        </div>
+
+        <div style="padding: 26px;">
+            @Body
+        </div>
+    </div>
+
+    <div style="margin-top: 18px; color: rgba(255,255,255,0.72); font-size: 12.5px; text-align: center;">
+        &copy; @DateTime.Now.Year Học viện Kỹ thuật và Công nghệ An ninh · Múi giờ nghiệp vụ: Asia/Ho_Chi_Minh (UTC+7)
+    </div>
+</div>

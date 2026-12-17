@@ -1,7 +1,9 @@
 @page "/he-thong/trang-thai"
+@attribute [Authorize]
 @rendermode InteractiveServer
 @using QuanLyThi_ASET.Application.Features.System
 @inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
 
 <PageTitle>Trạng thái hệ thống &amp; CSDL – QuanLyThi_ASET</PageTitle>
 
@@ -134,6 +136,12 @@ else if (_report is not null)
         _error = null;
 
         var outcome = await Dispatcher.SendAsync(new GetSystemStatusQuery());
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
         if (outcome.IsSuccess && outcome.Value is not null)
         {
             _report = outcome.Value;

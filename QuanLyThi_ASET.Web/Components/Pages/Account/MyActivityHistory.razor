@@ -1,0 +1,143 @@
+@page "/ho-so-ca-nhan/lich-su"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Audit
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Lịch sử hoạt động cá nhân – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Lịch sử hoạt động cá nhân</h1>
+        <p class="aset-page-subtitle">
+            Tra cứu nhật ký thao tác của chính tài khoản bạn đang đăng nhập (FR-AUD-003)
+        </p>
+    </div>
+
+    <RadzenButton Text="Quay lại Hồ sơ cá nhân"
+                  Icon="arrow_back"
+                  ButtonStyle="ButtonStyle.Light"
+                  Click="@(() => Navigation.NavigateTo("/ho-so-ca-nhan"))" />
+</div>
+
+<ErrorBanner Error="@_error" />
+
+<div class="aset-card" style="margin-bottom: 16px;">
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+        <div style="flex: 1; min-width: 240px;">
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Từ khóa tìm kiếm</label>
+            <RadzenTextBox @bind-Value="_searchTerm" Style="width: 100%;" Placeholder="Tìm theo mã hành động, đối tượng, lý do..." />
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <RadzenButton Text="Lọc kết quả"
+                          Icon="search"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isLoading"
+                          Click="@ReloadFirstPageAsync" />
+            <RadzenButton Text="Xóa lọc"
+                          Icon="clear"
+                          ButtonStyle="ButtonStyle.Light"
+                          Disabled="@_isLoading"
+                          Click="@ClearFilterAsync" />
+        </div>
+    </div>
+</div>
+
+<div class="aset-card">
+    <RadzenDataGrid @ref="_grid"
+                    Data="@_items"
+                    Count="@_totalCount"
+                    LoadData="@OnLoadDataAsync"
+                    IsLoading="@_isLoading"
+                    TItem="AuditActivityItemDto"
+                    AllowPaging="true"
+                    PageSize="15"
+                    PagerHorizontalAlign="HorizontalAlign.Right"
+                    ShowPagingSummary="true"
+                    PagingSummaryFormat="Trang {0}/{1} (Tổng {2} bản ghi)"
+                    EmptyText="Chưa có nhật ký hoạt động cá nhân nào phù hợp.">
+        <Columns>
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Title="Thời điểm (UTC+7)" Width="165px">
+                <Template Context="item">@BusinessTime.FormatDateTime(item.OccurredAt)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="Action" Title="Hành động" Width="250px">
+                <Template Context="item"><code>@item.Action</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="ObjectType" Title="Loại đối tượng" Width="150px" />
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="ObjectId" Title="Mã đối tượng" Width="170px" />
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="Reason" Title="Ghi chú / Lý do" />
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="IpAddress" Title="IP" Width="130px" />
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@code {
+    private RadzenDataGrid<AuditActivityItemDto>? _grid;
+    private IReadOnlyList<AuditActivityItemDto> _items = [];
+    private int _totalCount;
+    private bool _isLoading;
+    private string? _searchTerm;
+    private UserFriendlyError? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await FetchPageAsync(1, 15);
+    }
+
+    private async Task OnLoadDataAsync(LoadDataArgs args)
+    {
+        var pageSize = args.Top ?? 15;
+        var pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task ReloadFirstPageAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.FirstPage(true);
+        }
+        else
+        {
+            await FetchPageAsync(1, 15);
+        }
+    }
+
+    private async Task ClearFilterAsync()
+    {
+        _searchTerm = null;
+        await ReloadFirstPageAsync();
+    }
+
+    private async Task FetchPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var outcome = await Dispatcher.SendAsync(new GetMyActivityHistoryPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SearchTerm = _searchTerm
+        });
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _items = outcome.Value.Items;
+            _totalCount = outcome.Value.TotalCount;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+}

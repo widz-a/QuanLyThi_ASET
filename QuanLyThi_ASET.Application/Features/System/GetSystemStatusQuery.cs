@@ -2,6 +2,7 @@ using MediatR;
 using QuanLyThi_ASET.Application.Abstractions;
 using QuanLyThi_ASET.Application.Common;
 using QuanLyThi_ASET.Domain.Common;
+using QuanLyThi_ASET.Domain.Identity;
 
 namespace QuanLyThi_ASET.Application.Features.System;
 
@@ -39,6 +40,7 @@ public interface ISystemHealthQueryService
 /// <summary>
 /// Queries operational readiness across SQL Server (7 bounded schemas), SMTP, and durable Background Jobs.
 /// </summary>
+[RequirePermission(PermissionCatalog.System.ViewHealth)]
 public sealed record GetSystemStatusQuery : IQuery<SystemStatusReportDto>;
 
 public sealed class GetSystemStatusQueryHandler(

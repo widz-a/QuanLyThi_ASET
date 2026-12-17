@@ -26,6 +26,8 @@ public interface ICurrentUserService
     bool IsAuthenticated { get; }
     Guid? UserId { get; }
     string? UserName { get; }
+    string? FullName { get; }
+    string? SessionKey { get; }
     string? IpAddress { get; }
     IReadOnlySet<string> Roles { get; }
     IReadOnlySet<string> Permissions { get; }

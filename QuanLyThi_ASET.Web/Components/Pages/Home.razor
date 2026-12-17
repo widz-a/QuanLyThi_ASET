@@ -1,5 +1,7 @@
 @page "/"
+@attribute [Authorize]
 @rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Identity
 @using QuanLyThi_ASET.Application.Features.System
 @inject IAppDispatcher Dispatcher
 @inject NavigationManager Navigation
@@ -8,22 +10,23 @@
 
 <div class="aset-page-header">
     <div>
-        <h1 class="aset-page-title">Tổng quan nền tảng hệ thống</h1>
+        <h1 class="aset-page-title">
+            Xin chào, @(_liveUser?.FullName ?? "Đồng chí")
+        </h1>
         <p class="aset-page-subtitle">
-            Học viện Kỹ thuật và Công nghệ An ninh – Phân hệ nền tảng kiến trúc và cơ sở dữ liệu (Slice 0)
+            Học viện Kỹ thuật và Công nghệ An ninh – Hệ thống quản lý điểm và quản lý thi học phần
         </p>
     </div>
 
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-        <RadzenButton Text="Làm mới dữ liệu"
-                      Icon="refresh"
+        <RadzenButton Text="Hồ sơ & Bảo mật"
+                      Icon="badge"
                       ButtonStyle="ButtonStyle.Light"
-                      Disabled="@_isLoading"
-                      Click="@LoadStatusAsync" />
-        <RadzenButton Text="Chẩn đoán chi tiết hệ thống"
-                      Icon="monitor_heart"
-                      ButtonStyle="ButtonStyle.Primary"
-                      Click="@(() => Navigation.NavigateTo("/he-thong/trang-thai"))" />
+                      Click="@(() => Navigation.NavigateTo("/ho-so-ca-nhan"))" />
+        <RadzenButton Text="Lịch sử hoạt động"
+                      Icon="history"
+                      ButtonStyle="ButtonStyle.Secondary"
+                      Click="@(() => Navigation.NavigateTo("/ho-so-ca-nhan/lich-su"))" />
     </div>
 </div>
 
@@ -31,126 +34,133 @@
 
 @if (_isLoading)
 {
-    <LoadingIndicator Message="Đang kiểm tra kết nối SQL Server và trạng thái các phân hệ..." />
+    <LoadingIndicator Message="Đang tải phiên làm việc và bảng điều hành theo phân quyền..." />
 }
-else if (_report is not null)
+else if (_liveUser is not null)
 {
     <div class="aset-kpi-grid">
         <div class="aset-card">
-            <div class="aset-kpi-label">Cơ sở dữ liệu SQL Server</div>
-            <div class="aset-kpi-value">
-                @if (_report.IsSqlServerConnected)
+            <div class="aset-kpi-label">Vai trò được phân công</div>
+            <div class="aset-kpi-value" style="font-size: 17px; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">
+                @foreach (var role in _liveUser.Roles)
                 {
-                    <span class="aset-badge aset-badge-success">Đang kết nối ổn định</span>
-                }
-                else
-                {
-                    <span class="aset-badge aset-badge-danger">Mất kết nối</span>
+                    <span class="aset-badge aset-badge-success">@SystemRoles.GetDisplayName(role)</span>
                 }
             </div>
-            <div class="aset-kpi-note">
-                @_report.Schemas.Count(x => x.IsReady) / @_report.Schemas.Count phân hệ Schema sẵn sàng
-            </div>
+            <div class="aset-kpi-note" style="margin-top: 8px;">Quyền hạn được tổng hợp tự động từ mọi vai trò</div>
         </div>
 
         <div class="aset-card">
-            <div class="aset-kpi-label">Tiến trình nền (Background Worker)</div>
-            <div class="aset-kpi-value">
-                @if (_report.IsBackgroundWorkerHealthy)
-                {
-                    <span class="aset-badge aset-badge-success">Đang hoạt động</span>
-                }
-                else
-                {
-                    <span class="aset-badge aset-badge-warning">Đang khởi động</span>
-                }
-            </div>
-            <div class="aset-kpi-note">
-                Hàng đợi Outbox chờ xử lý: @_report.PendingOutboxCount | Tác vụ nền chờ: @_report.PendingBackgroundJobsCount
-            </div>
+            <div class="aset-kpi-label">Quyền chức năng hiệu lực</div>
+            <div class="aset-kpi-value">@_liveUser.Permissions.Count quyền</div>
+            <div class="aset-kpi-note">Kiểm tra kép Permission + Data Scope tại tầng Server</div>
         </div>
 
         <div class="aset-card">
-            <div class="aset-kpi-label">Dịch vụ gửi thư (SMTP)</div>
-            <div class="aset-kpi-value">
-                @if (_report.IsSmtpConfigured)
-                {
-                    <span class="aset-badge aset-badge-success">Đã cấu hình SMTP</span>
-                }
-                else
-                {
-                    <span class="aset-badge aset-badge-warning">Mô phỏng nội bộ</span>
-                }
+            <div class="aset-kpi-label">Phạm vi dữ liệu (Data Scope)</div>
+            <div class="aset-kpi-value" style="font-size: 16px;">
+                @DescribeScopeSummary(_liveUser.DataScope)
             </div>
-            <div class="aset-kpi-note">@_report.SmtpHostSummary</div>
+            <div class="aset-kpi-note">Giới hạn truy vấn và thao tác theo đúng phân công</div>
         </div>
 
-        <div class="aset-card">
-            <div class="aset-kpi-label">Thời gian nghiệp vụ hiện tại</div>
-            <div class="aset-kpi-value">@BusinessTime.FormatDateTime(_report.CurrentBusinessTime)</div>
-            <div class="aset-kpi-note">Múi giờ: @_report.BusinessTimeZoneId | Môi trường: @_report.EnvironmentName</div>
-        </div>
+        @if (_systemReport is not null)
+        {
+            <div class="aset-card">
+                <div class="aset-kpi-label">Trạng thái SQL Server &amp; Schemas</div>
+                <div class="aset-kpi-value">
+                    @if (_systemReport.IsSqlServerConnected)
+                    {
+                        <span class="aset-badge aset-badge-success">
+                            @_systemReport.Schemas.Count(s => s.IsReady)/@_systemReport.Schemas.Count Schema đồng bộ
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-danger">Lỗi kết nối CSDL</span>
+                    }
+                </div>
+                <div class="aset-kpi-note">Giờ hệ thống: @BusinessTime.FormatDateTime(_systemReport.CurrentBusinessTime)</div>
+            </div>
+        }
     </div>
 
     <div class="aset-card">
         <h2 style="margin: 0 0 12px; font-size: 16.5px; color: var(--aset-navy-900);">
-            Danh mục phân hệ kiến trúc Modular Monolith
+            Chức năng nghiệp vụ trong phạm vi quyền hạn của bạn
         </h2>
-        <p style="margin: 0 0 16px; color: var(--aset-text-secondary); font-size: 13.5px;">
-            Hệ thống phân tách 7 Schema độc lập trên một cơ sở dữ liệu SQL Server duy nhất, điều phối giao dịch nguyên tử qua kết nối chia sẻ và kiểm soát quyền truy cập tại tầng Application.
-        </p>
-
-        <RadzenDataGrid Data="@_report.Schemas"
-                        TItem="SchemaMigrationStatusDto"
-                        AllowSorting="true"
-                        EmptyText="Không có dữ liệu phân hệ Schema.">
-            <Columns>
-                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="SchemaName" Title="SQL Schema" Width="180px" />
-                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="ContextName" Title="EF Core DbContext" />
-                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="AppliedMigrationsCount" Title="Migrations đã áp dụng" Width="190px" TextAlign="TextAlign.Center" />
-                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="PendingMigrationsCount" Title="Migrations chờ áp dụng" Width="190px" TextAlign="TextAlign.Center" />
-                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Title="Trạng thái" Width="170px">
-                    <Template Context="schema">
-                        @if (schema.IsReady)
-                        {
-                            <span class="aset-badge aset-badge-success">Đồng bộ</span>
-                        }
-                        else
-                        {
-                            <span class="aset-badge aset-badge-warning">Cần cập nhật</span>
-                        }
-                    </Template>
-                </RadzenDataGridColumn>
-            </Columns>
-        </RadzenDataGrid>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
+            @foreach (var nav in NavigationCatalog.GetVisibleItems(p => _liveUser.Permissions.Contains(p)).Where(x => x.Href != "/"))
+            {
+                <a href="@nav.Href"
+                   style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--aset-border); border-radius: 8px; text-decoration: none; color: var(--aset-navy-900); background-color: var(--aset-bg);">
+                    <RadzenIcon Icon="@nav.Icon" Style="font-size: 24px; color: var(--aset-navy-700);" />
+                    <div>
+                        <div style="font-weight: 700; font-size: 14.5px;">@nav.Title</div>
+                        <div style="font-size: 12px; color: var(--aset-text-secondary);">@nav.GroupName</div>
+                    </div>
+                </a>
+            }
+        </div>
     </div>
 }
 
 @code {
     private bool _isLoading = true;
-    private SystemStatusReportDto? _report;
+    private ActiveSessionValidationDto? _liveUser;
+    private SystemStatusReportDto? _systemReport;
     private UserFriendlyError? _error;
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadStatusAsync();
-    }
-
-    private async Task LoadStatusAsync()
-    {
         _isLoading = true;
-        _error = null;
-
-        var outcome = await Dispatcher.SendAsync(new GetSystemStatusQuery());
-        if (outcome.IsSuccess)
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
         {
-            _report = outcome.Value;
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
         }
-        else
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.System.ViewHealth))
         {
-            _error = outcome.Error;
+            var statusOutcome = await Dispatcher.SendAsync(new GetSystemStatusQuery());
+            if (statusOutcome.IsSuccess)
+            {
+                _systemReport = statusOutcome.Value;
+            }
+            else
+            {
+                _error = statusOutcome.Error;
+            }
         }
 
         _isLoading = false;
+    }
+
+    private static string DescribeScopeSummary(QuanLyThi_ASET.Application.Abstractions.UserDataScopeContext scope)
+    {
+        if (scope.HasInstitutionWideAcademicManage)
+        {
+            return "Toàn Học viện (Học thuật & Kỳ thi)";
+        }
+
+        if (scope.HasInstitutionWideStudentManage)
+        {
+            return "Toàn Học viện (Hồ sơ Học viên & Lớp)";
+        }
+
+        if (scope.HasInstitutionWideAcademicRead)
+        {
+            return "Toàn Học viện (Xem tổng hợp)";
+        }
+
+        var parts = new List<string>();
+        if (scope.FacultyIds.Count > 0) parts.Add($"{scope.FacultyIds.Count} Khoa");
+        if (scope.HomeroomClassIds.Count > 0) parts.Add($"{scope.HomeroomClassIds.Count} Lớp chủ nhiệm");
+        if (scope.AssignedCourseOfferingIds.Count > 0) parts.Add($"{scope.AssignedCourseOfferingIds.Count} Học phần");
+        if (scope.InvigilatorSessionRoomIds.Count > 0) parts.Add($"{scope.InvigilatorSessionRoomIds.Count} Phòng coi thi");
+        if (scope.SelfStudentId.HasValue) parts.Add("Hồ sơ Học viên cá nhân");
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : "Phạm vi kỹ thuật / cá nhân";
     }
 }

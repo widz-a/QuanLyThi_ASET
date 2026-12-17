@@ -1,0 +1,371 @@
+@page "/ho-so-ca-nhan"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Identity
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Hồ sơ &amp; Bảo mật cá nhân – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Hồ sơ &amp; Bảo mật cá nhân</h1>
+        <p class="aset-page-subtitle">
+            Xem thông tin tổ chức/phân quyền được giao, cập nhật liên hệ cá nhân, đổi mật khẩu và quản lý thiết bị đăng nhập
+        </p>
+    </div>
+
+    <div style="display: flex; gap: 10px;">
+        <RadzenButton Text="Xem lịch sử hoạt động"
+                      Icon="history"
+                      ButtonStyle="ButtonStyle.Light"
+                      Click="@(() => Navigation.NavigateTo("/ho-so-ca-nhan/lich-su"))" />
+        <RadzenButton Text="Tải lại"
+                      Icon="refresh"
+                      ButtonStyle="ButtonStyle.Secondary"
+                      Disabled="@_isLoading"
+                      Click="@LoadProfileAsync" />
+    </div>
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Đang tải hồ sơ tài khoản và các phiên đăng nhập..." />
+}
+else if (_profile is not null)
+{
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 20px;">
+        <!-- Read-only Organizational Profile per FR-IAM-007 -->
+        <div class="aset-card">
+            <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+                1. Thông tin định danh &amp; Tổ chức (Chỉ đọc)
+            </h2>
+            <p style="margin: 0 0 12px; font-size: 12.5px; color: var(--aset-text-secondary);">
+                Theo quy định bảo mật (FR-IAM-007), người dùng không tự chỉnh sửa mã cán bộ/học viên, đơn vị, lớp, chức vụ và vai trò.
+            </p>
+
+            <div style="display: grid; grid-template-columns: 145px 1fr; row-gap: 9px; font-size: 13.5px;">
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Tên đăng nhập:</span>
+                <span><code>@_profile.UserName</code></span>
+
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Họ và tên:</span>
+                <span style="font-weight: 700;">@_profile.FullName</span>
+
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Mã định danh:</span>
+                <span>@(_profile.OrganizationCode ?? "—")</span>
+
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Đơn vị / Lớp:</span>
+                <span>@(_profile.UnitOrClassName ?? "—")</span>
+
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Chức vụ / Nhóm:</span>
+                <span>@(_profile.PositionTitle ?? _profile.Category.ToString())</span>
+
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Vai trò tổng hợp:</span>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    @foreach (var role in _profile.Roles)
+                    {
+                        <span class="aset-badge aset-badge-success">@SystemRoles.GetDisplayName(role)</span>
+                    }
+                </div>
+
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Phạm vi dữ liệu:</span>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    @if (_profile.DataScopes.Count == 0)
+                    {
+                        <span>Theo vai trò mặc định</span>
+                    }
+                    else
+                    {
+                        @foreach (var sc in _profile.DataScopes)
+                        {
+                            <span class="aset-tz-pill" style="font-size: 11.5px; padding: 2px 8px;">
+                                @sc.ScopeType: @(sc.TargetDisplayName ?? sc.TargetCode ?? "Toàn hệ thống")
+                            </span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Editable Contact Info -->
+        <div class="aset-card">
+            <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+                2. Cập nhật thông tin liên hệ cá nhân
+            </h2>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13.5px;">Địa chỉ Email</label>
+                <RadzenTextBox @bind-Value="_editEmail" Style="width: 100%;" Placeholder="ten@aset.edu.vn (tùy chọn với học viên)" />
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13.5px;">Số điện thoại</label>
+                <RadzenTextBox @bind-Value="_editPhone" Style="width: 100%;" Placeholder="09xxxxxxxx" />
+            </div>
+
+            <RadzenButton Text="Lưu thông tin liên hệ"
+                          Icon="save"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@SaveContactAsync" />
+        </div>
+    </div>
+
+    <!-- Change Password -->
+    <div class="aset-card" style="margin-bottom: 20px;">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            3. Đổi mật khẩu đăng nhập
+        </h2>
+        <p style="margin: 0 0 14px; font-size: 13px; color: var(--aset-text-secondary);">
+            Mật khẩu mới tối thiểu 8 ký tự. Khi đổi mật khẩu thành công, các phiên đăng nhập trên thiết bị khác sẽ tự động bị thu hồi.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13.5px;">Mật khẩu hiện tại *</label>
+                <RadzenPassword @bind-Value="_currentPassword" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13.5px;">Mật khẩu mới (≥ 8 ký tự) *</label>
+                <RadzenPassword @bind-Value="_newPassword" Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13.5px;">Xác nhận mật khẩu mới *</label>
+                <RadzenPassword @bind-Value="_confirmNewPassword" Style="width: 100%;" />
+            </div>
+        </div>
+
+        <RadzenButton Text="Cập nhật mật khẩu"
+                      Icon="lock_reset"
+                      ButtonStyle="ButtonStyle.Warning"
+                      Disabled="@_isBusy"
+                      Click="@ChangePasswordAsync" />
+    </div>
+
+    <!-- Active Sessions & Logout All Devices (FR-IAM-009) -->
+    <div class="aset-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+            <div>
+                <h2 style="margin: 0; font-size: 16px; color: var(--aset-navy-900);">
+                    4. Phiên đăng nhập đang hoạt động (@_profile.ActiveSessions.Count)
+                </h2>
+                <p style="margin: 2px 0 0; font-size: 13px; color: var(--aset-text-secondary);">
+                    Quản lý các thiết bị đang giữ phiên đăng nhập hợp lệ của bạn (FR-IAM-009).
+                </p>
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                @if (_profile.ActiveSessions.Count > 1)
+                {
+                    <RadzenButton Text="Thu hồi các thiết bị khác"
+                                  Icon="devices"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Disabled="@_isBusy"
+                                  Click="@(() => RevokeAllSessionsAsync(includeCurrent: false))" />
+                }
+                <RadzenButton Text="Đăng xuất tất cả thiết bị"
+                              Icon="logout"
+                              ButtonStyle="ButtonStyle.Danger"
+                              Disabled="@_isBusy"
+                              Click="@(() => RevokeAllSessionsAsync(includeCurrent: true))" />
+            </div>
+        </div>
+
+        <RadzenDataGrid Data="@_profile.ActiveSessions"
+                        TItem="UserSessionItemDto"
+                        EmptyText="Không có phiên đăng nhập đang hoạt động.">
+            <Columns>
+                <RadzenDataGridColumn TItem="UserSessionItemDto" Property="SessionKeyPreview" Title="Mã phiên" Width="130px" />
+                <RadzenDataGridColumn TItem="UserSessionItemDto" Title="Thiết bị" Width="150px">
+                    <Template Context="s">
+                        @if (s.IsCurrentSession)
+                        {
+                            <span class="aset-badge aset-badge-success">Phiên hiện tại</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-warning">Thiết bị khác</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="UserSessionItemDto" Property="IpAddress" Title="Địa chỉ IP" Width="140px" />
+                <RadzenDataGridColumn TItem="UserSessionItemDto" Property="UserAgent" Title="Trình duyệt / Thiết bị" />
+                <RadzenDataGridColumn TItem="UserSessionItemDto" Title="Đăng nhập lúc" Width="155px">
+                    <Template Context="s">@BusinessTime.FormatDateTime(s.CreatedAt)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="UserSessionItemDto" Title="Hết hạn lúc" Width="155px">
+                    <Template Context="s">@BusinessTime.FormatDateTime(s.ExpiresAt)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="UserSessionItemDto" Title="Thao tác" Width="130px" TextAlign="TextAlign.Center">
+                    <Template Context="s">
+                        @if (!s.IsCurrentSession)
+                        {
+                            <RadzenButton Text="Thu hồi"
+                                          Size="ButtonSize.Small"
+                                          ButtonStyle="ButtonStyle.Danger"
+                                          Disabled="@_isBusy"
+                                          Click="@(() => RevokeSingleSessionAsync(s.Id))" />
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private MyProfileDto? _profile;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    private string? _editEmail;
+    private string? _editPhone;
+    private string _currentPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _confirmNewPassword = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProfileAsync();
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        var outcome = await Dispatcher.SendAsync(new GetMyProfileQuery());
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _profile = outcome.Value;
+            _editEmail = _profile.Email;
+            _editPhone = _profile.PhoneNumber;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task SaveContactAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new UpdateMyContactInfoCommand(_editEmail, _editPhone));
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã cập nhật thông tin liên hệ cá nhân thành công.";
+            await LoadProfileAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(
+            new ChangeMyPasswordCommand(_currentPassword, _newPassword, _confirmNewPassword));
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess)
+        {
+            _currentPassword = string.Empty;
+            _newPassword = string.Empty;
+            _confirmNewPassword = string.Empty;
+            _successMessage = "Đã đổi mật khẩu thành công và thu hồi các phiên trên thiết bị khác.";
+            await LoadProfileAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task RevokeSingleSessionAsync(Guid sessionId)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new RevokeSingleMySessionCommand(sessionId));
+        if (outcome.IsSuccess)
+        {
+            _successMessage = "Đã thu hồi phiên đăng nhập được chọn.";
+            await LoadProfileAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task RevokeAllSessionsAsync(bool includeCurrent)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new RevokeAllMySessionsCommand(includeCurrent));
+        if (outcome.IsSuccess)
+        {
+            if (includeCurrent)
+            {
+                Navigation.NavigateTo("/dang-nhap?logout=1", forceLoad: true);
+                return;
+            }
+
+            _successMessage = $"Đã thu hồi {outcome.Value} phiên đăng nhập trên các thiết bị khác.";
+            await LoadProfileAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+}

@@ -54,18 +54,24 @@ dotnet build QuanLyThi_ASET.sln --no-restore
 
 dotnet ef database update --context AuditDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context NotificationDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
+dotnet ef database update --context IdentityDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 ```
-*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng cũng tự động áp dụng các migrations đang chờ và khởi tạo bộ tham số `BusinessConfigurations` nền tảng khi khởi động).*
+*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 35 quyền + `BusinessConfigurations`, và chỉ tạo 9 tài khoản mẫu khi chạy ở môi trường `Development`).*
 
 ### Chạy ứng dụng và Kiểm thử
 ```powershell
-# Chạy toàn bộ Unit, Architecture, Integration và UI Smoke Tests
+# Chạy toàn bộ Unit, Architecture, Authorization, Integration và UI Smoke Tests
 dotnet test QuanLyThi_ASET.sln
 
 # Khởi chạy ứng dụng Web
 dotnet run --project QuanLyThi_ASET.Web
 ```
-- Giao diện chính: `https://localhost:7191` hoặc `http://localhost:5265`
+- Đăng nhập (Static SSR): `/dang-nhap` (Mật khẩu mẫu ở `Development`: `Aset@2026` cho `admin`, `bgd_demo`, `qldt_demo`, `pqlhv_demo`, `khoa_cntt`, `chunhiem_b1`, `giangvien_01`, `coithi_01`, `hocvien_01`)
+- Khởi tạo Admin lần đầu (chỉ mở khi chưa có `ADMIN`): `/khoi-tao-admin`
+- Hồ sơ, đổi mật khẩu & thu hồi phiên đăng nhập: `/ho-so-ca-nhan`
+- Lịch sử hoạt động cá nhân: `/ho-so-ca-nhan/lich-su`
+- Quản lý tài khoản & Data Scope theo đơn vị: `/quan-tri/tai-khoan`
+- Ma trận Vai trò & Quyền hệ thống: `/quan-tri/vai-tro-quyen`
 - Màn hình chẩn đoán hệ thống & 7 SQL Schemas: `/he-thong/trang-thai`
 - Endpoint Health Checks (JSON): `/health`
 

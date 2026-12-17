@@ -1,0 +1,232 @@
+@page "/quan-tri/vai-tro-quyen"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Identity
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Ma trận Vai trò &amp; Quyền – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Ma trận Vai trò &amp; Quyền hệ thống (RBAC)</h1>
+        <p class="aset-page-subtitle">
+            Quản lý 9 vai trò chuẩn và danh mục quyền chức năng; hệ thống khóa cứng rào cản tách biệt trách nhiệm nhạy cảm (04_RBAC_PERMISSION_MATRIX)
+        </p>
+    </div>
+
+    <RadzenButton Text="Tải lại"
+                  Icon="refresh"
+                  ButtonStyle="ButtonStyle.Light"
+                  Disabled="@_isLoading"
+                  Click="@LoadRolesAsync" />
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Đang tải ma trận vai trò và danh mục quyền..." />
+}
+else
+{
+    <div style="display: grid; grid-template-columns: 310px 1fr; gap: 18px; align-items: start;">
+        <!-- Role List -->
+        <div class="aset-card" style="padding: 12px;">
+            <div style="font-weight: 700; font-size: 14px; padding: 6px 10px 10px; color: var(--aset-navy-900);">
+                Danh mục 9 Vai trò chuẩn
+            </div>
+            @foreach (var role in _roles)
+            {
+                var isSelected = _selectedRole?.RoleCode == role.RoleCode;
+                <button type="button"
+                        @onclick="@(() => SelectRole(role))"
+                        style="width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 6px; border-radius: 6px; cursor: pointer; border: 1px solid @(isSelected ? "var(--aset-navy-700)" : "var(--aset-border)"); background-color: @(isSelected ? "var(--aset-bg)" : "#FFFFFF");">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-weight: 700; color: var(--aset-navy-900); font-size: 13.5px;">@role.DisplayName</span>
+                        <span class="aset-tz-pill" style="font-size: 11px; padding: 2px 7px;">@role.PermissionCodes.Count quyền</span>
+                    </div>
+                    <div style="font-size: 11.5px; color: var(--aset-text-secondary); margin-top: 4px;">
+                        Mã: <code>@role.RoleCode</code> · @role.AssignedUsersCount tài khoản
+                    </div>
+                </button>
+            }
+        </div>
+
+        <!-- Selected Role Permissions Editor -->
+        @if (_selectedRole is not null)
+        {
+            <div class="aset-card">
+                <h2 style="margin: 0 0 4px; font-size: 17px; color: var(--aset-navy-900);">
+                    @_selectedRole.DisplayName (<code>@_selectedRole.RoleCode</code>)
+                </h2>
+                <p style="margin: 0 0 16px; font-size: 13px; color: var(--aset-text-secondary);">
+                    Phạm vi mặc định: @_selectedRole.DefaultScopeSummary
+                </p>
+
+                @foreach (var group in PermissionCatalog.AllDefinitions.GroupBy(p => p.ModuleGroup))
+                {
+                    <div style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--aset-border);">
+                        <div style="font-weight: 700; font-size: 13.5px; color: var(--aset-navy-800); margin-bottom: 8px; text-transform: uppercase;">
+                            @group.Key
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 8px;">
+                            @foreach (var perm in group)
+                            {
+                                var checkedState = _workingPermissions.Contains(perm.Code);
+                                <label style="display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 6px; background-color: var(--aset-bg); cursor: pointer; font-size: 13px;">
+                                    <input type="checkbox"
+                                           checked="@checkedState"
+                                           @onchange="@(e => TogglePermission(perm.Code, e.Value is true))"
+                                           style="margin-top: 3px;" />
+                                    <div>
+                                        <div style="font-weight: 600; color: var(--aset-text-primary);">@perm.DisplayName</div>
+                                        <div style="font-size: 11.5px; color: var(--aset-text-secondary);"><code>@perm.Code</code></div>
+                                    </div>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <div style="margin-bottom: 14px;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do cập nhật ma trận quyền (bắt buộc ghi Audit Log) *</label>
+                    <RadzenTextBox @bind-Value="_reason" Style="width: 100%;" Placeholder="Nhập lý do điều chỉnh phân quyền..." />
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <RadzenButton Text="Lưu cập nhật quyền cho vai trò"
+                                  Icon="save"
+                                  ButtonStyle="ButtonStyle.Primary"
+                                  Disabled="@_isSaving"
+                                  Click="@SaveRolePermissionsAsync" />
+                    <RadzenButton Text="Khôi phục mặc định baseline"
+                                  Icon="restore"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Disabled="@_isSaving"
+                                  Click="@ResetToBaselineDefaults" />
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _isLoading = true;
+    private bool _isSaving;
+    private IReadOnlyList<RolePermissionSummaryDto> _roles = [];
+    private RolePermissionSummaryDto? _selectedRole;
+    private HashSet<string> _workingPermissions = new(StringComparer.OrdinalIgnoreCase);
+    private string _reason = string.Empty;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRolesAsync();
+    }
+
+    private async Task LoadRolesAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        var outcome = await Dispatcher.SendAsync(new GetRolesWithPermissionsQuery());
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _roles = outcome.Value;
+            var keepCode = _selectedRole?.RoleCode;
+            var match = _roles.FirstOrDefault(r => r.RoleCode == keepCode) ?? _roles.FirstOrDefault();
+            if (match is not null)
+            {
+                SelectRole(match);
+            }
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private void SelectRole(RolePermissionSummaryDto role)
+    {
+        _selectedRole = role;
+        _workingPermissions = role.PermissionCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _reason = string.Empty;
+        _error = null;
+    }
+
+    private void TogglePermission(string code, bool enabled)
+    {
+        if (enabled)
+        {
+            _workingPermissions.Add(code);
+        }
+        else
+        {
+            _workingPermissions.Remove(code);
+        }
+    }
+
+    private void ResetToBaselineDefaults()
+    {
+        if (_selectedRole is null)
+        {
+            return;
+        }
+
+        _workingPermissions = PermissionCatalog
+            .GetDefaultPermissionsForRole(_selectedRole.RoleCode)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private async Task SaveRolePermissionsAsync()
+    {
+        if (_selectedRole is null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _error = null;
+        _successMessage = null;
+
+        var outcome = await Dispatcher.SendAsync(new UpdateRolePermissionsCommand(
+            _selectedRole.RoleCode,
+            _workingPermissions.ToList(),
+            _reason));
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = $"Đã cập nhật danh mục quyền cho vai trò '{_selectedRole.DisplayName}' và ghi Audit Log.";
+            await LoadRolesAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isSaving = false;
+    }
+}

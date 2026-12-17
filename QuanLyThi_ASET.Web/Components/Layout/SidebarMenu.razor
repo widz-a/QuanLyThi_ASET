@@ -1,3 +1,5 @@
+@inject IAppDispatcher Dispatcher
+
 <aside class="aset-sidebar" aria-label="Điều hướng chính">
     <div class="aset-brand">
         <div class="aset-brand-emblem">ASET</div>
@@ -8,7 +10,7 @@
     </div>
 
     <nav class="aset-nav">
-        @foreach (var group in NavigationCatalog.GetVisibleItems().GroupBy(x => x.GroupName))
+        @foreach (var group in _visibleItems.GroupBy(x => x.GroupName))
         {
             <div class="aset-nav-group">@group.Key</div>
             @foreach (var item in group)
@@ -28,3 +30,20 @@
         <div style="margin-top: 2px;">Múi giờ nghiệp vụ: UTC+07:00</div>
     </div>
 </aside>
+
+@code {
+    private IReadOnlyList<NavigationItem> _visibleItems = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (liveUser is { IsValid: true })
+        {
+            _visibleItems = NavigationCatalog.GetVisibleItems(perm => liveUser.Permissions.Contains(perm));
+        }
+        else
+        {
+            _visibleItems = NavigationCatalog.GetVisibleItems(_ => false);
+        }
+    }
+}

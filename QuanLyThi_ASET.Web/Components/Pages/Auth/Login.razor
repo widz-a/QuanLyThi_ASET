@@ -1,0 +1,228 @@
+@page "/dang-nhap"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using MediatR
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Infrastructure.Security
+@inject IMediator Mediator
+@inject NavigationManager Navigation
+@inject IHostEnvironment HostEnvironment
+@inject IConfiguration Configuration
+
+<PageTitle>Đăng nhập hệ thống – QuanLyThi_ASET</PageTitle>
+
+<h1 style="margin: 0 0 6px; font-size: 20px; color: var(--aset-navy-900);">
+    Đăng nhập hệ thống
+</h1>
+<p style="margin: 0 0 18px; color: var(--aset-text-secondary); font-size: 13.5px;">
+    Sử dụng tên đăng nhập hoặc địa chỉ email được cấp. Hệ thống không hỗ trợ tự đăng ký tài khoản.
+</p>
+
+@if (SetupSuccess == 1)
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        Đã khởi tạo tài khoản Quản trị viên hệ thống và khóa chức năng thiết lập ban đầu. Vui lòng đăng nhập.
+    </div>
+}
+else if (LogoutFlag == 1)
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        Bạn đã đăng xuất an toàn khỏi hệ thống.
+    </div>
+}
+else if (RevokedFlag == 1)
+{
+    <div style="background-color: var(--aset-warning-bg); color: var(--aset-warning-text); border: 1px solid #F7D9A8; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        Phiên đăng nhập của bạn đã hết hạn hoặc đã bị thu hồi. Vui lòng đăng nhập lại.
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(_errorMessage))
+{
+    <div class="aset-error-box">
+        @_errorMessage
+    </div>
+}
+
+<EditForm Model="@Input" OnValidSubmit="@HandleLoginAsync" FormName="login-form" method="post">
+    <DataAnnotationsValidator />
+
+    <div style="margin-bottom: 14px;">
+        <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13.5px;">
+            Tên đăng nhập hoặc Email
+        </label>
+        <InputText @bind-Value="Input.Identifier"
+                   autocomplete="username"
+                   style="width: 100%; padding: 10px 12px; border: 1px solid var(--aset-border); border-radius: 6px; font-size: 14px;"
+                   placeholder="Nhập username hoặc email..." />
+        <ValidationMessage For="@(() => Input.Identifier)" />
+    </div>
+
+    <div style="margin-bottom: 18px;">
+        <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13.5px;">
+            Mật khẩu
+        </label>
+        <InputText @bind-Value="Input.Password"
+                   type="password"
+                   autocomplete="current-password"
+                   style="width: 100%; padding: 10px 12px; border: 1px solid var(--aset-border); border-radius: 6px; font-size: 14px;"
+                   placeholder="Nhập mật khẩu..." />
+        <ValidationMessage For="@(() => Input.Password)" />
+    </div>
+
+    <button type="submit"
+            style="width: 100%; background-color: var(--aset-navy-800); color: #FFFFFF; border: none; padding: 11px 16px; border-radius: 6px; font-size: 14.5px; font-weight: 700; cursor: pointer;">
+        Đăng nhập
+    </button>
+</EditForm>
+
+@if (_showDevDemoHint)
+{
+    <details style="margin-top: 20px; background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 6px; padding: 10px 14px; font-size: 12.5px;">
+        <summary style="cursor: pointer; font-weight: 700; color: var(--aset-navy-800);">
+            Tài khoản mẫu kiểm thử (Chỉ hiển thị ở môi trường Development)
+        </summary>
+        <div style="margin-top: 8px; color: var(--aset-text-secondary); line-height: 1.65;">
+            Mật khẩu mặc định Development: <code>Aset@2026</code><br />
+            • Admin kỹ thuật: <code>admin</code><br />
+            • Ban Giám đốc: <code>bgd_demo</code><br />
+            • Phòng QLĐT: <code>qldt_demo</code><br />
+            • Phòng QLHV: <code>pqlhv_demo</code><br />
+            • Trưởng khoa CNTT: <code>khoa_cntt</code><br />
+            • Chủ nhiệm B1-D48: <code>chunhiem_b1</code><br />
+            • Giảng viên: <code>giangvien_01</code><br />
+            • Cán bộ coi thi: <code>coithi_01</code><br />
+            • Học viên: <code>hocvien_01</code>
+        </div>
+    </details>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "login-form")]
+    private LoginInputModel Input { get; set; } = new();
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "setup")]
+    private int? SetupSuccess { get; set; }
+
+    [SupplyParameterFromQuery(Name = "logout")]
+    private int? LogoutFlag { get; set; }
+
+    [SupplyParameterFromQuery(Name = "revoked")]
+    private int? RevokedFlag { get; set; }
+
+    private string? _errorMessage;
+    private bool _showDevDemoHint;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _showDevDemoHint = HostEnvironment.IsDevelopment()
+                           && Configuration.GetValue("Seed:EnableDevelopmentDemoAccounts", false);
+
+        if (HttpMethods.IsGet(HttpContext?.Request.Method ?? "GET"))
+        {
+            var setupRequired = await Mediator.Send(new GetInitialSetupStatusQuery());
+            if (setupRequired)
+            {
+                Navigation.NavigateTo("/khoi-tao-admin", forceLoad: true);
+                return;
+            }
+
+            if (HttpContext?.User.Identity?.IsAuthenticated == true)
+            {
+                Navigation.NavigateTo(GetSafeLocalReturnUrl(ReturnUrl), forceLoad: true);
+            }
+        }
+    }
+
+    private async Task HandleLoginAsync()
+    {
+        if (HttpContext is null)
+        {
+            _errorMessage = "Không thể thiết lập phiên đăng nhập HTTP.";
+            return;
+        }
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
+
+        var outcome = await Mediator.Send(new AuthenticateUserCommand(
+            Input.Identifier,
+            Input.Password,
+            ip,
+            userAgent));
+
+        if (!outcome.IsSucceeded || !outcome.UserId.HasValue || string.IsNullOrWhiteSpace(outcome.SessionKey))
+        {
+            _errorMessage = outcome.ErrorMessage ?? "Đăng nhập không thành công.";
+            return;
+        }
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, outcome.UserId.Value.ToString()),
+            new(ClaimTypes.Name, outcome.UserName ?? Input.Identifier.Trim()),
+            new(ScopedCurrentUserContext.FullNameClaimType, outcome.FullName ?? outcome.UserName ?? string.Empty),
+            new(ScopedCurrentUserContext.SessionKeyClaimType, outcome.SessionKey),
+            new(ScopedCurrentUserContext.SecurityStampClaimType, outcome.SecurityStamp ?? string.Empty)
+        };
+
+        if (outcome.Roles is not null)
+        {
+            foreach (var role in outcome.Roles)
+            {
+                claims.Add(new Claim(ClaimTypes.Role, role));
+            }
+        }
+
+        var principal = new ClaimsPrincipal(
+            new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
+            {
+                IsPersistent = false,
+                AllowRefresh = true,
+                IssuedUtc = DateTimeOffset.UtcNow,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(outcome.SessionTimeoutMinutes)
+            });
+
+        Navigation.NavigateTo(GetSafeLocalReturnUrl(ReturnUrl), forceLoad: true);
+    }
+
+    private static string GetSafeLocalReturnUrl(string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            return "/";
+        }
+
+        // Prevent open-redirect attacks
+        if (candidate.StartsWith('/') && !candidate.StartsWith("//") && !candidate.StartsWith("/\\"))
+        {
+            return candidate;
+        }
+
+        return "/";
+    }
+
+    public sealed class LoginInputModel
+    {
+        [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập hoặc email.")]
+        public string Identifier { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

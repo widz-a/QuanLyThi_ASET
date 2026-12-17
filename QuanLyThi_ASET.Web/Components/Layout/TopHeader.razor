@@ -1,5 +1,8 @@
 @using QuanLyThi_ASET.Application.Abstractions
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Domain.Identity
 @inject IBusinessClock BusinessClock
+@inject IAppDispatcher Dispatcher
 
 <header class="aset-header">
     <div class="aset-header-institution">
@@ -9,7 +12,35 @@
 
     <div class="aset-header-meta">
         <span class="aset-tz-pill" title="Múi giờ nghiệp vụ cố định Asia/Ho_Chi_Minh">
-            Giờ hệ thống: @BusinessTime.FormatDateTime(BusinessClock.BusinessNow) (UTC+7)
+            @BusinessTime.FormatDateTime(BusinessClock.BusinessNow) (UTC+7)
         </span>
+
+        @if (_liveUser is { IsValid: true })
+        {
+            <a href="/ho-so-ca-nhan"
+               style="display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--aset-border); background-color: var(--aset-bg); color: var(--aset-navy-900); text-decoration: none; font-size: 13px; font-weight: 600;">
+                <span>@_liveUser.FullName</span>
+                <span style="color: var(--aset-text-secondary); font-weight: 500;">
+                    (@string.Join(", ", _liveUser.Roles))
+                </span>
+            </a>
+
+            <form method="post" action="/tai-khoan/dang-xuat" style="margin: 0;">
+                <AntiforgeryToken />
+                <button type="submit"
+                        style="background-color: var(--aset-navy-800); color: #FFFFFF; border: none; border-radius: 6px; padding: 6px 13px; font-size: 13px; font-weight: 600; cursor: pointer;">
+                    Đăng xuất
+                </button>
+            </form>
+        }
     </div>
 </header>
+
+@code {
+    private ActiveSessionValidationDto? _liveUser;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+    }
+}

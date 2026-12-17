@@ -64,13 +64,20 @@ public sealed class AuditableEntitySaveChangesInterceptor(
     }
 }
 
+public interface IBoundedDbContext
+{
+    string SchemaName { get; }
+    DbContext AsDbContext { get; }
+}
+
 /// <summary>
 /// Base bounded DbContext enforcing module schema ownership, Restricted delete behavior (no accidental cascade deletes),
 /// and automatic enrollment into the scope's SharedSqlConnectionHolder.
 /// </summary>
-public abstract class BoundedDbContextBase : DbContext
+public abstract class BoundedDbContextBase : DbContext, IBoundedDbContext
 {
     public abstract string SchemaName { get; }
+    public DbContext AsDbContext => this;
 
     protected BoundedDbContextBase(
         DbContextOptions options,

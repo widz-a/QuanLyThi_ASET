@@ -189,6 +189,17 @@ public sealed class Slice0InfrastructureIntegrationTests : IAsyncLifetime
     public async Task GetSystemStatusQuery_Should_Report_Connected_SqlServer_And_All_Seven_Schemas_Ready()
     {
         await using var scope = _serviceProvider.CreateAsyncScope();
+        var userContext = scope.ServiceProvider.GetRequiredService<QuanLyThi_ASET.Infrastructure.Security.ScopedCurrentUserContext>();
+        userContext.HydrateFromPrincipal(new System.Security.Claims.ClaimsPrincipal(
+            new System.Security.Claims.ClaimsIdentity(
+            [
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "admin_health_test"),
+                new System.Security.Claims.Claim(
+                    QuanLyThi_ASET.Infrastructure.Security.ScopedCurrentUserContext.PermissionClaimType,
+                    QuanLyThi_ASET.Domain.Identity.PermissionCatalog.System.ViewHealth)
+            ], "TestAuth")));
+
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
         var status = await mediator.Send(new GetSystemStatusQuery());

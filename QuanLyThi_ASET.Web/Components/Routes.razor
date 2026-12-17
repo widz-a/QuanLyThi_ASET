@@ -1,20 +1,45 @@
-<Router AppAssembly="typeof(Program).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
-    </Found>
-    <NotFound>
-        <PageTitle>Không tìm thấy trang – QuanLyThi_ASET</PageTitle>
-        <LayoutView Layout="typeof(Layout.MainLayout)">
-            <div class="aset-card">
-                <h1 class="aset-page-title">Không tìm thấy trang yêu cầu</h1>
-                <p class="aset-page-subtitle">Đường dẫn bạn truy cập không tồn tại hoặc đã thay đổi.</p>
-                <div style="margin-top: 16px;">
-                    <a href="/" class="rz-button rz-button-md rz-variant-filled rz-primary" style="text-decoration:none; padding: 8px 16px; display:inline-block;">
-                        Quay về Trang tổng quan
-                    </a>
+@using Microsoft.AspNetCore.Components.Authorization
+
+<CascadingAuthenticationState>
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                <NotAuthorized>
+                    @if (context.User.Identity?.IsAuthenticated != true)
+                    {
+                        <RedirectToLogin />
+                    }
+                    else
+                    {
+                        <div class="aset-card">
+                            <h1 class="aset-page-title" style="color: var(--aset-danger-text);">Từ chối truy cập</h1>
+                            <p class="aset-page-subtitle">
+                                Tài khoản của bạn không có quyền hoặc không thuộc phạm vi dữ liệu được phép truy cập chức năng này.
+                            </p>
+                            <div style="margin-top: 16px;">
+                                <a href="/" style="display: inline-block; background-color: var(--aset-navy-800); color: #FFFFFF; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+                                    Quay về Trang tổng quan
+                                </a>
+                            </div>
+                        </div>
+                    }
+                </NotAuthorized>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <PageTitle>Không tìm thấy trang – QuanLyThi_ASET</PageTitle>
+            <LayoutView Layout="typeof(Layout.MainLayout)">
+                <div class="aset-card">
+                    <h1 class="aset-page-title">Không tìm thấy trang yêu cầu</h1>
+                    <p class="aset-page-subtitle">Đường dẫn bạn truy cập không tồn tại hoặc đã thay đổi.</p>
+                    <div style="margin-top: 16px;">
+                        <a href="/" style="display: inline-block; background-color: var(--aset-navy-800); color: #FFFFFF; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+                            Quay về Trang tổng quan
+                        </a>
+                    </div>
                 </div>
-            </div>
-        </LayoutView>
-    </NotFound>
-</Router>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>

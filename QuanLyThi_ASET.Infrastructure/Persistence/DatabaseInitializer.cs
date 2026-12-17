@@ -1,8 +1,12 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QuanLyThi_ASET.Application.Abstractions;
 using QuanLyThi_ASET.Domain.Audit;
+using QuanLyThi_ASET.Infrastructure.Identity;
 using QuanLyThi_ASET.Infrastructure.Persistence.Academic;
 using QuanLyThi_ASET.Infrastructure.Persistence.Audit;
 using QuanLyThi_ASET.Infrastructure.Persistence.Common;
@@ -11,11 +15,13 @@ using QuanLyThi_ASET.Infrastructure.Persistence.Grade;
 using QuanLyThi_ASET.Infrastructure.Persistence.Identity;
 using QuanLyThi_ASET.Infrastructure.Persistence.Notification;
 using QuanLyThi_ASET.Infrastructure.Persistence.Personnel;
+using QuanLyThi_ASET.Infrastructure.Persistence.Seed;
 
 namespace QuanLyThi_ASET.Infrastructure.Persistence;
 
 /// <summary>
-/// Applies EF Core migrations across all bounded DbContexts and seeds confirmed baseline BusinessConfigurations idempotently.
+/// Applies EF Core migrations across all bounded DbContexts, seeds confirmed baseline BusinessConfigurations,
+/// seeds Roles/Permissions metadata, and optionally seeds Development-only demo accounts.
 /// </summary>
 public static class DatabaseInitializer
 {
@@ -27,8 +33,10 @@ public static class DatabaseInitializer
         var sp = scope.ServiceProvider;
         var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseInitializer");
         var clock = sp.GetRequiredService<IBusinessClock>();
+        var environment = sp.GetRequiredService<IHostEnvironment>();
+        var configuration = sp.GetRequiredService<IConfiguration>();
 
-        var contexts = new BoundedDbContextBase[]
+        var contexts = new IBoundedDbContext[]
         {
             sp.GetRequiredService<AuditDbContext>(),
             sp.GetRequiredService<NotificationDbContext>(),
@@ -41,18 +49,32 @@ public static class DatabaseInitializer
 
         foreach (var context in contexts)
         {
-            if (context.Database.GetMigrations().Any())
+            var db = context.AsDbContext.Database;
+            if (db.GetMigrations().Any())
             {
                 logger.LogInformation(
                     "Applying EF Core migrations for {ContextName} (Schema: [{Schema}])...",
                     context.GetType().Name,
                     context.SchemaName);
-                await context.Database.MigrateAsync(cancellationToken);
+                await db.MigrateAsync(cancellationToken);
             }
         }
 
         var auditDb = sp.GetRequiredService<AuditDbContext>();
+        var identityDb = sp.GetRequiredService<IdentityDbContext>();
+        var passwordHasher = sp.GetRequiredService<IPasswordHasher<ApplicationUser>>();
+
         await SeedConfirmedBusinessConfigurationsAsync(auditDb, clock.BusinessNow, cancellationToken);
+
+        await IdentityCatalogAndDemoSeeder.SeedAsync(
+            identityDb,
+            auditDb,
+            passwordHasher,
+            environment,
+            configuration,
+            clock.BusinessNow,
+            logger,
+            cancellationToken);
     }
 
     private static async Task SeedConfirmedBusinessConfigurationsAsync(

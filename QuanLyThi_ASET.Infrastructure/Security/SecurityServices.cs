@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using QuanLyThi_ASET.Application.Abstractions;
+using QuanLyThi_ASET.Application.Features.Identity;
 
 namespace QuanLyThi_ASET.Infrastructure.Security;
 
@@ -21,11 +22,14 @@ public sealed class ScopedCorrelationContext : ICorrelationContext
 }
 
 /// <summary>
-/// Scoped user & data-scope snapshot hydrated from HTTP/Blazor AuthenticationState for server-side RBAC.
+/// Scoped user & data-scope snapshot hydrated from live validated session or ClaimsPrincipal for server-side RBAC.
 /// </summary>
 public sealed class ScopedCurrentUserContext : ICurrentUserService, IDataScopeService
 {
     public const string PermissionClaimType = "aset:permission";
+    public const string FullNameClaimType = "aset:full_name";
+    public const string SessionKeyClaimType = "aset:session_key";
+    public const string SecurityStampClaimType = "aset:security_stamp";
 
     private readonly HashSet<string> _roles = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _permissions = new(StringComparer.OrdinalIgnoreCase);
@@ -34,6 +38,8 @@ public sealed class ScopedCurrentUserContext : ICurrentUserService, IDataScopeSe
     public bool IsAuthenticated { get; private set; }
     public Guid? UserId { get; private set; }
     public string? UserName { get; private set; }
+    public string? FullName { get; private set; }
+    public string? SessionKey { get; private set; }
     public string? IpAddress { get; private set; }
     public IReadOnlySet<string> Roles => _roles;
     public IReadOnlySet<string> Permissions => _permissions;
@@ -42,6 +48,51 @@ public sealed class ScopedCurrentUserContext : ICurrentUserService, IDataScopeSe
 
     public Task<UserDataScopeContext> GetCurrentUserScopeAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(_dataScope);
+
+    public void Clear(string? ipAddress = null)
+    {
+        IsAuthenticated = false;
+        UserId = null;
+        UserName = null;
+        FullName = null;
+        SessionKey = null;
+        IpAddress = ipAddress;
+        _roles.Clear();
+        _permissions.Clear();
+        _dataScope = UserDataScopeContext.Empty;
+    }
+
+    public void HydrateFromValidatedSession(
+        ActiveSessionValidationDto validated,
+        string sessionKey,
+        string? ipAddress = null)
+    {
+        if (!validated.IsValid)
+        {
+            Clear(ipAddress);
+            return;
+        }
+
+        IsAuthenticated = true;
+        UserId = validated.UserId;
+        UserName = validated.UserName;
+        FullName = validated.FullName;
+        SessionKey = sessionKey;
+        IpAddress = ipAddress;
+        _dataScope = validated.DataScope;
+
+        _roles.Clear();
+        foreach (var role in validated.Roles)
+        {
+            _roles.Add(role);
+        }
+
+        _permissions.Clear();
+        foreach (var perm in validated.Permissions)
+        {
+            _permissions.Add(perm);
+        }
+    }
 
     public void HydrateFromPrincipal(ClaimsPrincipal? principal, string? ipAddress = null, UserDataScopeContext? scope = null)
     {
@@ -52,9 +103,7 @@ public sealed class ScopedCurrentUserContext : ICurrentUserService, IDataScopeSe
 
         if (principal?.Identity?.IsAuthenticated != true)
         {
-            IsAuthenticated = false;
-            UserId = null;
-            UserName = null;
+            Clear(ipAddress);
             return;
         }
 
@@ -62,6 +111,8 @@ public sealed class ScopedCurrentUserContext : ICurrentUserService, IDataScopeSe
         UserName = principal.Identity.Name
             ?? principal.FindFirst(ClaimTypes.Name)?.Value
             ?? principal.FindFirst(ClaimTypes.Email)?.Value;
+        FullName = principal.FindFirst(FullNameClaimType)?.Value ?? UserName;
+        SessionKey = principal.FindFirst(SessionKeyClaimType)?.Value;
 
         var rawId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         UserId = Guid.TryParse(rawId, out var parsedId) ? parsedId : null;
@@ -80,26 +131,6 @@ public sealed class ScopedCurrentUserContext : ICurrentUserService, IDataScopeSe
             {
                 _permissions.Add(permClaim.Value);
             }
-        }
-    }
-
-    public void CopyTo(ScopedCurrentUserContext target)
-    {
-        target.IsAuthenticated = IsAuthenticated;
-        target.UserId = UserId;
-        target.UserName = UserName;
-        target.IpAddress = IpAddress;
-        target._dataScope = _dataScope;
-        target._roles.Clear();
-        foreach (var role in _roles)
-        {
-            target._roles.Add(role);
-        }
-
-        target._permissions.Clear();
-        foreach (var permission in _permissions)
-        {
-            target._permissions.Add(permission);
         }
     }
 }

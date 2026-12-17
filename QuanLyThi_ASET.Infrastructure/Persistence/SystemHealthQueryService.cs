@@ -37,7 +37,7 @@ public sealed class SystemHealthQueryService(
     public async Task<SystemStatusReportDto> GetSystemStatusAsync(CancellationToken cancellationToken = default)
     {
         var now = clock.BusinessNow;
-        var contexts = new BoundedDbContextBase[]
+        var contexts = new IBoundedDbContext[]
         {
             identityDb,
             personnelDb,
@@ -63,13 +63,14 @@ public sealed class SystemHealthQueryService(
             {
                 foreach (var ctx in contexts)
                 {
-                    var allMigrations = ctx.Database.GetMigrations().ToList();
+                    var db = ctx.AsDbContext.Database;
+                    var allMigrations = db.GetMigrations().ToList();
                     int appliedCount = 0;
                     int pendingCount = 0;
 
                     if (allMigrations.Count > 0)
                     {
-                        var applied = await ctx.Database.GetAppliedMigrationsAsync(cancellationToken);
+                        var applied = await db.GetAppliedMigrationsAsync(cancellationToken);
                         appliedCount = applied.Count();
                         pendingCount = Math.Max(0, allMigrations.Count - appliedCount);
                     }
@@ -116,7 +117,7 @@ public sealed class SystemHealthQueryService(
                     ctx.SchemaName,
                     ctx.GetType().Name,
                     0,
-                    ctx.Database.GetMigrations().Count(),
+                    ctx.AsDbContext.Database.GetMigrations().Count(),
                     false));
             }
         }

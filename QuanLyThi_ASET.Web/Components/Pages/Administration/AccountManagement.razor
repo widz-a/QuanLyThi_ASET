@@ -1,0 +1,692 @@
+@page "/quan-tri/tai-khoan"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Infrastructure.Persistence.Seed
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Quản lý tài khoản &amp; Phạm vi – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Quản lý tài khoản &amp; Phân quyền đơn vị</h1>
+        <p class="aset-page-subtitle">
+            Danh sách tài khoản được lọc tự động theo thẩm quyền và phạm vi dữ liệu (Data Scope) của bạn (FR-IAM-004..006)
+        </p>
+    </div>
+
+    @if (_canCreateAnyAccount)
+    {
+        <RadzenButton Text="@(_showCreatePanel ? "Đóng biểu mẫu tạo" : "Tạo tài khoản mới")"
+                      Icon="@(_showCreatePanel ? "close" : "person_add")"
+                      ButtonStyle="@(_showCreatePanel ? ButtonStyle.Light : ButtonStyle.Primary)"
+                      Click="@ToggleCreatePanel" />
+    }
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Create Account Panel -->
+@if (_showCreatePanel && _canCreateAnyAccount)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
+        <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
+            Khởi tạo tài khoản mới trong phạm vi được giao
+        </h2>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nhóm tài khoản *</label>
+                <RadzenDropDown TValue="AccountCategory"
+                                Data="@_allowedCreateCategories"
+                                @bind-Value="_newCategory"
+                                Change="@(_ => OnNewCategoryChanged())"
+                                Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tên đăng nhập *</label>
+                <RadzenTextBox @bind-Value="_newUserName" Style="width: 100%;" Placeholder="Ví dụ: hv480015 hoặc gv_cntt02" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Họ và tên *</label>
+                <RadzenTextBox @bind-Value="_newFullName" Style="width: 100%;" Placeholder="Nhập đầy đủ họ và tên" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mật khẩu khởi tạo (≥ 8 ký tự) *</label>
+                <RadzenPassword @bind-Value="_newPassword" Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Email (tùy chọn với học viên)</label>
+                <RadzenTextBox @bind-Value="_newEmail" Style="width: 100%;" Placeholder="email@aset.edu.vn" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Số điện thoại</label>
+                <RadzenTextBox @bind-Value="_newPhone" Style="width: 100%;" Placeholder="09xxxxxxxx" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã cán bộ / Mã học viên</label>
+                <RadzenTextBox @bind-Value="_newOrgCode" Style="width: 100%;" Placeholder="Ví dụ: HV480015" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Chức vụ</label>
+                <RadzenTextBox @bind-Value="_newPosition" Style="width: 100%;" Placeholder="Học viên / Giảng viên..." />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Vai trò gán *</label>
+                <RadzenDropDown TValue="IEnumerable<string>"
+                                Data="@GetAllowedRolesForCreate()"
+                                @bind-Value="_newRoles"
+                                Multiple="true"
+                                Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Loại phạm vi dữ liệu (Scope)</label>
+                <RadzenDropDown TValue="DataScopeType"
+                                Data="@_scopeTypes"
+                                @bind-Value="_newScopeType"
+                                Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã GUID Khoa/Lớp (khi gán Scope cụ thể)</label>
+                <RadzenTextBox @bind-Value="_newScopeTargetIdText" Style="width: 100%;" Placeholder="GUID Khoa / Lớp" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tên hiển thị Đơn vị / Lớp</label>
+                <RadzenTextBox @bind-Value="_newUnitOrClassName" Style="width: 100%;" Placeholder="Ví dụ: Trung đội B1-D48" />
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Lưu tạo tài khoản"
+                          Icon="check"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@SubmitCreateAccountAsync" />
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _showCreatePanel = false)" />
+        </div>
+    </div>
+}
+
+<!-- Selected Account Action Panel (Roles/Scopes, Password Reset, Enable/Disable) -->
+@if (_selectedAccount is not null && _activeActionMode is not null)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-gold-500);">
+        <h2 style="margin: 0 0 10px; font-size: 16px; color: var(--aset-navy-900);">
+            @GetActionPanelTitle() – <code>@_selectedAccount.UserName</code> (@_selectedAccount.FullName)
+        </h2>
+
+        @if (_activeActionMode == "ROLES")
+        {
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 12px;">
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Các vai trò của tài khoản *</label>
+                    <RadzenDropDown TValue="IEnumerable<string>"
+                                    Data="@SystemRoles.All"
+                                    @bind-Value="_editRoles"
+                                    Multiple="true"
+                                    Style="width: 100%;" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Loại phạm vi chính</label>
+                    <RadzenDropDown TValue="DataScopeType"
+                                    Data="@_scopeTypes"
+                                    @bind-Value="_editScopeType"
+                                    Style="width: 100%;" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">GUID Đối tượng Scope (nếu Khoa/Lớp/HP/Phòng)</label>
+                    <RadzenTextBox @bind-Value="_editScopeTargetIdText" Style="width: 100%;" />
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nhãn phạm vi</label>
+                    <RadzenTextBox @bind-Value="_editScopeLabel" Style="width: 100%;" />
+                </div>
+            </div>
+        }
+        else if (_activeActionMode == "RESET_PASSWORD")
+        {
+            <div style="max-width: 360px; margin-bottom: 12px;">
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mật khẩu mới sau xác minh (≥ 8 ký tự) *</label>
+                <RadzenPassword @bind-Value="_resetNewPassword" Style="width: 100%;" />
+            </div>
+        }
+        else if (_activeActionMode == "STATUS")
+        {
+            <p style="margin: 0 0 10px; font-size: 13.5px; color: var(--aset-text-secondary);">
+                Chuyển trạng thái tài khoản sang:
+                <strong>@(_targetNewStatus == AccountStatus.Disabled ? "VÔ HIỆU HÓA (DISABLED) – Thu hồi tức thời mọi phiên đang mở" : "KÍCH HOẠT LẠI (ACTIVE)")</strong>
+            </p>
+        }
+
+        <div style="margin-bottom: 14px;">
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do thực hiện (bắt buộc ghi Audit Log) *</label>
+            <RadzenTextBox @bind-Value="_actionReason" Style="width: 100%;" Placeholder="Nhập căn cứ / lý do nghiệp vụ..." />
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <RadzenButton Text="Xác nhận thực hiện"
+                          Icon="verified_user"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isBusy"
+                          Click="@ExecuteSelectedActionAsync" />
+            <RadzenButton Text="Đóng"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@CloseActionPanel" />
+        </div>
+    </div>
+}
+
+<!-- Filter Bar -->
+<div class="aset-card" style="margin-bottom: 16px;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
+        <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tìm kiếm</label>
+            <RadzenTextBox @bind-Value="_searchTerm" Style="width: 100%;" Placeholder="Username, họ tên, mã, đơn vị..." />
+        </div>
+        <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Vai trò</label>
+            <RadzenDropDown TValue="string"
+                            Data="@SystemRoles.All"
+                            @bind-Value="_roleFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả vai trò"
+                            Style="width: 100%;" />
+        </div>
+        <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trạng thái</label>
+            <RadzenDropDown TValue="AccountStatus?"
+                            Data="@_statusFilterOptions"
+                            @bind-Value="_statusFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả trạng thái"
+                            Style="width: 100%;" />
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <RadzenButton Text="Tìm kiếm"
+                          Icon="search"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Disabled="@_isLoading"
+                          Click="@ReloadFirstPageAsync" />
+            <RadzenButton Text="Đặt lại"
+                          Icon="clear"
+                          ButtonStyle="ButtonStyle.Light"
+                          Disabled="@_isLoading"
+                          Click="@ResetFiltersAsync" />
+        </div>
+    </div>
+</div>
+
+<!-- Accounts DataGrid -->
+<div class="aset-card">
+    <RadzenDataGrid @ref="_grid"
+                    Data="@_accounts"
+                    Count="@_totalCount"
+                    LoadData="@OnLoadDataAsync"
+                    IsLoading="@_isLoading"
+                    TItem="UserAccountListItemDto"
+                    AllowPaging="true"
+                    PageSize="15"
+                    ShowPagingSummary="true"
+                    PagingSummaryFormat="Trang {0}/{1} (Tổng {2} tài khoản trong phạm vi)"
+                    EmptyText="Không có tài khoản nào trong phạm vi dữ liệu hoặc điều kiện lọc hiện tại.">
+        <Columns>
+            <RadzenDataGridColumn TItem="UserAccountListItemDto" Property="UserName" Title="Tài khoản" Width="135px">
+                <Template Context="u"><code>@u.UserName</code></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="UserAccountListItemDto" Property="FullName" Title="Họ và tên" Width="190px" />
+            <RadzenDataGridColumn TItem="UserAccountListItemDto" Property="OrganizationCode" Title="Mã CB/HV" Width="115px" />
+            <RadzenDataGridColumn TItem="UserAccountListItemDto" Property="UnitOrClassName" Title="Đơn vị / Lớp" Width="190px" />
+            <RadzenDataGridColumn TItem="UserAccountListItemDto" Title="Vai trò" Width="180px">
+                <Template Context="u">
+                    <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                        @foreach (var r in u.Roles)
+                        {
+                            <span class="aset-tz-pill" style="font-size: 11px; padding: 2px 7px;">@r</span>
+                        }
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="UserAccountListItemDto" Title="Trạng thái" Width="130px">
+                <Template Context="u">
+                    @if (u.Status == AccountStatus.Active)
+                    {
+                        <span class="aset-badge aset-badge-success">Đang hoạt động</span>
+                    }
+                    else if (u.Status == AccountStatus.TemporarilyLocked)
+                    {
+                        <span class="aset-badge aset-badge-warning">Khóa tạm thời</span>
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-danger">Vô hiệu hóa</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="UserAccountListItemDto" Title="Thao tác quản trị" Width="280px">
+                <Template Context="u">
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        @if (_canModifyRoles)
+                        {
+                            <RadzenButton Text="Vai trò/Scope"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Secondary"
+                                          Click="@(() => OpenRolesAction(u))" />
+                        }
+                        @if (_canManageStatusOrPassword)
+                        {
+                            <RadzenButton Text="Đặt lại MK"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Warning"
+                                          Click="@(() => OpenResetPasswordAction(u))" />
+
+                            @if (u.Id != _liveUser?.UserId)
+                            {
+                                <RadzenButton Text="@(u.Status == AccountStatus.Disabled ? "Kích hoạt" : "Vô hiệu hóa")"
+                                              Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="@(u.Status == AccountStatus.Disabled ? ButtonStyle.Success : ButtonStyle.Danger)"
+                                              Click="@(() => OpenStatusAction(u))" />
+                            }
+                        }
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<DataScopeType> _scopeTypes = Enum.GetValues<DataScopeType>();
+    private static readonly IReadOnlyList<AccountStatus?> _statusFilterOptions =
+    [
+        AccountStatus.Active,
+        AccountStatus.TemporarilyLocked,
+        AccountStatus.Disabled
+    ];
+
+    private RadzenDataGrid<UserAccountListItemDto>? _grid;
+    private ActiveSessionValidationDto? _liveUser;
+    private IReadOnlyList<UserAccountListItemDto> _accounts = [];
+    private int _totalCount;
+    private bool _isLoading;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    private string? _searchTerm;
+    private string? _roleFilter;
+    private AccountStatus? _statusFilter;
+
+    private bool _canCreateAnyAccount;
+    private bool _canModifyRoles;
+    private bool _canManageStatusOrPassword;
+    private List<AccountCategory> _allowedCreateCategories = [];
+
+    // Create form state
+    private bool _showCreatePanel;
+    private AccountCategory _newCategory = AccountCategory.Staff;
+    private string _newUserName = string.Empty;
+    private string _newFullName = string.Empty;
+    private string _newPassword = string.Empty;
+    private string? _newEmail;
+    private string? _newPhone;
+    private string? _newOrgCode;
+    private string? _newPosition;
+    private string? _newUnitOrClassName;
+    private IEnumerable<string> _newRoles = [];
+    private DataScopeType _newScopeType = DataScopeType.Institution;
+    private string? _newScopeTargetIdText;
+
+    // Action panel state
+    private UserAccountListItemDto? _selectedAccount;
+    private string? _activeActionMode;
+    private IEnumerable<string> _editRoles = [];
+    private DataScopeType _editScopeType = DataScopeType.Institution;
+    private string? _editScopeTargetIdText;
+    private string? _editScopeLabel;
+    private string _resetNewPassword = string.Empty;
+    private AccountStatus _targetNewStatus = AccountStatus.Active;
+    private string _actionReason = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        ConfigureActorCapabilities(_liveUser);
+        await FetchPageAsync(1, 15);
+    }
+
+    private void ConfigureActorCapabilities(ActiveSessionValidationDto user)
+    {
+        var perms = user.Permissions;
+        _allowedCreateCategories = [];
+
+        if (perms.Contains(PermissionCatalog.Identity.ManageStaffAccounts)
+            || perms.Contains(PermissionCatalog.Identity.ManageFacultyAccounts))
+        {
+            _allowedCreateCategories.Add(AccountCategory.Staff);
+        }
+
+        if (perms.Contains(PermissionCatalog.Identity.CreateStudentAccounts))
+        {
+            _allowedCreateCategories.Add(AccountCategory.Student);
+        }
+
+        if (perms.Contains(PermissionCatalog.Identity.ManageStaffAccounts)
+            && perms.Contains(PermissionCatalog.Identity.ManageRolesAndPermissions))
+        {
+            _allowedCreateCategories.Add(AccountCategory.Technical);
+        }
+
+        _canCreateAnyAccount = _allowedCreateCategories.Count > 0;
+        if (_canCreateAnyAccount)
+        {
+            _newCategory = _allowedCreateCategories[0];
+            OnNewCategoryChanged();
+        }
+
+        _canModifyRoles = perms.Contains(PermissionCatalog.Identity.ManageStaffAccounts)
+                          || perms.Contains(PermissionCatalog.Identity.ManageRolesAndPermissions)
+                          || perms.Contains(PermissionCatalog.Identity.ManageFacultyAccounts)
+                          || perms.Contains(PermissionCatalog.Identity.AssignHomeroomRole)
+                          || perms.Contains(PermissionCatalog.Identity.AssignInvigilatorRole);
+
+        _canManageStatusOrPassword = perms.Contains(PermissionCatalog.Identity.ManageStaffAccounts)
+                                     || perms.Contains(PermissionCatalog.Identity.ManageFacultyAccounts)
+                                     || perms.Contains(PermissionCatalog.Identity.CreateStudentAccounts);
+    }
+
+    private IReadOnlyList<string> GetAllowedRolesForCreate()
+    {
+        if (_newCategory == AccountCategory.Student)
+        {
+            return [SystemRoles.Student];
+        }
+
+        if (_liveUser?.Permissions.Contains(PermissionCatalog.Identity.ManageStaffAccounts) == true)
+        {
+            return SystemRoles.All.Where(r => r != SystemRoles.Student).ToList();
+        }
+
+        if (_liveUser?.Permissions.Contains(PermissionCatalog.Identity.ManageFacultyAccounts) == true)
+        {
+            return [SystemRoles.Lecturer];
+        }
+
+        return [];
+    }
+
+    private void OnNewCategoryChanged()
+    {
+        if (_newCategory == AccountCategory.Student)
+        {
+            _newRoles = [SystemRoles.Student];
+            _newScopeType = DataScopeType.Class;
+            if (_liveUser?.DataScope.HomeroomClassIds.Count == 1)
+            {
+                _newScopeTargetIdText = _liveUser.DataScope.HomeroomClassIds.First().ToString();
+            }
+            else if (string.IsNullOrWhiteSpace(_newScopeTargetIdText))
+            {
+                _newScopeTargetIdText = IdentityCatalogAndDemoSeeder.DemoPlatoonB1D48Id.ToString();
+            }
+        }
+        else if (_liveUser?.Permissions.Contains(PermissionCatalog.Identity.ManageFacultyAccounts) == true
+                 && !_liveUser.Permissions.Contains(PermissionCatalog.Identity.ManageStaffAccounts))
+        {
+            _newRoles = [SystemRoles.Lecturer];
+            _newScopeType = DataScopeType.Faculty;
+            _newScopeTargetIdText = _liveUser.DataScope.FacultyIds.FirstOrDefault().ToString();
+        }
+        else
+        {
+            _newRoles = [SystemRoles.Lecturer];
+            _newScopeType = DataScopeType.Institution;
+            _newScopeTargetIdText = null;
+        }
+    }
+
+    private void ToggleCreatePanel()
+    {
+        _showCreatePanel = !_showCreatePanel;
+        _error = null;
+        _successMessage = null;
+    }
+
+    private async Task SubmitCreateAccountAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        Guid? parsedScopeId = Guid.TryParse(_newScopeTargetIdText, out var gid) ? gid : null;
+        var scopes = new List<ScopeAssignmentSpec>
+        {
+            new(_newScopeType, parsedScopeId, _newOrgCode, _newUnitOrClassName)
+        };
+
+        var cmd = new CreateUserAccountCommand(
+            UserName: _newUserName,
+            FullName: _newFullName,
+            Email: _newEmail,
+            PhoneNumber: _newPhone,
+            InitialPassword: _newPassword,
+            Category: _newCategory,
+            OrganizationCode: _newOrgCode,
+            UnitOrClassCode: null,
+            UnitOrClassName: _newUnitOrClassName,
+            PositionTitle: _newPosition,
+            RoleCodes: _newRoles.ToList(),
+            Scopes: scopes);
+
+        var outcome = await Dispatcher.SendAsync(cmd);
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = $"Đã khởi tạo tài khoản '{_newUserName}' thành công và ghi Audit Log.";
+            _showCreatePanel = false;
+            _newUserName = string.Empty;
+            _newFullName = string.Empty;
+            _newPassword = string.Empty;
+            _newEmail = null;
+            _newPhone = null;
+            _newOrgCode = null;
+            await ReloadFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private void OpenRolesAction(UserAccountListItemDto account)
+    {
+        _selectedAccount = account;
+        _activeActionMode = "ROLES";
+        _editRoles = account.Roles.ToList();
+        var primaryScope = account.ActiveScopes.FirstOrDefault();
+        _editScopeType = primaryScope?.ScopeType ?? DataScopeType.Institution;
+        _editScopeTargetIdText = primaryScope?.TargetEntityId?.ToString();
+        _editScopeLabel = primaryScope?.TargetDisplayName ?? account.UnitOrClassName;
+        _actionReason = string.Empty;
+        _error = null;
+    }
+
+    private void OpenResetPasswordAction(UserAccountListItemDto account)
+    {
+        _selectedAccount = account;
+        _activeActionMode = "RESET_PASSWORD";
+        _resetNewPassword = string.Empty;
+        _actionReason = string.Empty;
+        _error = null;
+    }
+
+    private void OpenStatusAction(UserAccountListItemDto account)
+    {
+        _selectedAccount = account;
+        _activeActionMode = "STATUS";
+        _targetNewStatus = account.Status == AccountStatus.Disabled ? AccountStatus.Active : AccountStatus.Disabled;
+        _actionReason = string.Empty;
+        _error = null;
+    }
+
+    private void CloseActionPanel()
+    {
+        _selectedAccount = null;
+        _activeActionMode = null;
+        _actionReason = string.Empty;
+    }
+
+    private string GetActionPanelTitle() => _activeActionMode switch
+    {
+        "ROLES" => "Cập nhật Vai trò & Phạm vi dữ liệu",
+        "RESET_PASSWORD" => "Đặt lại mật khẩu sau xác minh",
+        "STATUS" => "Thay đổi trạng thái hoạt động tài khoản",
+        _ => "Thao tác tài khoản"
+    };
+
+    private async Task ExecuteSelectedActionAsync()
+    {
+        if (_selectedAccount is null || _activeActionMode is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        DispatchOutcome<bool> outcome;
+        if (_activeActionMode == "ROLES")
+        {
+            Guid? parsedId = Guid.TryParse(_editScopeTargetIdText, out var gid) ? gid : null;
+            var scopes = new List<ScopeAssignmentSpec>
+            {
+                new(_editScopeType, parsedId, null, _editScopeLabel)
+            };
+            outcome = await Dispatcher.SendAsync(
+                new UpdateUserRolesAndScopesCommand(_selectedAccount.Id, _editRoles.ToList(), scopes, _actionReason));
+        }
+        else if (_activeActionMode == "RESET_PASSWORD")
+        {
+            outcome = await Dispatcher.SendAsync(
+                new ResetUserPasswordByAuthorityCommand(_selectedAccount.Id, _resetNewPassword, _actionReason));
+        }
+        else
+        {
+            outcome = await Dispatcher.SendAsync(
+                new ChangeAccountStatusCommand(_selectedAccount.Id, _targetNewStatus, _actionReason));
+        }
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess)
+        {
+            _successMessage = $"Đã thực hiện thao tác trên tài khoản '{_selectedAccount.UserName}' và ghi nhận Audit Log.";
+            CloseActionPanel();
+            await ReloadFirstPageAsync();
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task OnLoadDataAsync(LoadDataArgs args)
+    {
+        var pageSize = args.Top ?? 15;
+        var pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task ReloadFirstPageAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.FirstPage(true);
+        }
+        else
+        {
+            await FetchPageAsync(1, 15);
+        }
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _searchTerm = null;
+        _roleFilter = null;
+        _statusFilter = null;
+        await ReloadFirstPageAsync();
+    }
+
+    private async Task FetchPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var outcome = await Dispatcher.SendAsync(new GetAccountsPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SearchTerm = _searchTerm,
+            RoleFilter = _roleFilter,
+            StatusFilter = _statusFilter
+        });
+
+        if (outcome.IsUnauthorized)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _accounts = outcome.Value.Items;
+            _totalCount = outcome.Value.TotalCount;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+}

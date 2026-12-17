@@ -1,3 +1,5 @@
+using QuanLyThi_ASET.Domain.Common;
+
 namespace QuanLyThi_ASET.Domain.Identity;
 
 /// <summary>
@@ -8,6 +10,16 @@ public enum AccountStatus
     Active = 1,
     TemporarilyLocked = 2,
     Disabled = 3
+}
+
+/// <summary>
+/// Categorizes accounts to enforce delegated creation rules between Staff/Faculty, Student Affairs, and Technical Admin (FR-IAM-005).
+/// </summary>
+public enum AccountCategory
+{
+    Staff = 1,
+    Student = 2,
+    Technical = 3
 }
 
 /// <summary>
@@ -22,6 +34,8 @@ public enum DataScopeType
     SessionRoom = 5,
     Self = 6
 }
+
+public sealed record RoleMetadata(string Code, string DisplayName, string DefaultScopeSummary);
 
 /// <summary>
 /// The 9 canonical actors/roles defined in SRS Section 2 and 04_RBAC_PERMISSION_MATRIX.md.
@@ -51,7 +65,30 @@ public static class SystemRoles
         Student,
         SystemAdmin
     ];
+
+    public static readonly IReadOnlyList<RoleMetadata> Metadata =
+    [
+        new(BoardOfDirectors, "Ban Giám đốc (BGĐ)", "Toàn trường – Xem Dashboard và dữ liệu tổng hợp"),
+        new(AcademicAffairs, "Phòng Quản lý đào tạo (QLĐT)", "Toàn bộ dữ liệu học thuật, kỳ thi, điểm CP và công bố điểm"),
+        new(StudentAffairs, "Phòng Quản lý học viên (PQLHV)", "Hồ sơ học viên, lớp/trung đội và chủ nhiệm toàn trường"),
+        new(Faculty, "Khoa / Trưởng khoa", "Giảng viên, môn/học phần và xác nhận điểm thành phần thuộc khoa"),
+        new(HomeroomTeacher, "Chủ nhiệm lớp/trung đội", "Các lớp PLATOON/CUSTOM được phân công"),
+        new(Lecturer, "Giảng viên", "Các học phần (Course Offering) được phân công giảng dạy"),
+        new(Invigilator, "Cán bộ coi thi", "Ca thi và phòng thi được phân công"),
+        new(Student, "Học viên", "Dữ liệu cá nhân, lịch thi, điểm, đăng ký thi lại/cải thiện và phúc khảo"),
+        new(SystemAdmin, "Quản trị hệ thống (Admin)", "Quản trị tài khoản nhân sự, vai trò hệ thống và cấu hình kỹ thuật")
+    ];
+
+    public static string GetDisplayName(string roleCode)
+        => Metadata.FirstOrDefault(x => string.Equals(x.Code, roleCode, StringComparison.OrdinalIgnoreCase))?.DisplayName
+           ?? roleCode;
 }
+
+public sealed record PermissionDefinition(
+    string Code,
+    string DisplayName,
+    string ModuleGroup,
+    string Description);
 
 /// <summary>
 /// Centralized strongly-typed permission catalog (04_RBAC_PERMISSION_MATRIX.md Section 5).
@@ -67,8 +104,12 @@ public static class PermissionCatalog
 
     public static class Identity
     {
+        public const string ViewAccounts = "Identity.Accounts.View";
         public const string ManageStaffAccounts = "Identity.StaffAccounts.Manage";
+        public const string ManageFacultyAccounts = "Identity.FacultyAccounts.Manage";
         public const string CreateStudentAccounts = "Identity.StudentAccounts.Create";
+        public const string AssignHomeroomRole = "Identity.HomeroomRole.Assign";
+        public const string AssignInvigilatorRole = "Identity.InvigilatorRole.Assign";
         public const string ManageRolesAndPermissions = "Identity.Roles.Manage";
     }
 
@@ -121,5 +162,262 @@ public static class PermissionCatalog
     {
         public const string ViewOwnHistory = "Audit.Self.View";
         public const string ViewSystemAudit = "Audit.System.View";
+    }
+
+    public static readonly IReadOnlyList<PermissionDefinition> AllDefinitions =
+    [
+        new(System.ViewHealth, "Xem trạng thái kỹ thuật hệ thống", "Hệ thống", "Giám sát SQL Server, SMTP và tiến trình nền"),
+        new(System.ManageBusinessConfig, "Quản lý cấu hình nghiệp vụ/hệ thống", "Hệ thống", "Cập nhật tham số cấu hình lưu trong SQL Server"),
+
+        new(Identity.ViewAccounts, "Xem danh sách tài khoản trong phạm vi", "Tài khoản & Phân quyền", "Tra cứu tài khoản thuộc phạm vi đơn vị/lớp được giao"),
+        new(Identity.ManageStaffAccounts, "Quản lý tài khoản nhân sự toàn hệ thống", "Tài khoản & Phân quyền", "Tạo, khóa/mở khóa, đặt lại mật khẩu tài khoản cán bộ/nhân sự"),
+        new(Identity.ManageFacultyAccounts, "Quản lý tài khoản giảng viên trong Khoa", "Tài khoản & Phân quyền", "Trưởng khoa tạo và gán vai trò giảng viên thuộc khoa mình (FR-IAM-006)"),
+        new(Identity.CreateStudentAccounts, "Tạo và quản lý tài khoản học viên", "Tài khoản & Phân quyền", "PQLHV toàn trường hoặc Chủ nhiệm trong phạm vi lớp được giao (FR-IAM-005)"),
+        new(Identity.AssignHomeroomRole, "Quản lý vai trò Chủ nhiệm lớp", "Tài khoản & Phân quyền", "PQLHV cấp/thu hồi vai trò và phạm vi lớp cho chủ nhiệm (FR-IAM-006)"),
+        new(Identity.AssignInvigilatorRole, "Phân quyền Cán bộ coi thi", "Tài khoản & Phân quyền", "QLĐT cấp quyền cán bộ coi thi trong phạm vi nghiệp vụ (FR-IAM-006)"),
+        new(Identity.ManageRolesAndPermissions, "Quản trị ma trận vai trò hệ thống", "Tài khoản & Phân quyền", "Quản trị kỹ thuật danh mục quyền không vi phạm nguyên tắc tách biệt"),
+
+        new(Personnel.ViewStudents, "Xem hồ sơ học viên theo phạm vi", "Nhân sự & Học viên", "Tra cứu thông tin học viên theo Data Scope"),
+        new(Personnel.ManageStudents, "Quản lý hồ sơ & trạng thái học viên", "Nhân sự & Học viên", "PQLHV tạo/cập nhật hồ sơ và trạng thái học viên"),
+        new(Personnel.ManageClasses, "Quản lý lớp PLATOON/CUSTOM & membership", "Nhân sự & Học viên", "PQLHV quản lý danh mục lớp và chuyển lớp"),
+        new(Personnel.ManageHomeroom, "Phân công chủ nhiệm lớp", "Nhân sự & Học viên", "PQLHV phân công và lưu lịch sử chủ nhiệm"),
+        new(Personnel.ManageFacultyLecturers, "Quản lý giảng viên thuộc Khoa", "Nhân sự & Học viên", "Khoa quản lý hồ sơ giảng viên của khoa mình"),
+
+        new(Academic.ViewCatalog, "Xem danh mục học thuật & học phần", "Học thuật", "Xem năm học, học kỳ, môn học, học phần theo phạm vi"),
+        new(Academic.ManageCatalog, "Quản lý năm học, học kỳ, môn học", "Học thuật", "QLĐT quản lý danh mục học thuật (FR-ACA-001)"),
+        new(Academic.ManageCourseOfferings, "Mở và quản lý học phần", "Học thuật", "QLĐT mở Course Offering và phân công giảng viên"),
+        new(Academic.EditCourseRoster, "Chỉnh sửa danh sách học viên học phần", "Học thuật", "QLĐT và PQLHV chỉnh sửa snapshot roster có lưu vết (FR-ACA-005)"),
+
+        new(Examination.ViewSchedule, "Xem lịch thi & phòng thi", "Kỳ thi", "Xem lịch thi, SBD, phòng thi theo phạm vi"),
+        new(Examination.ManageExams, "Tạo, phân phòng và công bố kỳ thi", "Kỳ thi", "QLĐT điều phối toàn bộ kỳ thi và lịch thi (FR-EX-001)"),
+        new(Examination.ConfirmCandidateList, "Xác nhận danh sách đủ điều kiện dự thi", "Kỳ thi", "Chủ nhiệm xác nhận danh sách dự thi của lớp được giao (FR-EX-015)"),
+        new(Examination.RecordAttendanceAndIncidents, "Điểm danh và ghi biên bản ca thi", "Kỳ thi", "Cán bộ coi thi điểm danh, lập biên bản và hoàn thành ca thi (FR-EX-023..024)"),
+        new(Examination.SubmitRetakeOrImprovement, "Đăng ký thi lại / thi cải thiện", "Kỳ thi", "Học viên gửi hoặc hủy trước hạn yêu cầu đăng ký thi lại/cải thiện"),
+        new(Examination.ApproveRegistrations, "Duyệt đăng ký thi & lập danh sách thi bổ sung", "Kỳ thi", "QLĐT duyệt/từ chối/chuyển đăng ký và lập danh sách thi bổ sung"),
+
+        new(Grades.ViewGrades, "Xem bảng điểm theo phạm vi", "Điểm & Phúc khảo", "Xem điểm thành phần và điểm học phần trong phạm vi được phép"),
+        new(Grades.EnterComponentGrades, "Nhập điểm thành phần KTTX/TH/GHP", "Điểm & Phúc khảo", "Giảng viên chính/hỗ trợ nhập và gửi bảng điểm thành phần (FR-GR-002)"),
+        new(Grades.ConfirmComponentGrades, "Kiểm tra & xác nhận điểm thành phần", "Điểm & Phúc khảo", "Khoa kiểm tra, xác nhận hoặc trả lại bảng điểm thành phần (FR-GR-004)"),
+        new(Grades.EnterFinalGrades, "Nhập điểm CP và các lần thi", "Điểm & Phúc khảo", "QLĐT nhập điểm cuối học phần, thi lại, cải thiện, bổ sung (FR-GR-003)"),
+        new(Grades.LockOrUnlockGradeSheet, "Duyệt, khóa/công bố và mở khóa bảng điểm", "Điểm & Phúc khảo", "QLĐT khóa/công bố hoặc mở khóa có lý do (FR-GR-019..020)"),
+        new(Grades.SubmitAppeal, "Gửi yêu cầu phúc khảo điểm CP", "Điểm & Phúc khảo", "Học viên gửi đơn phúc khảo điểm cuối học phần (FR-GR-017)"),
+        new(Grades.ConfirmAppealHomeroom, "Xác nhận đơn phúc khảo cấp Chủ nhiệm", "Điểm & Phúc khảo", "Chủ nhiệm kiểm tra/xác nhận trước khi chuyển QLĐT (FR-GR-017)"),
+        new(Grades.ProcessAppeal, "Tiếp nhận và xử lý kết quả phúc khảo", "Điểm & Phúc khảo", "QLĐT tiếp nhận/từ chối và cập nhật điểm CP phúc khảo (FR-GR-018)"),
+
+        new(Reporting.ViewDashboard, "Xem Dashboard theo vai trò", "Báo cáo & Thống kê", "Truy cập bảng tổng hợp chỉ số KPI theo Data Scope"),
+        new(Reporting.ExportReports, "Xem và xuất báo cáo Excel/PDF", "Báo cáo & Thống kê", "Xuất báo cáo trong phạm vi dữ liệu được phân quyền"),
+
+        new(Audit.ViewOwnHistory, "Xem lịch sử hoạt động cá nhân", "Nhật ký & Kiểm toán", "Mọi người dùng xem lịch sử thao tác của chính mình (FR-AUD-003)"),
+        new(Audit.ViewSystemAudit, "Tra cứu Audit Log hệ thống theo thẩm quyền", "Nhật ký & Kiểm toán", "Xem nhật ký kiểm toán phục vụ quản trị/tra soát")
+    ];
+
+    /// <summary>
+    /// Confirmed baseline permissions per role according to 01_SRS.md, 04_RBAC_PERMISSION_MATRIX.md, and DECISIONS.md (OD-001).
+    /// </summary>
+    public static IReadOnlyList<string> GetDefaultPermissionsForRole(string roleCode) => roleCode switch
+    {
+        SystemRoles.BoardOfDirectors =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            Personnel.ViewStudents,
+            Academic.ViewCatalog,
+            Examination.ViewSchedule,
+            Grades.ViewGrades,
+            Audit.ViewOwnHistory
+        ],
+        SystemRoles.AcademicAffairs =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            System.ViewHealth,
+            System.ManageBusinessConfig,
+            Identity.ViewAccounts,
+            Identity.AssignInvigilatorRole,
+            Personnel.ViewStudents,
+            Academic.ViewCatalog,
+            Academic.ManageCatalog,
+            Academic.ManageCourseOfferings,
+            Academic.EditCourseRoster,
+            Examination.ViewSchedule,
+            Examination.ManageExams,
+            Examination.ApproveRegistrations,
+            Grades.ViewGrades,
+            Grades.EnterFinalGrades,
+            Grades.LockOrUnlockGradeSheet,
+            Grades.ProcessAppeal,
+            Audit.ViewOwnHistory,
+            Audit.ViewSystemAudit
+        ],
+        SystemRoles.StudentAffairs =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            Identity.ViewAccounts,
+            Identity.CreateStudentAccounts,
+            Identity.AssignHomeroomRole,
+            Personnel.ViewStudents,
+            Personnel.ManageStudents,
+            Personnel.ManageClasses,
+            Personnel.ManageHomeroom,
+            Academic.ViewCatalog,
+            Academic.EditCourseRoster,
+            Examination.ViewSchedule,
+            Grades.ViewGrades,
+            Audit.ViewOwnHistory,
+            Audit.ViewSystemAudit
+        ],
+        SystemRoles.Faculty =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            Identity.ViewAccounts,
+            Identity.ManageFacultyAccounts,
+            Personnel.ManageFacultyLecturers,
+            Academic.ViewCatalog,
+            Examination.ViewSchedule,
+            Grades.ViewGrades,
+            Grades.ConfirmComponentGrades,
+            Audit.ViewOwnHistory,
+            Audit.ViewSystemAudit
+        ],
+        SystemRoles.HomeroomTeacher =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            Identity.ViewAccounts,
+            Identity.CreateStudentAccounts,
+            Personnel.ViewStudents,
+            Academic.ViewCatalog,
+            Examination.ViewSchedule,
+            Examination.ConfirmCandidateList,
+            Grades.ViewGrades,
+            Grades.ConfirmAppealHomeroom,
+            Audit.ViewOwnHistory
+        ],
+        SystemRoles.Lecturer =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            Personnel.ViewStudents,
+            Academic.ViewCatalog,
+            Examination.ViewSchedule,
+            Grades.ViewGrades,
+            Grades.EnterComponentGrades,
+            Audit.ViewOwnHistory
+        ],
+        SystemRoles.Invigilator =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            Personnel.ViewStudents,
+            Examination.ViewSchedule,
+            Examination.RecordAttendanceAndIncidents,
+            Audit.ViewOwnHistory
+        ],
+        SystemRoles.Student =>
+        [
+            Reporting.ViewDashboard,
+            Reporting.ExportReports,
+            Academic.ViewCatalog,
+            Examination.ViewSchedule,
+            Examination.SubmitRetakeOrImprovement,
+            Grades.ViewGrades,
+            Grades.SubmitAppeal,
+            Audit.ViewOwnHistory
+        ],
+        SystemRoles.SystemAdmin =>
+        [
+            System.ViewHealth,
+            System.ManageBusinessConfig,
+            Identity.ViewAccounts,
+            Identity.ManageStaffAccounts,
+            Identity.ManageRolesAndPermissions,
+            Audit.ViewOwnHistory,
+            Audit.ViewSystemAudit
+        ],
+        _ => [Audit.ViewOwnHistory]
+    };
+
+    /// <summary>
+    /// Enforces hard separation-of-duties rules from 04_RBAC_PERMISSION_MATRIX.md Section 4 so sensitive business permissions
+    /// can never be granted to forbidden roles even through the Role-Permission admin screen.
+    /// </summary>
+    public static void ValidateRolePermissionsAssignment(string roleCode, IEnumerable<string> permissionCodes)
+    {
+        var perms = permissionCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (string.Equals(roleCode, SystemRoles.BoardOfDirectors, StringComparison.OrdinalIgnoreCase))
+        {
+            Guard.Ensure(
+                !perms.Contains(Grades.EnterComponentGrades)
+                && !perms.Contains(Grades.EnterFinalGrades)
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet)
+                && !perms.Contains(Examination.ManageExams),
+                "RBAC_BGD_SEPARATION_OF_DUTIES",
+                "Ban Giám đốc (BGĐ) không trực tiếp sửa điểm, duyệt/khóa bảng điểm hoặc quản lý kỳ thi.");
+        }
+
+        if (string.Equals(roleCode, SystemRoles.SystemAdmin, StringComparison.OrdinalIgnoreCase))
+        {
+            Guard.Ensure(
+                !perms.Contains(Grades.EnterComponentGrades)
+                && !perms.Contains(Grades.EnterFinalGrades)
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet)
+                && !perms.Contains(Grades.ProcessAppeal)
+                && !perms.Contains(Examination.ManageExams),
+                "RBAC_ADMIN_SEPARATION_OF_DUTIES",
+                "Admin hệ thống chỉ nắm quyền kỹ thuật, không mặc nhiên được cấp quyền quyết định điểm hoặc kỳ thi của QLĐT.");
+        }
+
+        if (string.Equals(roleCode, SystemRoles.Invigilator, StringComparison.OrdinalIgnoreCase))
+        {
+            Guard.Ensure(
+                !perms.Contains(Grades.EnterComponentGrades)
+                && !perms.Contains(Grades.EnterFinalGrades)
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet),
+                "RBAC_INVIGILATOR_NO_GRADE_ENTRY",
+                "Cán bộ coi thi chỉ điểm danh và ghi biên bản, tuyệt đối không có quyền nhập hoặc khóa điểm.");
+        }
+
+        if (string.Equals(roleCode, SystemRoles.Lecturer, StringComparison.OrdinalIgnoreCase))
+        {
+            Guard.Ensure(
+                !perms.Contains(Grades.EnterFinalGrades)
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet),
+                "RBAC_LECTURER_NO_CP_ENTRY",
+                "Giảng viên chỉ nhập điểm thành phần (KTTX/TH/GHP), không được nhập điểm cuối học phần (CP) hoặc khóa bảng điểm.");
+        }
+
+        if (string.Equals(roleCode, SystemRoles.HomeroomTeacher, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(roleCode, SystemRoles.StudentAffairs, StringComparison.OrdinalIgnoreCase))
+        {
+            Guard.Ensure(
+                !perms.Contains(Grades.EnterComponentGrades)
+                && !perms.Contains(Grades.EnterFinalGrades)
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet),
+                "RBAC_STUDENT_AFFAIRS_NO_GRADE_EDIT",
+                "PQLHV và Chủ nhiệm không có quyền trực tiếp nhập, sửa hoặc khóa điểm.");
+        }
+
+        if (string.Equals(roleCode, SystemRoles.Faculty, StringComparison.OrdinalIgnoreCase))
+        {
+            Guard.Ensure(
+                !perms.Contains(Grades.LockOrUnlockGradeSheet)
+                && !perms.Contains(Grades.EnterFinalGrades),
+                "RBAC_FACULTY_NO_SHEET_UNLOCK",
+                "Khoa chỉ xác nhận điểm thành phần, không tự mở khóa bảng điểm hoặc nhập điểm CP.");
+        }
+
+        if (string.Equals(roleCode, SystemRoles.Student, StringComparison.OrdinalIgnoreCase))
+        {
+            var allowedForStudent = GetDefaultPermissionsForRole(SystemRoles.Student)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            Guard.Ensure(
+                perms.All(allowedForStudent.Contains),
+                "RBAC_STUDENT_LEAST_PRIVILEGE",
+                "Vai trò Học viên không được phép gán các quyền quản trị hoặc tác nghiệp của cán bộ.");
+        }
     }
 }
