@@ -1,0 +1,21 @@
+{
+  "package": "QuanLyThi_ASET Documentation Pack",
+  "project_name": "QuanLyThi_ASET",
+  "project_id": "QuanLyThi_ASET",
+  "display_name": "Phần mềm quản lý điểm và quản lý thi",
+  "version": "1.2",
+  "generated_date": "2026-12-16",
+  "documents": [
+    "00_README.md",
+    "01_SRS.md",
+    "02_BUSINESS_WORKFLOWS.md",
+    "03_DOMAIN_MODEL_ERD.md",
+    "04_RBAC_PERMISSION_MATRIX.md",
+    "05_TECHNICAL_ARCHITECTURE.md",
+    "06_IMPLEMENTATION_PLAN.md",
+    "07_MASTER_PROMPT.md",
+    "08_OPEN_DECISIONS.md",
+    "SOURCE_REQUIREMENTS.md"
+  ],
+  "institution_name": "Học viện Kỹ thuật và Công nghệ An ninh"
+}

@@ -1,0 +1,32 @@
+@if (Error is not null)
+{
+    <div class="aset-error-box" role="alert">
+        <div style="font-weight: 700; margin-bottom: 4px;">
+            @Error.Message
+        </div>
+        <div style="font-size: 12.5px; opacity: 0.9;">
+            Mã lỗi: <code>@Error.ErrorCode</code>
+            @if (!string.IsNullOrWhiteSpace(Error.CorrelationId))
+            {
+                <span> | Mã tham chiếu: <code>@Error.CorrelationId</code></span>
+            }
+        </div>
+        @if (Error.FieldErrors is { Count: > 0 })
+        {
+            <ul style="margin: 8px 0 0; padding-left: 18px; font-size: 13px;">
+                @foreach (var kvp in Error.FieldErrors)
+                {
+                    foreach (var msg in kvp.Value)
+                    {
+                        <li>@msg</li>
+                    }
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public UserFriendlyError? Error { get; set; }
+}

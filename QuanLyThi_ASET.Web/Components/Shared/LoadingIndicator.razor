@@ -1,0 +1,9 @@
+<div class="aset-loading-box" role="status" aria-live="polite">
+    <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Small" />
+    <span>@Message</span>
+</div>
+
+@code {
+    [Parameter]
+    public string Message { get; set; } = "Đang tải dữ liệu hệ thống...";
+}

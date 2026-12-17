@@ -1,0 +1,130 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using QuanLyThi_ASET.Application.Abstractions;
+using QuanLyThi_ASET.Domain.Audit;
+using QuanLyThi_ASET.Infrastructure.Persistence.Academic;
+using QuanLyThi_ASET.Infrastructure.Persistence.Audit;
+using QuanLyThi_ASET.Infrastructure.Persistence.Common;
+using QuanLyThi_ASET.Infrastructure.Persistence.Examination;
+using QuanLyThi_ASET.Infrastructure.Persistence.Grade;
+using QuanLyThi_ASET.Infrastructure.Persistence.Identity;
+using QuanLyThi_ASET.Infrastructure.Persistence.Notification;
+using QuanLyThi_ASET.Infrastructure.Persistence.Personnel;
+
+namespace QuanLyThi_ASET.Infrastructure.Persistence;
+
+/// <summary>
+/// Applies EF Core migrations across all bounded DbContexts and seeds confirmed baseline BusinessConfigurations idempotently.
+/// </summary>
+public static class DatabaseInitializer
+{
+    public static async Task InitializeDatabaseAsync(
+        IServiceProvider rootServices,
+        CancellationToken cancellationToken = default)
+    {
+        await using var scope = rootServices.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseInitializer");
+        var clock = sp.GetRequiredService<IBusinessClock>();
+
+        var contexts = new BoundedDbContextBase[]
+        {
+            sp.GetRequiredService<AuditDbContext>(),
+            sp.GetRequiredService<NotificationDbContext>(),
+            sp.GetRequiredService<IdentityDbContext>(),
+            sp.GetRequiredService<PersonnelDbContext>(),
+            sp.GetRequiredService<AcademicDbContext>(),
+            sp.GetRequiredService<ExaminationDbContext>(),
+            sp.GetRequiredService<GradeDbContext>()
+        };
+
+        foreach (var context in contexts)
+        {
+            if (context.Database.GetMigrations().Any())
+            {
+                logger.LogInformation(
+                    "Applying EF Core migrations for {ContextName} (Schema: [{Schema}])...",
+                    context.GetType().Name,
+                    context.SchemaName);
+                await context.Database.MigrateAsync(cancellationToken);
+            }
+        }
+
+        var auditDb = sp.GetRequiredService<AuditDbContext>();
+        await SeedConfirmedBusinessConfigurationsAsync(auditDb, clock.BusinessNow, cancellationToken);
+    }
+
+    private static async Task SeedConfirmedBusinessConfigurationsAsync(
+        AuditDbContext auditDb,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var defaults = new (string Key, string Category, string ValueJson, string DisplayName, string Description)[]
+        {
+            (
+                "Auth.SessionTimeoutMinutes",
+                "Security",
+                "30",
+                "Thời gian hết hạn phiên đăng nhập (phút)",
+                "Mặc định đề xuất 30 phút theo tài liệu yêu cầu mục 13."
+            ),
+            (
+                "Auth.LockoutPolicy",
+                "Security",
+                """{"maxFailedAttempts":5,"lockoutMinutes":15}""",
+                "Chính sách khóa tạm thời khi đăng nhập sai",
+                "Khóa tạm thời 15 phút sau 5 lần đăng nhập sai liên tiếp (FR-IAM-008)."
+            ),
+            (
+                "Grade.FormulaParameters",
+                "Grade",
+                """{"componentWeight":0.4,"finalExamWeight":0.6,"roundingStep":0.5,"roundBpBeforeHp":true,"passThreshold":5.0}""",
+                "Tham số công thức tính điểm học phần",
+                "HP = BP * 40% + CP * 60%, làm tròn BP đến 0,5 trước khi tính HP (FR-GR-007..013)."
+            ),
+            (
+                "Grade.ImprovementScoreSelection",
+                "Grade",
+                "\"HIGHEST_SCORE\"",
+                "Quy tắc chọn điểm CP chính thức khi thi cải thiện",
+                "Chọn điểm CP cao nhất giữa các lần thi, cho phép cấu hình (FR-GR-015)."
+            ),
+            (
+                "Examination.AttemptLimits",
+                "Examination",
+                """{"maxRetakeAttempts":1,"maxImprovementAttempts":1,"invigilatorsPerRoom":2}""",
+                "Giới hạn số lần thi lại/cải thiện và định biên coi thi",
+                "Tối đa 1 lần thi lại CP, 1 lần cải thiện CP, cố định 2 cán bộ coi thi mỗi phòng (FR-REG-014, FR-EX-012)."
+            )
+        };
+
+        var existingKeys = await auditDb.BusinessConfigurations
+            .Select(x => x.Key)
+            .ToListAsync(cancellationToken);
+
+        var existingSet = existingKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool addedAny = false;
+
+        foreach (var item in defaults)
+        {
+            if (!existingSet.Contains(item.Key))
+            {
+                auditDb.BusinessConfigurations.Add(BusinessConfiguration.Create(
+                    item.Key,
+                    item.Category,
+                    item.ValueJson,
+                    item.DisplayName,
+                    item.Description,
+                    now,
+                    "system-bootstrap"));
+                addedAny = true;
+            }
+        }
+
+        if (addedAny)
+        {
+            await auditDb.SaveChangesAsync(cancellationToken);
+        }
+    }
+}

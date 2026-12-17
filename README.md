@@ -1,0 +1,77 @@
+# QuanLyThi_ASET – Phần mềm quản lý điểm và quản lý thi
+
+**Đơn vị:** Học viện Kỹ thuật và Công nghệ An ninh  
+**Nền tảng:** C# 12 / .NET 8 (`net8.0`) · Blazor Web App · Radzen Components · SQL Server · EF Core 8  
+**Kiến trúc:** Modular Monolith kết hợp Clean Architecture (7 Bounded Schemas / 7 DbContexts)
+
+---
+
+## 1. Cấu trúc Solution
+
+```text
+QuanLyThi_ASET/
+├── Directory.Build.props
+├── QuanLyThi_ASET.sln
+├── docs/                                  # Hồ sơ SRS, Workflows, ERD, RBAC, Architecture, Progress & Decisions
+├── QuanLyThi_ASET.Domain/                 # Lõi nghiệp vụ thuần túy (0 phụ thuộc hạ tầng)
+├── QuanLyThi_ASET.Application/            # CQRS (MediatR), FluentValidation, Pipeline Behaviors, Abstractions
+├── QuanLyThi_ASET.Infrastructure/         # 7 EF Core DbContexts, Cross-DbContext Transaction, BCrypt, SMTP, Outbox Worker, Serilog
+├── QuanLyThi_ASET.Web/                    # Blazor Web App (Static SSR + Interactive Server) & Radzen UI
+└── tests/
+    ├── QuanLyThi_ASET.UnitTests/          # Unit Tests & NetArchTest Architecture Tests
+    ├── QuanLyThi_ASET.IntegrationTests/   # Integration Tests trên SQL Server thực tế
+    └── QuanLyThi_ASET.UITests/            # Playwright UI Smoke Tests
+```
+
+## 2. Danh mục Gói thư viện đã chọn (Tương thích .NET 8)
+
+| Thành phần | Gói NuGet | Phiên bản |
+|---|---|---|
+| Giao diện Blazor | `Radzen.Blazor` | `5.6.8` |
+| CQRS & Điều phối | `MediatR` | `12.4.1` |
+| Kiểm tra dữ liệu | `FluentValidation`, `FluentValidation.DependencyInjectionExtensions` | `11.11.0` |
+| Truy cập dữ liệu | `Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Design` | `8.0.11` |
+| Xác thực & Bảo mật | `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `BCrypt.Net-Next` | `8.0.11` / `4.0.3` |
+| Xử lý Excel điểm/báo cáo | `ClosedXML` | `0.104.2` |
+| Nhật ký kỹ thuật | `Serilog.AspNetCore`, `Serilog.Sinks.Console`, `Serilog.Sinks.File` | `8.0.3` / `6.0.0` |
+| Kiểm thử | `xUnit` (`2.9.2`), `FluentAssertions` (`6.12.2`), `NSubstitute` (`5.3.0`), `NetArchTest.Rules` (`1.3.2`), `Microsoft.Playwright` (`1.49.0`) | Chuẩn .NET 8 |
+
+## 3. Hướng dẫn Cài đặt, Migration và Chạy ứng dụng
+
+### Yêu cầu môi trường
+- Windows 10/11 hoặc Windows Server với **.NET 8 Runtime / Hosting Bundle** (và .NET 8+ SDK khi phát triển).
+- **SQL Server** (Developer / Standard / Express). Mặc định cấu hình kết nối `localhost` qua Windows Integrated Authentication tại `QuanLyThi_ASET.Web/appsettings.json`.
+- Để ghi đè chuỗi kết nối hoặc cấu hình SMTP không lưu vào Git, sử dụng **.NET User Secrets**:
+  ```powershell
+  dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=QuanLyThi_ASET;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True" --project QuanLyThi_ASET.Web
+  ```
+
+### Khôi phục công cụ, Build và Cập nhật Database
+```powershell
+dotnet tool restore
+dotnet restore QuanLyThi_ASET.sln
+dotnet build QuanLyThi_ASET.sln --no-restore
+
+dotnet ef database update --context AuditDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
+dotnet ef database update --context NotificationDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
+```
+*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng cũng tự động áp dụng các migrations đang chờ và khởi tạo bộ tham số `BusinessConfigurations` nền tảng khi khởi động).*
+
+### Chạy ứng dụng và Kiểm thử
+```powershell
+# Chạy toàn bộ Unit, Architecture, Integration và UI Smoke Tests
+dotnet test QuanLyThi_ASET.sln
+
+# Khởi chạy ứng dụng Web
+dotnet run --project QuanLyThi_ASET.Web
+```
+- Giao diện chính: `https://localhost:7191` hoặc `http://localhost:5265`
+- Màn hình chẩn đoán hệ thống & 7 SQL Schemas: `/he-thong/trang-thai`
+- Endpoint Health Checks (JSON): `/health`
+
+## 4. Tài liệu Đặc tả & Quản lý tiến độ
+Xem đầy đủ trong thư mục [`docs/`](docs/00_README.md), bao gồm:
+- [`docs/PROGRESS.md`](docs/PROGRESS.md) – Trạng thái triển khai theo từng Vertical Slice.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) – Nhật ký ADR đã chốt và các điểm nghiệp vụ đang chờ xác nhận.
+- [`docs/TEST_STATUS.md`](docs/TEST_STATUS.md) – Kết quả thực thi kiểm thử thực tế.
+- [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) – Lưu ý môi trường và giới hạn hiện tại.

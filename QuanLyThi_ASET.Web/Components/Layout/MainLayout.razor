@@ -1,0 +1,25 @@
+@inherits LayoutComponentBase
+
+<RadzenComponents />
+
+<div class="aset-shell">
+    <SidebarMenu />
+
+    <div class="aset-workspace">
+        <TopHeader />
+
+        <main class="aset-content">
+            @Body
+        </main>
+
+        <footer class="aset-footer">
+            <span>&copy; @DateTime.Now.Year Học viện Kỹ thuật và Công nghệ An ninh – Hệ thống QuanLyThi_ASET</span>
+            <span>Kiến trúc Modular Monolith (.NET 8 / SQL Server)</span>
+        </footer>
+    </div>
+</div>
+
+<div id="blazor-error-ui" style="display:none;">
+    Đã xảy ra lỗi kết nối giao diện. Vui lòng tải lại trang.
+    <a href="" class="reload">Tải lại</a>
+</div>

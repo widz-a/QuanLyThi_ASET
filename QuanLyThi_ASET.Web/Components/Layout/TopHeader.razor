@@ -1,0 +1,15 @@
+@using QuanLyThi_ASET.Application.Abstractions
+@inject IBusinessClock BusinessClock
+
+<header class="aset-header">
+    <div class="aset-header-institution">
+        <span class="aset-header-school">Học viện Kỹ thuật và Công nghệ An ninh</span>
+        <span class="aset-header-app">Phần mềm quản lý điểm và quản lý thi</span>
+    </div>
+
+    <div class="aset-header-meta">
+        <span class="aset-tz-pill" title="Múi giờ nghiệp vụ cố định Asia/Ho_Chi_Minh">
+            Giờ hệ thống: @BusinessTime.FormatDateTime(BusinessClock.BusinessNow) (UTC+7)
+        </span>
+    </div>
+</header>

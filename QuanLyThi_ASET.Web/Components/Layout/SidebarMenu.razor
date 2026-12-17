@@ -1,0 +1,30 @@
+<aside class="aset-sidebar" aria-label="Điều hướng chính">
+    <div class="aset-brand">
+        <div class="aset-brand-emblem">ASET</div>
+        <div>
+            <div class="aset-brand-title">QuanLyThi_ASET</div>
+            <div class="aset-brand-subtitle">Quản lý Thi &amp; Điểm Học phần</div>
+        </div>
+    </div>
+
+    <nav class="aset-nav">
+        @foreach (var group in NavigationCatalog.GetVisibleItems().GroupBy(x => x.GroupName))
+        {
+            <div class="aset-nav-group">@group.Key</div>
+            @foreach (var item in group)
+            {
+                <NavLink class="aset-nav-link"
+                         href="@item.Href"
+                         Match="@(item.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                    <RadzenIcon Icon="@item.Icon" Style="font-size: 18px;" />
+                    <span>@item.Title</span>
+                </NavLink>
+            }
+        }
+    </nav>
+
+    <div class="aset-sidebar-footer">
+        <div>Học viện Kỹ thuật và Công nghệ An ninh</div>
+        <div style="margin-top: 2px;">Múi giờ nghiệp vụ: UTC+07:00</div>
+    </div>
+</aside>

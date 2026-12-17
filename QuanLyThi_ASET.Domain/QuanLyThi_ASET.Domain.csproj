@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>QuanLyThi_ASET.Domain</RootNamespace>
+    <AssemblyName>QuanLyThi_ASET.Domain</AssemblyName>
+  </PropertyGroup>
+
+</Project>

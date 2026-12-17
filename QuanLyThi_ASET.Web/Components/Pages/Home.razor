@@ -1,0 +1,156 @@
+@page "/"
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.System
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+
+<PageTitle>Tổng quan hệ thống – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Tổng quan nền tảng hệ thống</h1>
+        <p class="aset-page-subtitle">
+            Học viện Kỹ thuật và Công nghệ An ninh – Phân hệ nền tảng kiến trúc và cơ sở dữ liệu (Slice 0)
+        </p>
+    </div>
+
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <RadzenButton Text="Làm mới dữ liệu"
+                      Icon="refresh"
+                      ButtonStyle="ButtonStyle.Light"
+                      Disabled="@_isLoading"
+                      Click="@LoadStatusAsync" />
+        <RadzenButton Text="Chẩn đoán chi tiết hệ thống"
+                      Icon="monitor_heart"
+                      ButtonStyle="ButtonStyle.Primary"
+                      Click="@(() => Navigation.NavigateTo("/he-thong/trang-thai"))" />
+    </div>
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Đang kiểm tra kết nối SQL Server và trạng thái các phân hệ..." />
+}
+else if (_report is not null)
+{
+    <div class="aset-kpi-grid">
+        <div class="aset-card">
+            <div class="aset-kpi-label">Cơ sở dữ liệu SQL Server</div>
+            <div class="aset-kpi-value">
+                @if (_report.IsSqlServerConnected)
+                {
+                    <span class="aset-badge aset-badge-success">Đang kết nối ổn định</span>
+                }
+                else
+                {
+                    <span class="aset-badge aset-badge-danger">Mất kết nối</span>
+                }
+            </div>
+            <div class="aset-kpi-note">
+                @_report.Schemas.Count(x => x.IsReady) / @_report.Schemas.Count phân hệ Schema sẵn sàng
+            </div>
+        </div>
+
+        <div class="aset-card">
+            <div class="aset-kpi-label">Tiến trình nền (Background Worker)</div>
+            <div class="aset-kpi-value">
+                @if (_report.IsBackgroundWorkerHealthy)
+                {
+                    <span class="aset-badge aset-badge-success">Đang hoạt động</span>
+                }
+                else
+                {
+                    <span class="aset-badge aset-badge-warning">Đang khởi động</span>
+                }
+            </div>
+            <div class="aset-kpi-note">
+                Hàng đợi Outbox chờ xử lý: @_report.PendingOutboxCount | Tác vụ nền chờ: @_report.PendingBackgroundJobsCount
+            </div>
+        </div>
+
+        <div class="aset-card">
+            <div class="aset-kpi-label">Dịch vụ gửi thư (SMTP)</div>
+            <div class="aset-kpi-value">
+                @if (_report.IsSmtpConfigured)
+                {
+                    <span class="aset-badge aset-badge-success">Đã cấu hình SMTP</span>
+                }
+                else
+                {
+                    <span class="aset-badge aset-badge-warning">Mô phỏng nội bộ</span>
+                }
+            </div>
+            <div class="aset-kpi-note">@_report.SmtpHostSummary</div>
+        </div>
+
+        <div class="aset-card">
+            <div class="aset-kpi-label">Thời gian nghiệp vụ hiện tại</div>
+            <div class="aset-kpi-value">@BusinessTime.FormatDateTime(_report.CurrentBusinessTime)</div>
+            <div class="aset-kpi-note">Múi giờ: @_report.BusinessTimeZoneId | Môi trường: @_report.EnvironmentName</div>
+        </div>
+    </div>
+
+    <div class="aset-card">
+        <h2 style="margin: 0 0 12px; font-size: 16.5px; color: var(--aset-navy-900);">
+            Danh mục phân hệ kiến trúc Modular Monolith
+        </h2>
+        <p style="margin: 0 0 16px; color: var(--aset-text-secondary); font-size: 13.5px;">
+            Hệ thống phân tách 7 Schema độc lập trên một cơ sở dữ liệu SQL Server duy nhất, điều phối giao dịch nguyên tử qua kết nối chia sẻ và kiểm soát quyền truy cập tại tầng Application.
+        </p>
+
+        <RadzenDataGrid Data="@_report.Schemas"
+                        TItem="SchemaMigrationStatusDto"
+                        AllowSorting="true"
+                        EmptyText="Không có dữ liệu phân hệ Schema.">
+            <Columns>
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="SchemaName" Title="SQL Schema" Width="180px" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="ContextName" Title="EF Core DbContext" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="AppliedMigrationsCount" Title="Migrations đã áp dụng" Width="190px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="PendingMigrationsCount" Title="Migrations chờ áp dụng" Width="190px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Title="Trạng thái" Width="170px">
+                    <Template Context="schema">
+                        @if (schema.IsReady)
+                        {
+                            <span class="aset-badge aset-badge-success">Đồng bộ</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-warning">Cần cập nhật</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private bool _isLoading = true;
+    private SystemStatusReportDto? _report;
+    private UserFriendlyError? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStatusAsync();
+    }
+
+    private async Task LoadStatusAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        var outcome = await Dispatcher.SendAsync(new GetSystemStatusQuery());
+        if (outcome.IsSuccess)
+        {
+            _report = outcome.Value;
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+}

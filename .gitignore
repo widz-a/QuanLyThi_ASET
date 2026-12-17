@@ -1,0 +1,39 @@
+## .NET / Visual Studio / QuanLyThi_ASET .gitignore
+
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.log
+.vs/
+.vscode/
+.idea/
+*.user
+*.rsuser
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test results & Playwright artifacts
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+coverage*/
+*.trx
+*.coverage
+*.coveragexml
+playwright-report/
+test-results/
+
+# Secrets & local environment overrides (NEVER commit secrets)
+appsettings.Local.json
+appsettings.*.Local.json
+*.pfx
+*.pem
+*.key
+secrets.json
+
+# Publish / Packaging outputs
+publish/
+artifacts/
+*.nupkg
+*.snupkg

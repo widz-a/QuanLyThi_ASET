@@ -1,0 +1,152 @@
+@page "/he-thong/trang-thai"
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.System
+@inject IAppDispatcher Dispatcher
+
+<PageTitle>Trạng thái hệ thống &amp; CSDL – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Trạng thái kỹ thuật hệ thống</h1>
+        <p class="aset-page-subtitle">
+            Giám sát kết nối SQL Server, đồng bộ EF Core Migrations, dịch vụ SMTP và hàng đợi tác vụ nền bền vững
+        </p>
+    </div>
+
+    <RadzenButton Text="Kiểm tra lại trạng thái"
+                  Icon="sync"
+                  ButtonStyle="ButtonStyle.Primary"
+                  Disabled="@_isLoading"
+                  Click="@RefreshAsync" />
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (_lastRefreshedMessage is not null && _error is null && !_isLoading)
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_lastRefreshedMessage
+    </div>
+}
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Đang thực hiện truy vấn kiểm tra sức khỏe hệ thống..." />
+}
+else if (_report is not null)
+{
+    @if (!_report.IsSqlServerConnected && !string.IsNullOrWhiteSpace(_report.SqlServerError))
+    {
+        <div class="aset-error-box">
+            <strong>Cảnh báo kết nối cơ sở dữ liệu:</strong> @_report.SqlServerError
+        </div>
+    }
+
+    <div class="aset-kpi-grid">
+        <div class="aset-card">
+            <div class="aset-kpi-label">Outbox chờ phát / Lỗi</div>
+            <div class="aset-kpi-value">@_report.PendingOutboxCount / @_report.FailedOutboxCount</div>
+            <div class="aset-kpi-note">Bảng [Notification].[OutboxMessages]</div>
+        </div>
+
+        <div class="aset-card">
+            <div class="aset-kpi-label">Tác vụ nền chờ chạy / Lỗi</div>
+            <div class="aset-kpi-value">@_report.PendingBackgroundJobsCount / @_report.FailedBackgroundJobsCount</div>
+            <div class="aset-kpi-note">Bảng [Notification].[BackgroundJobs]</div>
+        </div>
+
+        <div class="aset-card">
+            <div class="aset-kpi-label">Nhịp cuối Background Worker</div>
+            <div class="aset-kpi-value">
+                @(_report.LastWorkerHeartbeatBusinessTime.HasValue
+                    ? BusinessTime.FormatDateTime(_report.LastWorkerHeartbeatBusinessTime.Value)
+                    : "Chưa ghi nhận")
+            </div>
+            <div class="aset-kpi-note">Chu kỳ quét định kỳ: 15 giây</div>
+        </div>
+
+        <div class="aset-card">
+            <div class="aset-kpi-label">Cấu hình thư điện tử (SMTP)</div>
+            <div class="aset-kpi-value">@(_report.IsSmtpConfigured ? "Trực tuyến" : "Nội bộ")</div>
+            <div class="aset-kpi-note">@_report.SmtpHostSummary</div>
+        </div>
+    </div>
+
+    <div class="aset-card">
+        <h2 style="margin: 0 0 14px; font-size: 16.5px; color: var(--aset-navy-900);">
+            Chi tiết trạng thái 7 Bounded DbContexts &amp; Schemas
+        </h2>
+
+        <RadzenDataGrid Data="@_report.Schemas"
+                        TItem="SchemaMigrationStatusDto"
+                        AllowSorting="true"
+                        EmptyText="Chưa có thông tin Schema nào được đăng ký.">
+            <Columns>
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="SchemaName" Title="Tên Schema" Width="170px" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="ContextName" Title="Lớp DbContext" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Title="Bảng lịch sử Migration" Width="280px">
+                    <Template Context="item">
+                        <code>[@item.SchemaName].[__EFMigrationsHistory]</code>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="AppliedMigrationsCount" Title="Đã áp dụng" Width="130px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Property="PendingMigrationsCount" Title="Đang chờ" Width="130px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="SchemaMigrationStatusDto" Title="Đánh giá" Width="160px">
+                    <Template Context="item">
+                        @if (!_report.IsSqlServerConnected)
+                        {
+                            <span class="aset-badge aset-badge-danger">Chưa kết nối</span>
+                        }
+                        else if (item.IsReady)
+                        {
+                            <span class="aset-badge aset-badge-success">Hợp lệ</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-warning">Có migration chờ</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private bool _isLoading = true;
+    private SystemStatusReportDto? _report;
+    private UserFriendlyError? _error;
+    private string? _lastRefreshedMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadInternalAsync(showToast: false);
+    }
+
+    private async Task RefreshAsync()
+    {
+        await LoadInternalAsync(showToast: true);
+    }
+
+    private async Task LoadInternalAsync(bool showToast)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var outcome = await Dispatcher.SendAsync(new GetSystemStatusQuery());
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _report = outcome.Value;
+            if (showToast)
+            {
+                _lastRefreshedMessage = $"Đã kiểm tra và cập nhật trạng thái hệ thống lúc {BusinessTime.FormatDateTime(_report.CurrentBusinessTime)} (UTC+7).";
+            }
+        }
+        else
+        {
+            _error = outcome.Error;
+        }
+
+        _isLoading = false;
+    }
+}

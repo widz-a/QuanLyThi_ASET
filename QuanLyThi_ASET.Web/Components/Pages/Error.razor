@@ -1,0 +1,42 @@
+@page "/Error"
+@using System.Diagnostics
+@using QuanLyThi_ASET.Infrastructure.Security
+
+<PageTitle>Thông báo lỗi hệ thống – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-card" style="max-width: 720px; margin: 24px auto;">
+    <h1 class="aset-page-title" style="color: var(--aset-danger-text);">
+        Không thể hoàn tất yêu cầu
+    </h1>
+    <p style="margin-top: 10px; color: var(--aset-text-primary);">
+        Hệ thống gặp sự cố ngoài dự kiến trong quá trình xử lý yêu cầu của bạn. Thông tin chi tiết kỹ thuật đã được ghi nhận tự động vào nhật ký vận hành để phục vụ tra cứu.
+    </p>
+
+    @if (ShowReferenceId)
+    {
+        <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 6px; padding: 12px 14px; margin: 16px 0; font-size: 13.5px;">
+            <strong>Mã tham chiếu tra cứu (Correlation ID):</strong> <code>@ReferenceId</code>
+        </div>
+    }
+
+    <div style="margin-top: 18px;">
+        <a href="/" style="display: inline-block; background-color: var(--aset-navy-800); color: #FFFFFF; padding: 9px 18px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+            Quay về Trang tổng quan
+        </a>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? ReferenceId { get; set; }
+    private bool ShowReferenceId => !string.IsNullOrWhiteSpace(ReferenceId);
+
+    protected override void OnInitialized()
+    {
+        ReferenceId = HttpContext?.RequestServices.GetService<ScopedCorrelationContext>()?.CorrelationId
+                      ?? Activity.Current?.Id
+                      ?? HttpContext?.TraceIdentifier;
+    }
+}
