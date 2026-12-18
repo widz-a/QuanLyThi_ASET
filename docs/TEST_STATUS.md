@@ -1,6 +1,6 @@
 # QuanLyThi_ASET – Trạng thái Kiểm thử (TEST STATUS)
 
-**Cập nhật gần nhất:** 17/12/2026 (Slice 3A)  
+**Cập nhật gần nhất:** 18/12/2026 (Cập nhật quy tắc chuyên cần `20%` – `DEC-ADR-017`)  
 **Môi trường thực thi:** Windows 10 x64 · `.NET Runtime 8.0.20` · `Microsoft SQL Server 2025 Developer Edition (17.0.1000.7)` tại `localhost`
 
 ---
@@ -18,12 +18,12 @@
 
 ### 1.2 Chạy toàn bộ bộ kiểm thử tự động
 - **Lệnh:** `dotnet test D:\BaiTap\QuanLyThi_ASET\QuanLyThi_ASET.sln --no-build --verbosity normal`
-- **Kết quả tổng hợp:** **73 / 73 Passed (0 Failed, 0 Skipped)**.
+- **Kết quả tổng hợp:** **90 / 90 Passed (0 Failed, 0 Skipped)**.
 
 | Project kiểm thử | Số lượng Test | Kết quả | Nội dung bao phủ |
 |---|---|---|---|
-| `QuanLyThi_ASET.UnitTests` | **65** | **65 Passed** | - **Teaching Schedule Domain Rules Tests (4 mới):** Chuẩn hóa khóa phòng học `NormalizeLocationKey` (`" p. 201 "` → `"P.201"`), kiểm tra giao đoạn tiết học `[StartPeriod, EndPeriod]` và giải phóng slot khi `Cancelled`/`RescheduledOut`; kiểm tra phân công giảng viên buổi học khớp `CourseOffering` hoặc bắt buộc điều động có thẩm quyền + lý do (`FR-TT-003`); kiểm chứng bằng reflection rằng `TeachingSchedule` và `ScheduledLesson` **không** chứa bất kỳ trường điểm danh/buổi học thực tế nào (`FR-TT-009`); tính toán tiến độ tiết kế hoạch – xác nhận – còn thiếu (`FR-TT-006`).<br>- **Slice 0–3 Tests (61).** |
-| `QuanLyThi_ASET.IntegrationTests` | **7** | **7 Passed** | Chạy trên CSDL SQL Server thực tế tạo/xóa cô lập:<br>- **Slice 0 (3)**, **Slice 1 (1)**, **Slice 2 (1)**, **Slice 3 (1)**.<br>- **Slice 3A End-to-End Teaching Schedule Lifecycle (1 kịch bản tích hợp toàn diện):** Xác minh `Production` khởi tạo 0 bản ghi thời khóa biểu demo; chặn toàn bộ vai trò ngoài `QLĐT` (`ADMIN`, `PQLHV`, `KHOA`, `CHU_NHIEM`, `GIANG_VIEN`, `HOC_VIEN`, `COI_THI`) chỉnh sửa lịch và chặn `ADMIN`/`COI_THI` xem lịch; lập lịch lặp hàng tuần; chặn gán GV ngoài danh sách học phần khi không có điều động hợp lệ; phát hiện chính xác cả **4 chiều xung đột** (Trùng Phòng chuẩn hóa, Trùng Giảng viên hỗ trợ, Trùng Lớp và **Trùng Học viên xuyên lớp `PLATOON` ↔ `CUSTOM`**); đổi phòng & phân công dạy thay, báo nghỉ giải phóng phòng cho lớp khác dùng lại, xếp lịch học bù liên kết buổi gốc, công bố TKB; kiểm chứng thống kê tiến độ số tiết, `ScheduleChangeHistories` lưu JSON before/after + snapshot học viên ảnh hưởng, chế độ xem Tuần/Tháng/Học kỳ, Data Scope cho từng vai trò (gồm buổi dạy thay riêng lẻ của `GIANG_VIEN` và ẩn mã học viên bạn cùng lớp đối với `HOC_VIEN`) và `AuditLogs`. |
+| `QuanLyThi_ASET.UnitTests` | **82** | **82 Passed** | - **Attendance Eligibility 20% Rule Tests (17 mới – `DEC-ADR-017`):** Kiểm thử `AttendanceEligibilityEvaluator` cho công thức `AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods` (`<= 20%` đạt, `> 20%` không đạt, biên đúng `20%` như `9/45`, `6/30`, `3/15` vẫn đạt); xử lý an toàn khi `TotalPlannedPeriods` thiếu/`<= 0` (`UndeterminedMissingPlannedPeriods`, tuyệt đối không mặc định đạt); tổng hợp từ buổi học thực tế đã xác nhận, chặn cứng dữ liệu lẫn từ `CourseOffering` hoặc `Student` khác; giữ cấu hình hóa tiết vắng có lý do/không lý do; tích hợp lấy tổng tiết kế hoạch từ `TeachingSchedule` & `ScheduledLesson` của Slice 3A; bảo toàn đầy đủ các trường snapshot (`TotalPlannedPeriods`, `TotalAbsentPeriods`, `AttendanceRate`, `EligibilityResult`, `AssessedAt`).<br>- **Teaching Schedule Domain Rules Tests (4):** Chuẩn hóa khóa phòng học `NormalizeLocationKey`, kiểm tra giao đoạn tiết học và giải phóng slot khi `Cancelled`/`RescheduledOut`; kiểm tra phân công giảng viên buổi học (`FR-TT-003`); kiểm chứng tách biệt `TeachingSchedule`/`ScheduledLesson` với dữ liệu điểm danh thực tế (`FR-TT-009`); tính tiến độ tiết (`FR-TT-006`).<br>- **Slice 0–3 Tests (61).** |
+| `QuanLyThi_ASET.IntegrationTests` | **7** | **7 Passed** | Chạy trên CSDL SQL Server thực tế tạo/xóa cô lập:<br>- **Slice 0 (3 – bao gồm xác minh seed cấu hình `Eligibility.AttendanceRule`)**, **Slice 1 (1)**, **Slice 2 (1)**, **Slice 3 (1)**.<br>- **Slice 3A End-to-End Teaching Schedule Lifecycle (1 kịch bản tích hợp toàn diện).** |
 | `QuanLyThi_ASET.UITests` | **1** | **1 Passed** | Khung Playwright E2E smoke test. |
 
 ### 1.3 Kiểm thử khói trực tiếp ứng dụng & Seeder Development

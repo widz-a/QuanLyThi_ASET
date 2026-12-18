@@ -233,7 +233,7 @@ QLĐT đặt deadline theo học phần/kỳ thi. Hệ thống hiển thị đú
 4. Cung cấp tra cứu lịch sử, thống kê theo lớp/trung đội/toàn trường và cảnh báo bất thường.
 5. Dữ liệu chuyên cần được đóng băng theo snapshot khi lập/duyệt biên bản xét tư cách; các chỉnh sửa sau đó không làm thay đổi snapshot đã duyệt.
 
-**Ngưỡng chuyên cần đã được xác nhận:** tổng số tiết vắng của học viên trong một Course Offering **vượt quá 8 tiết** thì học viên không đủ điều kiện dự thi theo tiêu chí chuyên cần. Đúng 8 tiết vắng chưa làm học viên không đủ điều kiện theo riêng tiêu chí này. Hệ thống vẫn phân biệt vắng có lý do và vắng không lý do; ngưỡng được xét trên tổng số tiết vắng.
+**Ngưỡng chuyên cần đã được xác nhận:** học viên không đủ điều kiện dự thi theo tiêu chí chuyên cần nếu tổng số tiết vắng vượt quá **20% tổng số tiết theo kế hoạch** của Course Offering tương ứng (`AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods > 20%`). Trường hợp `AttendanceRate <= 20%` (bao gồm biên đúng bằng `20%`) đạt tiêu chí chuyên cần. Nếu Course Offering chưa có hoặc có tổng số tiết kế hoạch bằng `0`, hệ thống tuyệt đối không tự coi là đủ điều kiện mà xếp vào trạng thái chờ bổ sung dữ liệu (`NeedsData`). Hệ thống vẫn phân biệt vắng có lý do và vắng không lý do (việc tính vắng có lý do vào tổng tiết vắng xét điều kiện được giữ cấu hình hóa, mặc định tính trên tổng số tiết vắng).
 
 ## 16. Lập và phê duyệt biên bản xét duyệt tư cách dự thi
 

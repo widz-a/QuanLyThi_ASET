@@ -3,7 +3,7 @@
 **Tên project:** `QuanLyThi_ASET`  
 **Tên hiển thị:** Phần mềm quản lý điểm và quản lý thi  
 **Đơn vị:** Học viện Kỹ thuật và Công nghệ An ninh  
-**Phiên bản tài liệu:** `1.0` (Đối chiếu với Documentation Pack `v1.5` – `17/12/2026`)  
+**Phiên bản tài liệu:** `1.1` (Cập nhật ngày `18/12/2026` theo `DEC-ADR-017` – Quy tắc chuyên cần tỷ lệ `20%` tổng số tiết kế hoạch của Học phần)  
 **Phạm vi thiết kế:**
 - **Slice 3A:** Quản lý Thời khóa biểu & Lịch giảng dạy (*Teaching Schedule*)
 - **Slice 3B:** Sổ đầu bài điện tử (*Electronic Class Journal*)
@@ -262,7 +262,7 @@ Toàn bộ thực thể đặt tại namespace `QuanLyThi_ASET.Domain.Academic` 
   - `StudentCourseAttendanceSummary` *(Hồ sơ chuyên cần tổng hợp theo Học viên + Học phần – `FR-ATT-001`, `FR-ATT-003`)*:
     - Khóa duy nhất `(CourseOfferingId, StudentId)`.
     - Được cập nhật đồng bộ trong cùng transaction mỗi khi `ElectronicClassJournal` được xác nhận hoặc xác nhận lại sau mở khóa (**tuyệt đối không cho phép sửa tay độc lập** để tuân thủ `FR-ATT-002`).
-    - Các trường tổng hợp từ các buổi đã được Giảng viên xác nhận (`Status IN (LecturerConfirmed, ClassManagerVerified)`): `ConfirmedSessionsCount`, `TotalConfirmedPeriods`, `TotalAttendedPeriods`, `ExcusedAbsentSessionsCount`, `UnexcusedAbsentSessionsCount`, `ExcusedAbsentPeriods`, `UnexcusedAbsentPeriods`, `TotalAbsentPeriods` (`= ExcusedAbsentPeriods + UnexcusedAbsentPeriods`), `ExceedsAbsenceLimit` (`= TotalAbsentPeriods > 8` theo `FR-ATT-007`), `HasAbnormalWarning`, `LastCalculatedAt`.
+    - Các trường tổng hợp từ các buổi đã được Giảng viên xác nhận (`Status IN (LecturerConfirmed, ClassManagerVerified)`): `ConfirmedSessionsCount`, `TotalConfirmedPeriods`, `TotalPlannedPeriods`, `TotalAttendedPeriods`, `ExcusedAbsentSessionsCount`, `UnexcusedAbsentSessionsCount`, `ExcusedAbsentPeriods`, `UnexcusedAbsentPeriods`, `TotalAbsentPeriods`, `AttendanceRate` (`DECIMAL(6,4)?` = `TotalAbsentPeriods / TotalPlannedPeriods`, `NULL` nếu `TotalPlannedPeriods <= 0`), `ExceedsAbsenceLimit` (`= TotalPlannedPeriods > 0 && AttendanceRate > 0.20m` theo `FR-ATT-007`, `DEC-ADR-017`), `HasAbnormalWarning`, `LastCalculatedAt`.
 
 #### (7) `ExamEligibilityAssessment` *(Kết quả đánh giá tư cách dự thi từng Học viên – tương ứng `EligibilityReviewItems` – Slice 3D)*
 - **Vai trò:** Dòng đánh giá chi tiết của một Học viên trong một phiên/biên bản xét tư cách dự thi (`ExamEligibilityApprovalRecord`) (`FR-ELG-001..003`).
@@ -277,12 +277,13 @@ Toàn bộ thực thể đặt tại namespace `QuanLyThi_ASET.Domain.Academic` 
   - **Các chỉ số dữ liệu nguồn tại thời điểm đánh giá:**
     - `StudentStatusAtEvaluation` (`StudentStatus`) & `IsStudentStatusValid` (`bool`)
     - `ConfirmedJournalSessionsCount` (`int`), `UnconfirmedJournalSessionsCount` (`int`), `MissingScheduleJournalCount` (`int`)
-    - `AttendedPeriods` (`int`), `ExcusedAbsentPeriods` (`int`), `UnexcusedAbsentPeriods` (`int`), `TotalAbsentPeriods` (`int`)
-    - `IsAttendanceEligible` (`bool` — `true` khi dữ liệu sổ đầu bài đầy đủ và `TotalAbsentPeriods <= 8`; `false` khi `TotalAbsentPeriods > 8` theo `FR-ATT-007`)
+    - `TotalPlannedPeriods` (`int`), `AttendedPeriods` (`int`), `ExcusedAbsentPeriods` (`int`), `UnexcusedAbsentPeriods` (`int`), `TotalAbsentPeriods` (`int`), `AttendanceRate` (`decimal(6,4)?`)
+    - `IsAttendanceEligible` (`bool?` — `null` khi `TotalPlannedPeriods <= 0` hoặc sổ đầu bài chưa xác nhận đầy đủ -> dẫn tới `NeedsData`; `true` khi dữ liệu đầy đủ và `AttendanceRate <= 0.20m`; `false` khi `AttendanceRate > 0.20m` theo `FR-ATT-007`, `DEC-ADR-017`)
+    - `AssessedAt` (`DateTimeOffset` – thời điểm đánh giá)
     - `ComponentGradeBp` (`decimal(4,2)?`) & `IsComponentGradeConfirmed` (`bool`)
     - `IsBpEligible` (`bool?` — `null` nếu chưa có/chưa xác nhận `BP` -> dẫn tới `NeedsData`; `true` nếu `BP >= 5.0m`; `false` nếu `BP < 5.0m` theo `FR-EX-016`, `FR-ELG-003`)
     - `AdditionalConditionsEvaluatedJson` (`string?`) & `AreAdditionalConditionsMet` (`bool?`)
-  - `ReasonCodesJson` (`string`) – danh sách mã lý do chuẩn hóa (ví dụ: `ABSENCE_OVER_8_PERIODS`, `BP_BELOW_5`, `STUDENT_STATUS_NOT_STUDYING`, `MISSING_CONFIRMED_BP`, `UNCONFIRMED_CLASS_JOURNALS`)
+  - `ReasonCodesJson` (`string`) – danh sách mã lý do chuẩn hóa (ví dụ: `ABSENCE_RATE_OVER_20_PERCENT`, `MISSING_OR_ZERO_PLANNED_PERIODS`, `BP_BELOW_5`, `STUDENT_STATUS_NOT_STUDYING`, `MISSING_CONFIRMED_BP`, `UNCONFIRMED_CLASS_JOURNALS`)
   - `ReasonDisplaySummary` (`string`, `NVARCHAR(1000)`) – diễn giải tiếng Việt hiển thị trên biên bản (`FR-ELG-005`)
   - `ReviewerComparisonNote` (`string?`, `NVARCHAR(500)`) – ghi chú đối chiếu trường hợp đặc biệt khi rà soát (`FR-ELG-004`, **không được phép ghi đè/bypass kết quả điều kiện cứng** theo `FR-EX-016`)
 
@@ -320,8 +321,9 @@ Toàn bộ thực thể đặt tại namespace `QuanLyThi_ASET.Domain.Academic` 
     - `AcademicYearCode`, `AcademicYearName`, `SemesterCode`, `SemesterName`
     - `FacultyCode`, `FacultyName`, `SubjectCode`, `SubjectName`, `CourseOfferingCode`
     - `ClassCode`, `ClassName`, `ClassType` (`Platoon | Custom`)
-  - **Quy tắc xét duyệt đóng băng tại thời điểm duyệt (`08_OPEN_DECISIONS.md` L35):**
-    - `MaxAllowedAbsentPeriods` (`8` – quy tắc `TotalAbsentPeriods > 8`)
+  - **Quy tắc xét duyệt đóng băng tại thời điểm duyệt (`08_OPEN_DECISIONS.md` L35, `DEC-ADR-017`):**
+    - `MaxAllowedAbsenceRate` (`0.2000m` – quy tắc `AttendanceRate > 20%`)
+    - `IncludeExcusedAbsencesInLimit` (`bool`, mặc định `true`, cấu hình hóa)
     - `MinRequiredBp` (`5.00m` – quy tắc `BP >= 5`)
     - `AdditionalRulesSnapshotJson` (`string`)
   - **Thống kê & Chữ ký phê duyệt đóng băng:**
@@ -330,7 +332,7 @@ Toàn bộ thực thể đặt tại namespace `QuanLyThi_ASET.Domain.Academic` 
     - `ApprovedByUserId`, `ApprovedByStaffId`, `ApprovedByFullName`, `HomeroomAssignmentId`, `ApprovedAt`
   - `FullDocumentSnapshotJson` (`string`, `NVARCHAR(MAX)`) – toàn bộ nội dung biên bản để tái tạo báo cáo PDF/Excel bất biến ở mọi thời điểm trong tương lai
   - `IntegrityHashSha256` (`string`, `CHAR(64)`) – mã băm SHA-256 kiểm chứng toàn vẹn snapshot
-- **Thực thể dòng con bất biến:** `ApprovalSnapshotStudentItem` (`Id`, `ApprovalSnapshotId`, `CourseOfferingId`, `StudentId`, `RosterOrderNumber`, `StudentCode`, `StudentFullName`, `SnapshotClassCode`, `Classification`, `StudentStatus`, `ComponentGradeBp`, `IsComponentGradeConfirmed`, `AttendedPeriods`, `ExcusedAbsentPeriods`, `UnexcusedAbsentPeriods`, `TotalAbsentPeriods`, `ReasonSummary`) — giúp **Slice 5 (`Examination`)** truy vấn danh sách `StudentId` đủ điều kiện (`Classification = 'Eligible'`) từ phiên bản `ApprovalSnapshot` mới nhất bằng câu lệnh SQL có Index mà không cần giải tuần tự JSON!
+- **Thực thể dòng con bất biến:** `ApprovalSnapshotStudentItem` (`Id`, `ApprovalSnapshotId`, `CourseOfferingId`, `StudentId`, `RosterOrderNumber`, `StudentCode`, `StudentFullName`, `SnapshotClassCode`, `Classification`, `StudentStatus`, `ComponentGradeBp`, `IsComponentGradeConfirmed`, `TotalPlannedPeriods`, `AttendedPeriods`, `ExcusedAbsentPeriods`, `UnexcusedAbsentPeriods`, `TotalAbsentPeriods`, `AttendanceRate`, `IsAttendanceEligible`, `AssessedAt`, `ReasonSummary`) — giúp **Slice 5 (`Examination`)** truy vấn danh sách `StudentId` đủ điều kiện (`Classification = 'Eligible'`) từ phiên bản `ApprovalSnapshot` mới nhất bằng câu lệnh SQL có Index mà không cần giải tuần tự JSON!
 
 ---
 
@@ -427,12 +429,12 @@ flowchart TD
     CO["Slice 3: CourseOffering (OPEN / TEACHING)<br/>1 GV chính + N GV hỗ trợ + Snapshot Roster"] --> S3A["Slice 3A: Lập TeachingSchedule & ScheduledLesson<br/>Kiểm tra trùng GV / Lớp & Roster / Phòng"]
     S3A --> S3B["Slice 3B: Ghi nhận ActualLesson & ElectronicClassJournal<br/>Điểm danh AttendanceRecord từng học viên"]
     S3B --> CONF["GV xác nhận Sổ đầu bài (Capture Version Snapshot)<br/>Cán bộ quản lý lớp kiểm tra/xác nhận theo quyền"]
-    CONF --> S3C["Slice 3C: Tổng hợp StudentCourseAttendanceSummary<br/>Tách vắng có lý do / không lý do & Cảnh báo > 8 tiết"]
+    CONF --> S3C["Slice 3C: Tổng hợp StudentCourseAttendanceSummary<br/>Tách vắng có lý do / không lý do & Cảnh báo > 20% tiết KH"]
     S3C --> S3D["Slice 3D: Khởi tạo ExamEligibilityApprovalRecord<br/>Kết hợp Sổ đầu bài + Chuyên cần + BP + Trạng thái HV"]
     S3D --> EVAL{"Phân loại từng HV"}
-    EVAL -->|"Đủ dữ liệu & BP >= 5 & Vắng <= 8 & Đang học"| G1["ELIGIBLE (Đủ điều kiện)"]
-    EVAL -->|"Vắng > 8 tiết HOẶC BP < 5 HOẶC Trạng thái không hợp lệ"| G2["INELIGIBLE (Chưa đủ điều kiện)"]
-    EVAL -->|"Thiếu/chưa xác nhận BP hoặc Sổ đầu bài"| G3["NEEDS_DATA (Chờ bổ sung dữ liệu)"]
+    EVAL -->|"Đủ dữ liệu & BP >= 5 & Tỷ lệ vắng <= 20% & Đang học"| G1["ELIGIBLE (Đủ điều kiện)"]
+    EVAL -->|"Tỷ lệ vắng > 20% HOẶC BP < 5 HOẶC Trạng thái không hợp lệ"| G2["INELIGIBLE (Chưa đủ điều kiện)"]
+    EVAL -->|"Thiếu/chưa xác nhận BP, Sổ đầu bài hoặc Tiết KH = 0"| G3["NEEDS_DATA (Chờ bổ sung dữ liệu)"]
     G1 & G2 & G3 --> HR{"Chủ nhiệm lớp rà soát<br/>(Kiểm tra Data Scope & HomeroomAssignment)"}
     HR -->|"Trả lại kèm lý do"| RET["RETURNED -> Bổ sung dữ liệu & Gửi lại"]
     RET --> S3D
@@ -472,23 +474,24 @@ flowchart TD
      3. Dữ liệu `ActualLesson` lệch ngày/tiết/phòng/giảng viên/số tiết so với `ScheduledLesson` (`FR-LOG-009`).
      4. Số tiết thực tế vượt ngưỡng hợp lý kèm thông tin giải trình (`FR-LOG-010`).
 
-5. **Chuyên cần theo Học phần và Quy tắc vắng trên 8 tiết (`FR-ATT-001..007`, `08_OPEN_DECISIONS.md` L32):**
-   - Tính riêng cho từng `(StudentId, CourseOfferingId)` từ các `AttendanceRecord` thuộc Sổ đầu bài đã được Giảng viên xác nhận.
-   - Lưu tách bạch `ExcusedAbsentPeriods` (số tiết vắng có lý do) và `UnexcusedAbsentPeriods` (số tiết vắng không lý do).
+5. **Chuyên cần theo Học phần và Quy tắc tỷ lệ vắng trên 20% tổng số tiết kế hoạch (`FR-ATT-001..007`, `08_OPEN_DECISIONS.md` L32, `DEC-ADR-017`):**
+   - Tính riêng cho từng `(StudentId, CourseOfferingId)` từ các `AttendanceRecord` thuộc Sổ đầu bài đã được Giảng viên xác nhận của **đúng `CourseOfferingId` đó** (ngăn chặn tuyệt đối việc trộn dữ liệu chuyên cần từ học phần khác).
+   - Lưu tách bạch `ExcusedAbsentPeriods` (số tiết vắng có lý do) và `UnexcusedAbsentPeriods` (số tiết vắng không lý do); việc tính tiết vắng có lý do vào tổng tiết vắng xét điều kiện giữ cấu hình hóa (`IncludeExcusedAbsences`, mặc định `true`).
+   - Mẫu số `TotalPlannedPeriods` lấy từ tổng số tiết kế hoạch hiệu lực (`EffectivePlannedPeriods`) của đúng `CourseOffering`. Nếu `TotalPlannedPeriods <= 0` hoặc chưa xác lập, hệ thống đánh dấu chưa đủ dữ liệu kế hoạch (`UndeterminedMissingPlannedPeriods` -> `NeedsData`), không bao giờ âm thầm coi là đủ điều kiện.
    - **Công thức ngưỡng bắt buộc đã chốt (`FR-ATT-007`):**
-     $$\text{TotalAbsentPeriods} = \text{ExcusedAbsentPeriods} + \text{UnexcusedAbsentPeriods}$$
-     - Nếu $\text{TotalAbsentPeriods} > 8$: **Không đủ điều kiện dự thi** theo tiêu chí chuyên cần (`IsAttendanceEligible = false`).
-     - Nếu $\text{TotalAbsentPeriods} \le 8$ (bao gồm trường hợp **đúng bằng 8 tiết**): **Đạt tiêu chí chuyên cần** (`IsAttendanceEligible = true`).
+     $$\text{AttendanceRate} = \frac{\text{TotalAbsentPeriods}}{\text{TotalPlannedPeriods}}$$
+     - Nếu $\text{AttendanceRate} > 0.20$ (`> 20%`): **Không đủ điều kiện dự thi** theo tiêu chí chuyên cần (`IsAttendanceEligible = false`).
+     - Nếu $\text{AttendanceRate} \le 0.20$ (`<= 20%`, bao gồm trường hợp **đúng bằng 20%**): **Đạt tiêu chí chuyên cần** (`IsAttendanceEligible = true`).
 
 6. **Quy trình xét duyệt Tư cách dự thi và Snapshot bất biến (`FR-ELG-001..011`, `FR-EX-015`):**
    - **Quy tắc phân loại 3 nhóm (`FR-ELG-002`, `FR-ELG-003`):**
      1. `Ineligible` (*Chưa đủ điều kiện*): Khi có ít nhất một tiêu chí vi phạm đã được xác thực rõ ràng:
-        - `TotalAbsentPeriods > 8` (từ các sổ đầu bài đã xác nhận); **hoặc**
+        - `TotalPlannedPeriods > 0` và `AttendanceRate > 0.20m` (từ các sổ đầu bài đã xác nhận của đúng học phần); **hoặc**
         - `IsComponentGradeConfirmed == true && ComponentGradeBp < 5.0m`; **hoặc**
         - `Student.Status != StudentStatus.Studying` (Bảo lưu / Thôi học / Đã tốt nghiệp); **hoặc**
         - Vi phạm điều kiện bổ sung đã được `QLĐT` cấu hình.
-     2. `NeedsData` (*Chờ bổ sung dữ liệu*): Khi chưa rơi vào `Ineligible`, nhưng dữ liệu nguồn còn thiếu, chưa khớp hoặc chưa được xác nhận (ví dụ: chưa có điểm `BP` hoặc Khoa chưa xác nhận bảng điểm `BP`; còn buổi học dự kiến đã diễn ra chưa lập sổ đầu bài hoặc còn sổ đầu bài đang ở `Draft`/`Reopened`). **Tuyệt đối không biến thiếu dữ liệu thành `Ineligible` (`FR-ELG-003`).**
-     3. `Eligible` (*Đủ điều kiện*): Toàn bộ dữ liệu nguồn đã đầy đủ, được xác nhận và thỏa mãn đồng thời: `Student.Status == Studying`, `TotalAbsentPeriods <= 8`, `ComponentGradeBp >= 5.0m` (đã xác nhận), và đạt mọi điều kiện bổ sung.
+     2. `NeedsData` (*Chờ bổ sung dữ liệu*): Khi chưa rơi vào `Ineligible`, nhưng dữ liệu nguồn còn thiếu, chưa khớp hoặc chưa được xác nhận (ví dụ: `TotalPlannedPeriods <= 0` / thiếu định mức tiết kế hoạch; chưa có điểm `BP` hoặc Khoa chưa xác nhận bảng điểm `BP`; còn buổi học dự kiến đã diễn ra chưa lập sổ đầu bài hoặc còn sổ đầu bài đang ở `Draft`/`Reopened`). **Tuyệt đối không biến thiếu dữ liệu thành `Eligible` hay `Ineligible` (`FR-ELG-003`).**
+     3. `Eligible` (*Đủ điều kiện*): Toàn bộ dữ liệu nguồn đã đầy đủ, được xác nhận và thỏa mãn đồng thời: `Student.Status == Studying`, `TotalPlannedPeriods > 0`, `AttendanceRate <= 0.20m`, `ComponentGradeBp >= 5.0m` (đã xác nhận), và đạt mọi điều kiện bổ sung.
    - **Thẩm quyền phê duyệt cuối cùng của Chủ nhiệm lớp (`FR-ELG-004`, `FR-ELG-006`, `FR-EX-015` – Đã chốt):**
      - `ExamEligibilityApprovalRecord` chuyển qua: `Draft -> PendingApproval -> (Returned -> PendingApproval)* -> Approved`.
      - **Điều kiện tiên quyết để phê duyệt (Đã chốt mục `2.5`):** Hệ thống bắt buộc **`NeedsDataCount == 0`** (phải xử lý dứt điểm toàn bộ các trường hợp `Chờ bổ sung dữ liệu` trước khi Chủ nhiệm lớp phê duyệt chốt biên bản). Nếu còn bất kỳ học viên nào ở trạng thái `NeedsData`, thao tác `Approve` bị chặn ở tầng Domain/Application (`ELIGIBILITY_APPROVAL_BLOCKED_NEEDS_DATA`), Chủ nhiệm chỉ có thể yêu cầu trả lại (`Returned`) để bổ sung đủ dữ liệu nguồn.
@@ -586,11 +589,11 @@ Toàn bộ 5 migrations đã áp dụng của Slice 0–3 được giữ nguyên
 1. **`[Audit].[BusinessConfigurations]` (Idempotent trên mọi môi trường):**
    - Bổ sung cấu hình `Teaching.PeriodDefinitions` (số tiết tối đa trong ngày, mặc định `1..12` hoặc `1..16`, cấu hình được).
    - Bổ sung cấu hình `ClassJournal.PeriodVariancePolicy` (yêu cầu giải trình khi số tiết thực tế vượt số tiết lịch dự kiến).
-   - Bổ sung cấu hình `Eligibility.DefaultRules` (`maxAllowedAbsentPeriods = 8`, `strictGreaterThan = true`, `minComponentScoreBp = 5.0`, `additionalConditions = []`).
+   - Bổ sung cấu hình `Eligibility.AttendanceRule` (`maxAllowedAbsenceRate = 0.20`, `includeExcusedAbsences = true`) và `Eligibility.DefaultRules` (`minComponentScoreBp = 5.0`, `additionalConditions = []`).
 2. **`[Identity].[Permissions]` & `[Identity].[RolePermissions]`:**
    - `IdentityCatalogAndDemoSeeder` tự động chèn các mã quyền mới và gán quyền mặc định cho các vai trò mà không làm ảnh hưởng tài khoản đang hoạt động.
 3. **`AcademicDemoSeeder` (Chỉ chạy khi `Environment == Development`):**
-   - Mở rộng seeder theo từng slice một cách idempotent (kiểm tra `if (!await academicDb.TeachingSchedules.AnyAsync())`), tạo lịch mẫu tuần/học kỳ cho `HP-ATPM-261-B1` (`PLATOON`) và `HP-TACN-261-N1` (`CUSTOM`), các buổi sổ đầu bài đã xác nhận/chưa xác nhận, hồ sơ chuyên cần (có học viên vắng đúng `8` tiết và học viên vắng `9` tiết để kiểm chứng ranh giới `> 8`), và biên bản xét tư cách mẫu.
+   - Mở rộng seeder theo từng slice một cách idempotent (kiểm tra `if (!await academicDb.TeachingSchedules.AnyAsync())`), tạo lịch mẫu tuần/học kỳ cho `HP-ATPM-261-B1` (`PLATOON`, `45` tiết kế hoạch) và `HP-TACN-261-N1` (`CUSTOM`, `30` tiết kế hoạch), các buổi sổ đầu bài đã xác nhận/chưa xác nhận, hồ sơ chuyên cần (có học viên vắng đúng `9/45 = 20%` và học viên vắng `10/45 = 22,22%` để kiểm chứng biên `20%`), và biên bản xét tư cách mẫu.
    - Môi trường `Production` giữ nguyên **0 bản ghi demo**.
 
 ---
@@ -655,18 +658,18 @@ Toàn bộ 5 migrations đã áp dụng của Slice 0–3 được giữ nguyên
 - **Database changes:**
   - Migration `AddStudentCourseAttendanceSummaries` tạo bảng `[Academic].[StudentCourseAttendanceSummaries]` kèm unique index `(CourseOfferingId, StudentId)`.
 - **Domain changes:**
-  - Thêm thực thể `StudentCourseAttendanceSummary` và dịch vụ miền thuần túy `CourseAttendanceCalculator`:
-    - Tổng hợp chính xác số buổi/tiết tham gia, số buổi/tiết vắng có lý do, số buổi/tiết vắng không lý do.
-    - Áp dụng đúng bất đẳng thức nghiêm ngặt `TotalAbsentPeriods > 8` (`FR-ATT-007`: `8` tiết → còn đủ điều kiện chuyên cần; `9` tiết → mất điều kiện chuyên cần).
+  - Thêm thực thể `StudentCourseAttendanceSummary` và sử dụng dịch vụ miền tập trung `AttendanceEligibilityEvaluator`:
+    - Tổng hợp chính xác số buổi/tiết tham gia, số buổi/tiết vắng có lý do, số buổi/tiết vắng không lý do từ các buổi học thực tế của đúng `CourseOfferingId`.
+    - Áp dụng đúng bất đẳng thức tỷ lệ `AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods > 0.20m` (`FR-ATT-007`, `DEC-ADR-017`: `<= 20%` → đạt điều kiện chuyên cần; `> 20%` → mất điều kiện chuyên cần; `TotalPlannedPeriods <= 0` → chưa xác định / chờ bổ sung dữ liệu).
 - **Application use cases (`Features/Academic/Attendance/`):**
   - Đồng bộ tự động `StudentCourseAttendanceSummary` bên trong transaction khi xác nhận / xác nhận lại `ElectronicClassJournal` (**không cung cấp bất kỳ Command nhập/sửa tay tổng chuyên cần độc lập nào** theo `FR-ATT-002`).
   - Queries: `GetCourseAttendanceRosterQuery` (bảng chuyên cần học phần), `GetStudentCourseAttendanceDetailQuery` (lịch sử chi tiết từng buổi có mặt/vắng của 1 học viên trong học phần), `GetAttendanceStatisticsPagedQuery` (thống kê theo lớp `PLATOON`/`CUSTOM`, trung đội, khoa, toàn trường theo Data Scope – `FR-ATT-004`), `GetAbnormalAttendanceAlertsQuery` (`FR-ATT-005`), `ExportAttendanceReportQuery` (Excel/PDF).
 - **API / UI changes (`QuanLyThi_ASET.Web`):**
-  - Trang mới `/hoc-thuat/chuyen-can` (`AttendanceManagement.razor`): thẻ KPI cảnh báo chuyên cần, bộ lọc theo Năm học / Học kỳ / Khoa / Lớp (`PLATOON` & `CUSTOM`) / Học phần / Trạng thái vượt ngưỡng, bảng tổng hợp số buổi – số tiết có mặt / vắng có lý do / vắng không lý do / tổng tiết vắng, huy hiệu cảnh báo mốc `> 8 tiết`, hộp thoại xem chi tiết nhật ký từng buổi học nguồn từ Sổ đầu bài.
+  - Trang mới `/hoc-thuat/chuyen-can` (`AttendanceManagement.razor`): thẻ KPI cảnh báo chuyên cần, bộ lọc theo Năm học / Học kỳ / Khoa / Lớp (`PLATOON` & `CUSTOM`) / Học phần / Trạng thái vượt ngưỡng, bảng tổng hợp tổng tiết kế hoạch – số tiết có mặt / vắng có lý do / vắng không lý do / tổng tiết vắng / tỷ lệ vắng (`%`), huy hiệu cảnh báo mốc `> 20%`, hộp thoại xem chi tiết nhật ký từng buổi học nguồn từ Sổ đầu bài.
 - **Authorization & Validation:**
   - Quyền `Academic.Attendance.View` kết hợp chặt với Data Scope: `HOC_VIEN` chỉ xem được đúng bản ghi chuyên cần của chính mình; `CHU_NHIEM` xem theo lớp được giao; `GIANG_VIEN` xem theo học phần giảng dạy; `KHOA` xem theo khoa; `PQLHV`/`QLĐT`/`BGĐ` xem toàn trường.
 - **Unit tests:**
-  - Kiểm thử biên ranh giới chuyên cần (`0`, `7`, **`8` [Đạt]**, **`9` [Không đạt]** tiết vắng) với mọi tổ hợp vắng có lý do + vắng không lý do (ví dụ: `8 có lý do + 0 không lý do = 8 -> Đạt`; `8 có lý do + 1 không lý do = 9 -> Không đạt`; `4 có lý do + 5 không lý do = 9 -> Không đạt`).
+  - Kiểm thử biên ranh giới tỷ lệ chuyên cần `20%` (ví dụ học phần `45` tiết: `0`, `8`, **`9` [`20,00%` -> Đạt]**, **`10` [`22,22%` -> Không đạt]**; học phần `30` tiết: **`6` [`20,00%` -> Đạt]**, **`7` [`23,33%` -> Không đạt]**), trường hợp thiếu/`0` tiết kế hoạch (không bao giờ đánh Đạt), cô lập `CourseOfferingId` và cấu hình vắng có lý do/không lý do.
 - **Integration tests (SQL Server thực tế):**
   - Lập nhiều buổi Sổ đầu bài trên SQL Server → xác nhận → kiểm chứng `StudentCourseAttendanceSummaries` tự động khớp từng tiết; mở lại 1 buổi Sổ đầu bài để sửa từ vắng không lý do sang có mặt → xác nhận lại → kiểm chứng tổng chuyên cần cập nhật chính xác; kiểm chứng phân quyền đọc của `HOC_VIEN` không thể truy cập chuyên cần của bạn cùng lớp.
 
@@ -695,16 +698,17 @@ Toàn bộ 5 migrations đã áp dụng của Slice 0–3 được giữ nguyên
   - Kiểm tra cứng ở tầng Server (`FR-ELG-006`): Chủ nhiệm lớp `B1-D48` duyệt biên bản của `B2-D48` (hoặc Chủ nhiệm đã hết hạn phân công `EndAt != null`) phải bị chặn `ForbiddenAccessException`!
 - **Unit tests:**
   - Kiểm thử toàn bộ bảng chân trị phân loại `Eligible / Ineligible / NeedsData`:
-    - Thiếu `BP` hoặc `BP` chưa xác nhận nhưng vắng `<= 8` tiết → `NeedsData` (không đánh `Ineligible` – `FR-ELG-003`).
-    - Vắng `9` tiết (`> 8`) → `Ineligible`.
-    - Vắng `8` tiết + `BP = 5,0` (đã xác nhận) + `Studying` → `Eligible`.
+    - Thiếu `BP` hoặc `BP` chưa xác nhận nhưng tỷ lệ vắng `<= 20%` → `NeedsData` (không đánh `Ineligible` – `FR-ELG-003`).
+    - Thiếu hoặc `TotalPlannedPeriods == 0` → `NeedsData` (không âm thầm coi là `Eligible`).
+    - Vắng `10/45` tiết (`22,22% > 20%`) → `Ineligible`.
+    - Vắng `9/45` tiết (`20,00% <= 20%`) + `BP = 5,0` (đã xác nhận) + `Studying` → `Eligible`.
     - `BP = 4,5` (đã xác nhận) → `Ineligible`.
     - Học viên `OnLeave` / `DroppedOut` → `Ineligible`.
-  - Kiểm thử tính bất biến của `ApprovalSnapshot` và quy tắc liên kết `PreviousApprovalRecordId` khi tạo `Version 2`.
+  - Kiểm thử tính bất biến của `ApprovalSnapshot` (lưu đủ `TotalPlannedPeriods`, `TotalAbsentPeriods`, `AttendanceRate`, `Classification`, `AssessedAt`) và quy tắc liên kết `PreviousApprovalRecordId` khi tạo `Version 2`.
 - **Integration tests (SQL Server thực tế):**
   - Kịch bản E2E hoàn chỉnh trên SQL Server:
     1. Lập biên bản `v1` → gửi Chủ nhiệm → Chủ nhiệm lớp khác duyệt bị chặn `403` → Chủ nhiệm đúng lớp trả lại có lý do → cập nhật bổ sung dữ liệu → gửi lại → Chủ nhiệm đúng lớp phê duyệt thành công → sinh `ApprovalSnapshot` `v1`.
-    2. **Chứng minh tính bất biến của Snapshot (`FR-ELG-008`, `FR-ELG-009`):** Sau khi `v1` đã `Approved`, mở lại Sổ đầu bài sửa số tiết vắng của học viên lên `10` tiết (hoặc đổi trạng thái học viên sang `OnLeave`) → truy vấn lại biên bản `v1` và `ApprovalSnapshot` `v1` → chứng minh dữ liệu và danh sách trong `v1` **không hề thay đổi một byte nào**!
+    2. **Chứng minh tính bất biến của Snapshot (`FR-ELG-008`, `FR-ELG-009`):** Sau khi `v1` đã `Approved`, mở lại Sổ đầu bài sửa số tiết vắng của học viên vượt `20%` tổng tiết kế hoạch (hoặc đổi định mức tiết kế hoạch / trạng thái học viên sang `OnLeave`) → truy vấn lại biên bản `v1` và `ApprovalSnapshot` `v1` → chứng minh dữ liệu và danh sách trong `v1` **không hề thay đổi một byte nào**!
     3. Khởi tạo biên bản xét lại `v2` liên kết `v1` → đánh giá lại phản ánh học viên mới bị `Ineligible` → Chủ nhiệm phê duyệt `v2` → `IEligibilityApprovedCandidateProvider` trả về danh sách `Eligible` mới nhất từ `v2`, đồng thời `v1` vẫn được lưu giữ nguyên vẹn trong lịch sử!
 
 ---
@@ -725,7 +729,7 @@ Toàn bộ 5 migrations đã áp dụng của Slice 0–3 được giữ nguyên
 | Hạng mục | Phân loại | Chi tiết |
 |---|---|---|
 | Tách riêng bản ghi Lịch dự kiến (`ScheduledLesson`) và Buổi học thực tế (`ActualLesson` / `ElectronicClassJournal`), không tự sinh lịch dự kiến giả | **Yêu cầu đã xác nhận** (`FR-TT-009`, `FR-TT-010`) | Hai bảng vật lý độc lập; khóa ngoại `ActualLesson.ScheduledLessonId` cho phép `NULL`. |
-| Ngưỡng chuyên cần: tổng số tiết vắng (có lý do + không lý do) **`> 8` tiết** trong một `CourseOffering` thì không đủ điều kiện dự thi; đúng `8` tiết chưa bị loại | **Yêu cầu đã xác nhận** (`FR-ATT-007`, `08_OPEN_DECISIONS` L32) | Cài đặt phép so sánh nghiêm ngặt `TotalAbsentPeriods > 8`; vẫn lưu và hiển thị riêng số tiết vắng có lý do và không lý do. |
+| Ngưỡng chuyên cần: tỷ lệ tiết vắng **`> 20%` tổng số tiết kế hoạch** của `CourseOffering` tương ứng (`AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods > 0.20m`) thì không đủ điều kiện dự thi; `<= 20%` (kể cả đúng `20%`) đạt tiêu chí chuyên cần; `TotalPlannedPeriods <= 0` chuyển sang `NeedsData` | **Yêu cầu đã xác nhận** (`FR-ATT-007`, `08_OPEN_DECISIONS` L32, `DEC-ADR-017`) | Cài đặt tập trung trong `AttendanceEligibilityEvaluator` bằng `decimal` chính xác, cô lập theo `CourseOfferingId`, lưu & đóng băng `TotalPlannedPeriods`, `TotalAbsentPeriods`, `AttendanceRate`, `EligibilityResult`, `AssessedAt`. |
 | Thiếu dữ liệu nguồn hoặc dữ liệu chưa xác nhận phải xếp vào `Chờ bổ sung dữ liệu (NeedsData)` và **phải xử lý hết `NeedsData` (`NeedsDataCount == 0`)** trước khi Chủ nhiệm phê duyệt | **Yêu cầu đã xác nhận** (`FR-ELG-003`, Quyết định người dùng `2.5`) | Cài đặt phân loại 3 giá trị `Eligible | Ineligible | NeedsData` và khóa thao tác `Approve` khi `NeedsDataCount > 0`. |
 | Chủ nhiệm lớp phê duyệt cuối cùng biên bản xét tư cách trong phạm vi lớp (`PLATOON` hoặc `CUSTOM`) được phân công; lưu `ApprovalSnapshot` bất biến; xét lại tạo phiên bản mới | **Yêu cầu đã xác nhận** (`FR-ELG-004..011`, Quyết định người dùng `1.2`, `2.4`) | Kiểm tra `DataScope` + `HomeroomAssignment` hiệu lực tại thời điểm duyệt; bảng `ApprovalSnapshots` chỉ cho phép ghi 1 lần (`Write-Once`). |
 | Đặt các bảng của Slice `3A–3D` trong schema `[Academic]` (`AcademicDbContext`) thay vì mở thêm schema thứ 8–9 | **Giả định kỹ thuật** (bám sát `05_TECHNICAL_ARCHITECTURE.md` Mục 4 & `DEC-ADR-009`) | Bảo toàn cấu trúc 7 Bounded Schemas / 7 DbContexts và các bài test hạ tầng Slice 0, đồng thời cho phép khóa ngoại trực tiếp tới `[Academic].[CourseOfferings]`. |

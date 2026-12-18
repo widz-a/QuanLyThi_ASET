@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QuanLyThi_ASET.Application.Abstractions;
+using QuanLyThi_ASET.Domain.Academic;
 using QuanLyThi_ASET.Domain.Audit;
 using QuanLyThi_ASET.Infrastructure.Identity;
 using QuanLyThi_ASET.Infrastructure.Persistence.Academic;
@@ -138,6 +139,13 @@ public static class DatabaseInitializer
                 """{"maxRetakeAttempts":1,"maxImprovementAttempts":1,"invigilatorsPerRoom":2}""",
                 "Giới hạn số lần thi lại/cải thiện và định biên coi thi",
                 "Tối đa 1 lần thi lại CP, 1 lần cải thiện CP, cố định 2 cán bộ coi thi mỗi phòng (FR-REG-014, FR-EX-012)."
+            ),
+            (
+                AttendanceEligibilityEvaluator.BusinessConfigurationKey,
+                "Academic",
+                """{"maxAllowedAbsenceRate":0.20,"includeExcusedAbsences":true}""",
+                "Quy tắc điều kiện chuyên cần dự thi theo tỷ lệ tiết kế hoạch",
+                "Học viên vắng vượt quá 20% tổng số tiết kế hoạch của Học phần (AttendanceRate > 0.20) không đủ điều kiện dự thi; đúng bằng 20% vẫn đủ điều kiện (FR-ATT-007, DEC-ADR-017)."
             )
         };
 

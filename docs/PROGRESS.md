@@ -1,7 +1,7 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 17/12/2026  
+**Cập nhật gần nhất:** 18/12/2026 (Hoàn tất cập nhật quy tắc chuyên cần `20%` – `DEC-ADR-017`)  
 **Slice hiện tại:** Hoàn thành **Slice 3A** – Sẵn sàng chuyển sang **Slice 3B (Sổ đầu bài điện tử)**
 
 ---
@@ -14,9 +14,9 @@
 | **Slice 1** | Identity, RBAC, Data Scope, khởi tạo Admin, đăng nhập Static SSR, thu hồi phiên, hồ sơ & lịch sử cá nhân, quản lý tài khoản/vai trò | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 55/55 tests xanh |
 | **Slice 2** | Khoa, cán bộ, giảng viên, học viên, lớp (`PLATOON`/`CUSTOM`), membership, chủ nhiệm | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 63/63 tests xanh; Migration `[Personnel]` hoàn tất |
 | **Slice 3** | Năm học, học kỳ, môn học, Course Offering, snapshot roster, giảng viên | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 68/68 tests xanh; Migration `[Academic]` cơ sở hoàn tất |
-| **Slice 3A** | Quản lý thời khóa biểu/lịch giảng dạy, kiểm tra xung đột 4 chiều, tiến độ tiết kế hoạch và lịch sử thay đổi | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; **73/73 tests xanh**; Migration `AddTeachingScheduleAndChangeHistory` hoàn tất |
+| **Slice 3A** | Quản lý thời khóa biểu/lịch giảng dạy, kiểm tra xung đột 4 chiều, tiến độ tiết kế hoạch và lịch sử thay đổi | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; **90/90 tests xanh**; Migration `AddTeachingScheduleAndChangeHistory` hoàn tất |
 | **Slice 3B** | Sổ đầu bài điện tử, xác nhận, mở lại có kiểm soát theo phiên bản | Chờ triển khai | Bước tiếp theo |
-| **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 8` tiết) | Chưa bắt đầu | — |
+| **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch của Học phần) | Chưa bắt đầu | Đã hoàn thiện `AttendanceEligibilityEvaluator` ở Domain + Config + Unit Tests |
 | **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | Chưa bắt đầu | — |
 | **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chưa bắt đầu | — |
 | **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
@@ -55,7 +55,7 @@
 ---
 
 ## 3. Hướng dẫn Demo & Kiểm tra Slice 3A
-1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`73/73 Passed`**).
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`90/90 Passed`**).
 2. Chạy `dotnet run --project QuanLyThi_ASET.Web`:
    - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/thoi-khoa-bieu`, chuyển đổi giữa chế độ **Theo Tuần / Theo Tháng / Theo Học kỳ**; bấm **"Xếp buổi học dự kiến"**, thử chọn trùng phòng `P.201` hoặc trùng khung tiết với lớp `CUSTOM` Tiếng Anh để xem cảnh báo xung đột trực tiếp; thử sửa phòng, báo nghỉ, xếp lịch bù và mở **"Lịch sử đổi lịch"** để kiểm tra snapshot trước/sau + số học viên ảnh hưởng.
    - Đăng nhập `giangvien_01`, `chunhiem_b1`, `khoa_cntt`, `hocvien_01` (`Aset@2026`) → vào `/hoc-thuat/thoi-khoa-bieu` kiểm chứng mỗi vai trò chỉ thấy đúng lịch trong phạm vi Data Scope của mình và không hiển thị các nút chỉnh sửa của `QLĐT`.

@@ -765,7 +765,7 @@ Yêu cầu kiểm soát: không ghi nhận số tiết thực tế vượt giớ
 ## Quản lý chuyên cần và quá trình học tập
 Liên kết trực tiếp với sổ đầu bài làm căn cứ lập biên bản xét duyệt tư cách thi. Mỗi học viên có hồ sơ chuyên cần riêng theo từng học phần; theo dõi chuyên cần, số buổi vắng có lý do/không lý do, số tiết tham gia thực tế, lịch sử theo học phần, thống kê theo lớp/trung đội/toàn trường và cảnh báo bất thường.
 
-Ngưỡng đã được người dùng xác nhận: tổng số tiết vắng vượt quá 8 tiết trong một học phần/Course Offering thì không đủ điều kiện dự thi theo tiêu chí chuyên cần. Đúng 8 tiết vắng chưa làm mất tư cách dự thi theo riêng tiêu chí này. Hệ thống vẫn phân biệt vắng có lý do và không lý do; ngưỡng áp dụng trên tổng số tiết vắng.
+Ngưỡng đã được người dùng xác nhận (cập nhật 18/12/2026): học viên có tổng số tiết vắng vượt quá 20% tổng số tiết theo kế hoạch của học phần/Course Offering tương ứng (`AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods > 20%`) thì không đủ điều kiện dự thi theo tiêu chí chuyên cần. Trường hợp `AttendanceRate <= 20%` (bao gồm biên đúng bằng `20%`) chưa làm mất tư cách dự thi theo riêng tiêu chí này. Khi tổng số tiết kế hoạch của học phần chưa xác định hoặc bằng `0`, hệ thống không được mặc định coi là đủ điều kiện. Hệ thống vẫn phân biệt vắng có lý do và không lý do; cách tính tiết vắng có lý do vào tổng tiết vắng xét điều kiện giữ cấu hình được (mặc định áp dụng trên tổng số tiết vắng).
 
 ## Quản lý biên bản xét duyệt tư cách dự thi
 Nguồn dữ liệu: sổ đầu bài, chuyên cần, điểm bộ phận (BP), trạng thái học viên và điều kiện dự thi bổ sung.
