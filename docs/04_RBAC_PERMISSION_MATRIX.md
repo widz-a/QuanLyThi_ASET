@@ -63,8 +63,8 @@ Ký hiệu:
 | Khóa/mở khóa bảng điểm | Xem | Thực hiện | — | — | — | — | — | Xem kết quả | — |
 | Quản lý thời khóa biểu/lịch giảng dạy | Xem | Quản lý/theo dõi | Xem theo scope | Theo khoa | Xem lớp giao | Xem lịch được phân công | — | Xem lịch liên quan | — |
 | Điều chỉnh lịch/đổi phòng/đổi giảng viên | — | Theo thẩm quyền | — | Theo thẩm quyền khoa | Chưa chốt | Chưa chốt | — | — | — |
-| Lập sổ đầu bài | — | Theo dõi | Xem theo scope | Theo khoa | Xem lớp giao | Lập/xác nhận buổi dạy | — | — | — |
-| Kiểm tra/xác nhận sổ đầu bài | — | Theo dõi/kiểm tra | Theo quy trình | Theo quy trình | Chưa chốt theo thẩm quyền | Xác nhận buổi do mình dạy | — | — | — |
+| Lập sổ đầu bài | Xem | Theo dõi | Xem theo scope | Theo khoa | Xem lớp giao | Lập/xác nhận buổi dạy | — | — | — |
+| Kiểm tra/xác nhận sổ đầu bài | Xem | Theo dõi/kiểm tra/mở lại | Xem theo scope | Theo khoa | Kiểm tra theo quyền được giao | Xác nhận buổi do mình dạy | — | — | — |
 | Theo dõi chuyên cần | Xem tổng hợp | Xem toàn bộ | Quản lý/theo dõi | Theo khoa | Theo lớp giao | Theo học phần được phân công | — | Cá nhân | — |
 | Lập biên bản xét tư cách | — | Quản lý/khởi tạo đợt xét | Theo dõi | Theo khoa | Xem lớp giao | — | — | — | — |
 | Phê duyệt biên bản xét tư cách | Xem tổng hợp | Theo dõi | Theo dõi | Xem theo khoa | Phê duyệt cuối cùng lớp được giao | — | — | — | — |

@@ -2,7 +2,7 @@
 
 **Tên project:** `QuanLyThi_ASET`  
 **Tên trường:** Học viện Kỹ thuật và Công nghệ An ninh  
-- **Cập nhật gần nhất:** 18/12/2026 (Cập nhật quy tắc chuyên cần 20% – `DEC-ADR-017`)
+- **Cập nhật gần nhất:** 22/12/2026 (Chốt phương án thiết kế Slice 3B – `DEC-ADR-018`)
 
 > Mọi quyết định tuân thủ cấu trúc quy định tại `docs/08_OPEN_DECISIONS.md` Mục 3. Tuyệt đối không coi các mục ở Phần 2 (Đang chờ xác nhận) là yêu cầu nghiệp vụ đã chốt.
 
@@ -84,6 +84,18 @@
      - `ExamEligibilityAssessment` và `ApprovalSnapshot` / `ApprovalSnapshotStudentItem` lưu đầy đủ `TotalPlannedPeriods`, `TotalAbsentPeriods`, `AttendanceRate`, `EligibilityResult` và `AssessedAt` (`AssessmentTimestamp`). Các snapshot lịch sử đã phê duyệt tuyệt đối không bị sửa ngược khi quy tắc hoặc dữ liệu nguồn thay đổi.
 - **Tác động:** `QuanLyThi_ASET.Domain/Academic/AttendanceEligibilityEvaluator.cs`, `DatabaseInitializer.cs` (`Eligibility.AttendanceRule`), `docs/01_SRS.md`, `docs/02_BUSINESS_WORKFLOWS.md`, `docs/08_OPEN_DECISIONS.md`, `docs/09_TEACHING_MANAGEMENT_TECHNICAL_DESIGN.md`, `docs/PROGRESS.md`, `docs/SOURCE_REQUIREMENTS.md`, và Unit/Integration Tests của Slice `3B–3D`.
 - **Người xác nhận:** Người dùng (Phê duyệt ngày 18/12/2026).
+
+### DEC-ADR-018 – Chốt Thiết kế Chi tiết & Quy tắc Nghiệp vụ cho Slice 3B (Sổ đầu bài điện tử)
+- **ID:** `DEC-ADR-018`
+- **Ngày:** 22/12/2026
+- **Bối cảnh:** Chuẩn bị triển khai `Slice 3B – Electronic Class Journal` nối tiếp sau `Slice 3A`, cần chốt 4 điểm nghiệp vụ (`BQ-3B-01..04`) về thẩm quyền lập sổ dạy thay, mốc cộng số tiết thực tế/điểm danh, quyền xem của `BGĐ` và điểm nối tiến độ tiết.
+- **Quyết định:**
+  1. **Thẩm quyền lập & xác nhận Sổ đầu bài khi dạy thay (`BQ-3B-01` – Phương án A):** Chỉ giảng viên đang được phân công hiệu lực trong `CourseOfferingLecturers` hoặc đã được `QLĐT` ghi nhận phân công trên buổi học dự kiến (`ScheduledLessonLecturers`) mới được lập/xác nhận Sổ đầu bài của Học phần đó.
+  2. **Mốc hiệu lực tính số tiết thực tế và chuyên cần (`BQ-3B-02`):** Tính chính thức ngay từ mốc Giảng viên xác nhận (`Status IN (LecturerConfirmed, ClassManagerVerified)`), đồng thời giữ bước `ClassManagerVerified` làm mốc kiểm tra/hậu kiểm cấp quản lý lớp theo quyền `Academic.Journal.VerifyClass`.
+  3. **Quyền xem Sổ đầu bài của Ban Giám đốc (`BQ-3B-03`):** Cấp mặc định quyền chỉ đọc `Academic.Journal.View` cho vai trò `BGD` (vẫn cấm tuyệt đối các quyền ghi/xác nhận/mở lại theo nguyên tắc Separation of Duties).
+  4. **Kết nối tiến độ số tiết thực tế (`BQ-3B-04`):** Cho phép nối truy vấn tổng hợp chỉ đọc `ConfirmedActualPeriods` và `UnconfirmedDraftActualPeriods` từ Sổ đầu bài vào `TeachingScheduleService.BuildCourseProgressDtosAsync` để hoàn thiện `FR-TT-006` mà không sửa đổi thực thể, bảng hay migration của Slice 3A.
+- **Tác động:** `docs/09_SLICE_3B_TECHNICAL_DESIGN.md`, `docs/04_RBAC_PERMISSION_MATRIX.md`, và làm căn cứ chuẩn khi triển khai `Slice 3B`.
+- **Người xác nhận:** Người dùng (Chốt phương án ngày 22/12/2026).
 
 ---
 
