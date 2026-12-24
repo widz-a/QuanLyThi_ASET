@@ -31,6 +31,14 @@ public sealed class AcademicDbContext(
     public DbSet<ScheduledLessonLecturer> ScheduledLessonLecturers => Set<ScheduledLessonLecturer>();
     public DbSet<ScheduleChangeHistory> ScheduleChangeHistories => Set<ScheduleChangeHistory>();
 
+    // Slice 3B: Actual Lessons, Electronic Class Journals, Attendance Records, Version Snapshots & Confirmation Events
+    public DbSet<ActualLesson> ActualLessons => Set<ActualLesson>();
+    public DbSet<ActualLessonLecturer> ActualLessonLecturers => Set<ActualLessonLecturer>();
+    public DbSet<ElectronicClassJournal> ElectronicClassJournals => Set<ElectronicClassJournal>();
+    public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+    public DbSet<ClassJournalVersionSnapshot> ClassJournalVersionSnapshots => Set<ClassJournalVersionSnapshot>();
+    public DbSet<ClassJournalConfirmationEvent> ClassJournalConfirmationEvents => Set<ClassJournalConfirmationEvent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -352,6 +360,185 @@ public sealed class AcademicDbContext(
             b.HasIndex(x => new { x.ScheduledLessonId, x.ChangedAt })
                 .IsDescending(false, true)
                 .HasDatabaseName("IX_ScheduleChangeHistories_Lesson_ChangedAt");
+        });
+
+        // =====================================================================
+        // SLICE 3B: ACTUAL LESSONS, ELECTRONIC CLASS JOURNALS & ATTENDANCE ([Academic])
+        // =====================================================================
+
+        modelBuilder.Entity<ActualLesson>(b =>
+        {
+            b.ToTable("ActualLessons");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.OriginType).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.SubstituteOrAdHocReason).HasMaxLength(500);
+            b.Property(x => x.ActualRoomOrLocationName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.NormalizedActualLocationKey).HasMaxLength(80);
+            b.Property(x => x.DiscrepancySummary).HasMaxLength(1000);
+            b.Property(x => x.PeriodVarianceExplanation).HasMaxLength(500);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.DeletedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasQueryFilter(x => !x.IsDeleted);
+
+            // At most one active ActualLesson may be bound to a specific ScheduledLesson slot
+            b.HasIndex(x => x.ScheduledLessonId)
+                .IsUnique()
+                .HasFilter("[ScheduledLessonId] IS NOT NULL AND [IsDeleted] = 0")
+                .HasDatabaseName("UX_ActualLessons_ScheduledLessonId_Active");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.ActualDate, x.ActualStartPeriod })
+                .HasDatabaseName("IX_ActualLessons_Course_ActualDate");
+
+            b.HasIndex(x => new { x.TaughtByLecturerId, x.ActualDate })
+                .HasDatabaseName("IX_ActualLessons_TaughtByLecturer_Date");
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<ScheduledLesson>()
+                .WithMany()
+                .HasForeignKey(x => x.ScheduledLessonId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ActualLessonLecturer>(b =>
+        {
+            b.ToTable("ActualLessonLecturers");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.Role).HasConversion<string>().HasMaxLength(24).IsRequired();
+
+            b.HasIndex(x => x.ActualLessonId)
+                .IsUnique()
+                .HasFilter("[Role] = 'Main'")
+                .HasDatabaseName("UX_ActualLessonLecturers_SingleMain");
+
+            b.HasIndex(x => new { x.ActualLessonId, x.LecturerId })
+                .IsUnique()
+                .HasDatabaseName("UX_ActualLessonLecturers_Lesson_Lecturer");
+
+            b.HasIndex(x => x.LecturerId)
+                .HasDatabaseName("IX_ActualLessonLecturers_LecturerId");
+        });
+
+        modelBuilder.Entity<ElectronicClassJournal>(b =>
+        {
+            b.ToTable("ElectronicClassJournals");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+            b.Ignore(x => x.IsOfficiallyConfirmed);
+            b.Ignore(x => x.IsEditable);
+
+            b.Property(x => x.LessonContent).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.ContentCompletionStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.ContentAdjustmentOrIncompleteReason).HasMaxLength(500);
+            b.Property(x => x.LearningAndDisciplineRemarks).HasMaxLength(1000);
+            b.Property(x => x.GeneralNotes).HasMaxLength(1000);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.LecturerConfirmedBy).HasMaxLength(256);
+            b.Property(x => x.ClassManagerVerifiedBy).HasMaxLength(256);
+            b.Property(x => x.ClassManagerVerificationNote).HasMaxLength(500);
+            b.Property(x => x.LastReopenedBy).HasMaxLength(256);
+            b.Property(x => x.LastReopenReason).HasMaxLength(500);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.DeletedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasQueryFilter(x => !x.IsDeleted);
+
+            b.HasIndex(x => x.ActualLessonId)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_ElectronicClassJournals_ActualLessonId");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.Status })
+                .HasDatabaseName("IX_ElectronicClassJournals_Course_Status");
+
+            b.HasIndex(x => new { x.ClassId, x.Status })
+                .HasDatabaseName("IX_ElectronicClassJournals_Class_Status");
+
+            b.HasOne<ActualLesson>()
+                .WithMany()
+                .HasForeignKey(x => x.ActualLessonId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AttendanceRecord>(b =>
+        {
+            b.ToTable("AttendanceRecords");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+            b.Ignore(x => x.TotalAbsentPeriods);
+
+            b.Property(x => x.SnapshotStudentCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.SnapshotStudentFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SnapshotClassCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.AbsenceReasonOrNote).HasMaxLength(500);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasIndex(x => new { x.ElectronicClassJournalId, x.StudentId })
+                .IsUnique()
+                .HasDatabaseName("UX_AttendanceRecords_Journal_Student");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.StudentId })
+                .HasDatabaseName("IX_AttendanceRecords_Course_Student");
+
+            b.HasIndex(x => x.ActualLessonId)
+                .HasDatabaseName("IX_AttendanceRecords_ActualLessonId");
+        });
+
+        modelBuilder.Entity<ClassJournalVersionSnapshot>(b =>
+        {
+            b.ToTable("ClassJournalVersionSnapshots");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.SnapshotStage).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.SnapshotPayloadJson).IsRequired();
+            b.Property(x => x.CapturedBy).HasMaxLength(256).IsRequired();
+
+            b.HasIndex(x => new { x.ElectronicClassJournalId, x.VersionNumber, x.SnapshotStage })
+                .IsUnique()
+                .HasDatabaseName("UX_ClassJournalVersionSnapshots_Journal_Version_Stage");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.CapturedAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_ClassJournalVersionSnapshots_Course_CapturedAt");
+        });
+
+        modelBuilder.Entity<ClassJournalConfirmationEvent>(b =>
+        {
+            b.ToTable("ClassJournalConfirmationEvents");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.EventType).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(32);
+            b.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.ReasonOrNote).HasMaxLength(500);
+            b.Property(x => x.ActorUserName).HasMaxLength(256).IsRequired();
+
+            b.HasIndex(x => new { x.ElectronicClassJournalId, x.OccurredAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_ClassJournalConfirmationEvents_Journal_OccurredAt");
         });
     }
 }

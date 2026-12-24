@@ -139,6 +139,14 @@ public static class PermissionCatalog
         public const string Manage = "Academic.Schedule.Manage";
     }
 
+    public static class ClassJournal
+    {
+        public const string View = "Academic.Journal.View";
+        public const string WriteAndConfirm = "Academic.Journal.WriteConfirm";
+        public const string VerifyClass = "Academic.Journal.VerifyClass";
+        public const string Reopen = "Academic.Journal.Reopen";
+    }
+
     public static class Examination
     {
         public const string ViewSchedule = "Examination.Schedule.View";
@@ -203,6 +211,11 @@ public static class PermissionCatalog
         new(TeachingSchedule.View, "Xem thời khóa biểu & tiến độ tiết học", "Thời khóa biểu & Giảng dạy", "Xem lịch giảng dạy tuần/tháng/học kỳ và thống kê tiến độ số tiết theo phạm vi (FR-TT-001..007)"),
         new(TeachingSchedule.Manage, "Lập và điều chỉnh thời khóa biểu/lịch giảng dạy", "Thời khóa biểu & Giảng dạy", "QLĐT lập lịch dự kiến, lịch bù, học thay, đổi phòng/giảng viên và hủy buổi học (FR-TT-002..008)"),
 
+        new(ClassJournal.View, "Xem sổ đầu bài điện tử & cảnh báo giám sát", "Thời khóa biểu & Giảng dạy", "Xem sổ đầu bài, cảnh báo thiếu sổ/lệch lịch/vượt tiết và xuất báo cáo Excel/PDF theo phạm vi (FR-LOG-001..013)"),
+        new(ClassJournal.WriteAndConfirm, "Lập sổ đầu bài, điểm danh và xác nhận buổi dạy", "Thời khóa biểu & Giảng dạy", "Giảng viên lập sổ đầu bài, điểm danh học viên và xác nhận buổi học đã thực hiện (FR-LOG-002..004)"),
+        new(ClassJournal.VerifyClass, "Kiểm tra & xác nhận sổ đầu bài cấp quản lý lớp", "Thời khóa biểu & Giảng dạy", "Chủ nhiệm hoặc cán bộ được phân quyền kiểm tra, xác nhận sổ đầu bài theo quy trình (FR-LOG-005)"),
+        new(ClassJournal.Reopen, "Mở lại sổ đầu bài đã xác nhận có kiểm soát", "Thời khóa biểu & Giảng dạy", "QLĐT mở lại sổ đầu bài đã xác nhận kèm lý do bắt buộc và bảo toàn phiên bản cũ (FR-LOG-011..012)"),
+
         new(Examination.ViewSchedule, "Xem lịch thi & phòng thi", "Kỳ thi", "Xem lịch thi, SBD, phòng thi theo phạm vi"),
         new(Examination.ManageExams, "Tạo, phân phòng và công bố kỳ thi", "Kỳ thi", "QLĐT điều phối toàn bộ kỳ thi và lịch thi (FR-EX-001)"),
         new(Examination.ConfirmCandidateList, "Xác nhận danh sách dự thi (Ngừng dùng – Đã hợp nhất vào Biên bản tư cách)", "Kỳ thi", "Giữ tương thích ngược Slice 1; nghiệp vụ v1.5 hợp nhất vào Chủ nhiệm phê duyệt biên bản xét tư cách dự thi (FR-EX-015)"),
@@ -240,6 +253,7 @@ public static class PermissionCatalog
             Personnel.ViewFacultiesAndLecturers,
             Academic.ViewCatalog,
             TeachingSchedule.View,
+            ClassJournal.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Audit.ViewOwnHistory
@@ -262,6 +276,9 @@ public static class PermissionCatalog
             Academic.EditCourseRoster,
             TeachingSchedule.View,
             TeachingSchedule.Manage,
+            ClassJournal.View,
+            ClassJournal.VerifyClass,
+            ClassJournal.Reopen,
             Examination.ViewSchedule,
             Examination.ManageExams,
             Examination.ApproveRegistrations,
@@ -287,6 +304,7 @@ public static class PermissionCatalog
             Academic.ViewCatalog,
             Academic.EditCourseRoster,
             TeachingSchedule.View,
+            ClassJournal.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Audit.ViewOwnHistory,
@@ -302,6 +320,7 @@ public static class PermissionCatalog
             Personnel.ManageFacultyLecturers,
             Academic.ViewCatalog,
             TeachingSchedule.View,
+            ClassJournal.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Grades.ConfirmComponentGrades,
@@ -318,6 +337,8 @@ public static class PermissionCatalog
             Personnel.ViewClasses,
             Academic.ViewCatalog,
             TeachingSchedule.View,
+            ClassJournal.View,
+            ClassJournal.VerifyClass,
             Examination.ViewSchedule,
             Examination.ConfirmCandidateList,
             Grades.ViewGrades,
@@ -332,6 +353,8 @@ public static class PermissionCatalog
             Personnel.ViewFacultiesAndLecturers,
             Academic.ViewCatalog,
             TeachingSchedule.View,
+            ClassJournal.View,
+            ClassJournal.WriteAndConfirm,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Grades.EnterComponentGrades,
@@ -389,9 +412,12 @@ public static class PermissionCatalog
                 && !perms.Contains(Grades.EnterFinalGrades)
                 && !perms.Contains(Grades.LockOrUnlockGradeSheet)
                 && !perms.Contains(Examination.ManageExams)
-                && !perms.Contains(TeachingSchedule.Manage),
+                && !perms.Contains(TeachingSchedule.Manage)
+                && !perms.Contains(ClassJournal.WriteAndConfirm)
+                && !perms.Contains(ClassJournal.VerifyClass)
+                && !perms.Contains(ClassJournal.Reopen),
                 "RBAC_BGD_SEPARATION_OF_DUTIES",
-                "Ban Giám đốc (BGĐ) không trực tiếp sửa điểm, duyệt/khóa bảng điểm, điều chỉnh lịch dạy hoặc quản lý kỳ thi.");
+                "Ban Giám đốc (BGĐ) không trực tiếp sửa điểm, duyệt/khóa bảng điểm, điều chỉnh lịch dạy, lập/mở lại sổ đầu bài hoặc quản lý kỳ thi.");
         }
 
         if (string.Equals(roleCode, SystemRoles.SystemAdmin, StringComparison.OrdinalIgnoreCase))
@@ -402,9 +428,12 @@ public static class PermissionCatalog
                 && !perms.Contains(Grades.LockOrUnlockGradeSheet)
                 && !perms.Contains(Grades.ProcessAppeal)
                 && !perms.Contains(Examination.ManageExams)
-                && !perms.Contains(TeachingSchedule.Manage),
+                && !perms.Contains(TeachingSchedule.Manage)
+                && !perms.Contains(ClassJournal.WriteAndConfirm)
+                && !perms.Contains(ClassJournal.VerifyClass)
+                && !perms.Contains(ClassJournal.Reopen),
                 "RBAC_ADMIN_SEPARATION_OF_DUTIES",
-                "Admin hệ thống chỉ nắm quyền kỹ thuật, không mặc nhiên được cấp quyền quyết định điểm, lịch dạy hoặc kỳ thi của QLĐT.");
+                "Admin hệ thống chỉ nắm quyền kỹ thuật, không mặc nhiên được cấp quyền quyết định điểm, lịch dạy, sổ đầu bài hoặc kỳ thi của QLĐT.");
         }
 
         if (string.Equals(roleCode, SystemRoles.Invigilator, StringComparison.OrdinalIgnoreCase))
@@ -413,18 +442,22 @@ public static class PermissionCatalog
                 !perms.Contains(Grades.EnterComponentGrades)
                 && !perms.Contains(Grades.EnterFinalGrades)
                 && !perms.Contains(Grades.LockOrUnlockGradeSheet)
-                && !perms.Contains(TeachingSchedule.Manage),
+                && !perms.Contains(TeachingSchedule.Manage)
+                && !perms.Contains(ClassJournal.WriteAndConfirm)
+                && !perms.Contains(ClassJournal.VerifyClass)
+                && !perms.Contains(ClassJournal.Reopen),
                 "RBAC_INVIGILATOR_NO_GRADE_ENTRY",
-                "Cán bộ coi thi chỉ điểm danh và ghi biên bản ca thi, tuyệt đối không có quyền nhập điểm hoặc lập lịch giảng dạy.");
+                "Cán bộ coi thi chỉ điểm danh và ghi biên bản ca thi, tuyệt đối không có quyền nhập điểm, lập lịch hoặc lập sổ đầu bài giảng dạy.");
         }
 
         if (string.Equals(roleCode, SystemRoles.Lecturer, StringComparison.OrdinalIgnoreCase))
         {
             Guard.Ensure(
                 !perms.Contains(Grades.EnterFinalGrades)
-                && !perms.Contains(Grades.LockOrUnlockGradeSheet),
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet)
+                && !perms.Contains(ClassJournal.Reopen),
                 "RBAC_LECTURER_NO_CP_ENTRY",
-                "Giảng viên chỉ nhập điểm thành phần (KTTX/TH/GHP), không được nhập điểm cuối học phần (CP) hoặc khóa bảng điểm.");
+                "Giảng viên chỉ nhập điểm thành phần và xác nhận buổi dạy, không được nhập điểm CP, khóa bảng điểm hoặc tự mở lại sổ đầu bài đã xác nhận.");
         }
 
         if (string.Equals(roleCode, SystemRoles.HomeroomTeacher, StringComparison.OrdinalIgnoreCase)
@@ -433,9 +466,11 @@ public static class PermissionCatalog
             Guard.Ensure(
                 !perms.Contains(Grades.EnterComponentGrades)
                 && !perms.Contains(Grades.EnterFinalGrades)
-                && !perms.Contains(Grades.LockOrUnlockGradeSheet),
+                && !perms.Contains(Grades.LockOrUnlockGradeSheet)
+                && !perms.Contains(ClassJournal.WriteAndConfirm)
+                && !perms.Contains(ClassJournal.Reopen),
                 "RBAC_STUDENT_AFFAIRS_NO_GRADE_EDIT",
-                "PQLHV và Chủ nhiệm không có quyền trực tiếp nhập, sửa hoặc khóa điểm.");
+                "PQLHV và Chủ nhiệm không có quyền trực tiếp nhập/khóa điểm, lập sổ đầu bài giảng viên hoặc tự mở lại sổ đầu bài đã xác nhận.");
         }
 
         if (string.Equals(roleCode, SystemRoles.Faculty, StringComparison.OrdinalIgnoreCase))

@@ -92,6 +92,7 @@ public static class DependencyInjection
         services.AddScoped<IPersonnelService, PersonnelService>();
         services.AddScoped<IAcademicService, AcademicService>();
         services.AddScoped<ITeachingScheduleService, TeachingScheduleService>();
+        services.AddScoped<IClassJournalService, ClassJournalService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemHealthQueryService, SystemHealthQueryService>();

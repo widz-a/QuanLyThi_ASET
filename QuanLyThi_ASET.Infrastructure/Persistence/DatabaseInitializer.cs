@@ -146,6 +146,13 @@ public static class DatabaseInitializer
                 """{"maxAllowedAbsenceRate":0.20,"includeExcusedAbsences":true}""",
                 "Quy tắc điều kiện chuyên cần dự thi theo tỷ lệ tiết kế hoạch",
                 "Học viên vắng vượt quá 20% tổng số tiết kế hoạch của Học phần (AttendanceRate > 0.20) không đủ điều kiện dự thi; đúng bằng 20% vẫn đủ điều kiện (FR-ATT-007, DEC-ADR-017)."
+            ),
+            (
+                ClassJournalPeriodVariancePolicy.BusinessConfigurationKey,
+                "Academic",
+                """{"maxExtraPeriodsOverScheduled":0,"maxAdHocPeriodsWithoutExplanation":6,"absoluteMaxPeriodsPerSession":12}""",
+                "Chính sách kiểm soát giới hạn số tiết thực tế trên Sổ đầu bài",
+                "Yêu cầu bắt buộc nhập giải trình khi số tiết thực tế vượt số tiết lịch dự kiến hoặc buổi phát sinh vượt ngưỡng cấu hình (FR-LOG-010, DEC-ADR-016)."
             )
         };
 

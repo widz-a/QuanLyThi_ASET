@@ -1828,6 +1828,23 @@ public sealed class TeachingScheduleService(
             })
             .ToDictionaryAsync(x => x.CourseOfferingId, cancellationToken);
 
+        var actualJournalAggregates = await (
+            from j in academicDb.ElectronicClassJournals.AsNoTracking()
+            join al in academicDb.ActualLessons.AsNoTracking() on j.ActualLessonId equals al.Id
+            where offeringIds.Contains(j.CourseOfferingId)
+            group new { j, al } by j.CourseOfferingId into g
+            select new
+            {
+                CourseOfferingId = g.Key,
+                ConfirmedActualPeriods = g
+                    .Where(x => x.j.Status == ClassJournalStatus.LecturerConfirmed || x.j.Status == ClassJournalStatus.ClassManagerVerified)
+                    .Sum(x => (int?)x.al.ActualPeriodCount) ?? 0,
+                UnconfirmedDraftActualPeriods = g
+                    .Where(x => x.j.Status == ClassJournalStatus.Draft || x.j.Status == ClassJournalStatus.Reopened)
+                    .Sum(x => (int?)x.al.ActualPeriodCount) ?? 0
+            })
+            .ToDictionaryAsync(x => x.CourseOfferingId, cancellationToken);
+
         return offerings.Select(o =>
         {
             semesters.TryGetValue(o.SemesterId, out var sem);
@@ -1844,13 +1861,14 @@ public sealed class TeachingScheduleService(
 
             schedules.TryGetValue(o.Id, out var sch);
             lessonAggregates.TryGetValue(o.Id, out var agg);
+            actualJournalAggregates.TryGetValue(o.Id, out var actualAgg);
 
-            // Slice 3B will supply live ConfirmedActualPeriods & UnconfirmedDraftActualPeriods from ActualLessons / ElectronicClassJournals
+            // DEC-ADR-018 (BQ-3B-02 & BQ-3B-04): Live ConfirmedActualPeriods & UnconfirmedDraftActualPeriods from ElectronicClassJournals
             var progress = CoursePeriodProgressSummary.Calculate(
                 targetPlannedPeriods: sch?.TargetPlannedPeriods,
                 scheduledPlannedPeriods: agg?.ScheduledPlannedPeriods ?? 0,
-                confirmedActualPeriods: 0,
-                unconfirmedDraftActualPeriods: 0);
+                confirmedActualPeriods: actualAgg?.ConfirmedActualPeriods ?? 0,
+                unconfirmedDraftActualPeriods: actualAgg?.UnconfirmedDraftActualPeriods ?? 0);
 
             return new CourseTeachingProgressItemDto(
                 CourseOfferingId: o.Id,

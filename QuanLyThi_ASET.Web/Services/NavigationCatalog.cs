@@ -41,6 +41,19 @@ public static class NavigationCatalog
                 ]),
 
             new(
+                Title: "Sổ đầu bài điện tử",
+                Href: "/hoc-thuat/so-dau-bai",
+                Icon: "fact_check",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.ClassJournal.View,
+                    PermissionCatalog.ClassJournal.WriteAndConfirm,
+                    PermissionCatalog.ClassJournal.VerifyClass,
+                    PermissionCatalog.ClassJournal.Reopen
+                ]),
+
+            new(
                 Title: "Học phần & Snapshot Roster",
                 Href: "/hoc-thuat/hoc-phan",
                 Icon: "menu_book",

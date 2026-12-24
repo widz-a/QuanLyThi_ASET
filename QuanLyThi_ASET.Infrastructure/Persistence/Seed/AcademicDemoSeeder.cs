@@ -38,6 +38,7 @@ public static class AcademicDemoSeeder
         if (await academicDb.AcademicYears.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             await SeedDevelopmentTeachingSchedulesAsync(academicDb, now, logger, cancellationToken);
+            await SeedDevelopmentClassJournalsAsync(academicDb, now, logger, cancellationToken);
             return;
         }
 
@@ -209,6 +210,7 @@ public static class AcademicDemoSeeder
         logger.LogInformation("Seeded Development-only [Academic] demo data (2 AcademicYears, 3 Semesters, 4 Subjects, 3 CourseOfferings with Snapshot Rosters).");
 
         await SeedDevelopmentTeachingSchedulesAsync(academicDb, now, logger, cancellationToken);
+        await SeedDevelopmentClassJournalsAsync(academicDb, now, logger, cancellationToken);
     }
 
     private static async Task SeedSingleOfferingWithSnapshotAsync(
@@ -526,5 +528,328 @@ public static class AcademicDemoSeeder
                 supId,
                 LecturerAssignmentRole.Supporting));
         }
+    }
+
+    private static async Task SeedDevelopmentClassJournalsAsync(
+        AcademicDbContext academicDb,
+        DateTimeOffset now,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        if (await academicDb.ElectronicClassJournals.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var atpmOfferingId = IdentityCatalogAndDemoSeeder.DemoCourseOfferingId;
+        var tacnOfferingId = DemoCourseOfferingEng1Id;
+
+        var scheduledLessons = await academicDb.ScheduledLessons
+            .AsNoTracking()
+            .Where(l => (l.CourseOfferingId == atpmOfferingId || l.CourseOfferingId == tacnOfferingId)
+                        && l.Status == ScheduledLessonStatus.Scheduled)
+            .OrderBy(l => l.LessonDate)
+            .ToListAsync(cancellationToken);
+
+        var rosterStudents = await academicDb.CourseOfferingStudents
+            .AsNoTracking()
+            .Where(s => (s.CourseOfferingId == atpmOfferingId || s.CourseOfferingId == tacnOfferingId)
+                        && s.EnrollmentStatus == RosterEnrollmentStatus.Active)
+            .OrderBy(s => s.RosterOrderNumber)
+            .ToListAsync(cancellationToken);
+
+        var atpmSlots = scheduledLessons.Where(l => l.CourseOfferingId == atpmOfferingId).ToList();
+        var tacnSlots = scheduledLessons.Where(l => l.CourseOfferingId == tacnOfferingId).ToList();
+        var atpmRoster = rosterStudents.Where(s => s.CourseOfferingId == atpmOfferingId).ToList();
+        var tacnRoster = rosterStudents.Where(s => s.CourseOfferingId == tacnOfferingId).ToList();
+
+        if (atpmSlots.Count < 3 || atpmRoster.Count == 0 || tacnSlots.Count < 1 || tacnRoster.Count == 0)
+        {
+            return;
+        }
+
+        // 1. HP-ATPM-261-B1 Session 1 (07/12/2026): LecturerConfirmed + ClassManagerVerified (v1) with 1 Excused absence
+        var slot1 = atpmSlots[0];
+        var actual1 = ActualLesson.Create(
+            slot1.CourseOfferingId,
+            slot1.ClassId,
+            slot1,
+            ActualLessonOriginType.ScheduledSlot,
+            slot1.LessonDate,
+            slot1.StartPeriod,
+            slot1.EndPeriod,
+            slot1.MainLecturerId,
+            isSubstituteTeaching: false,
+            replacedLecturerId: null,
+            substituteOrAdHocReason: null,
+            actualRoomOrLocationName: slot1.RoomOrLocationName,
+            periodVarianceExplanation: null,
+            variancePolicy: ClassJournalPeriodVariancePolicy.Default,
+            now: now,
+            actor: "giangvien_01");
+
+        var journal1Id = Guid.NewGuid();
+        var att1 = atpmRoster.Select((st, idx) =>
+        {
+            bool isExcused = idx == atpmRoster.Count - 1;
+            return AttendanceRecord.Create(
+                journal1Id,
+                actual1.Id,
+                slot1.CourseOfferingId,
+                st.StudentId,
+                st.RosterOrderNumber,
+                st.SnapshotStudentCode,
+                st.SnapshotStudentFullName,
+                st.SnapshotClassCode,
+                actual1.ActualPeriodCount,
+                isExcused ? LessonAttendanceStatus.ExcusedAbsence : LessonAttendanceStatus.Present,
+                attendedPeriods: isExcused ? 0 : actual1.ActualPeriodCount,
+                excusedAbsentPeriods: isExcused ? actual1.ActualPeriodCount : 0,
+                unexcusedAbsentPeriods: 0,
+                absenceReasonOrNote: isExcused ? "Khám sức khỏe định kỳ có giấy xác nhận Quân y" : null,
+                now: now,
+                actor: "giangvien_01");
+        }).ToList();
+
+        var journal1 = ElectronicClassJournal.CreateDraft(
+            actual1.Id,
+            slot1.CourseOfferingId,
+            slot1.ClassId,
+            lessonContent: slot1.PlannedContent,
+            contentCompletionStatus: LessonContentCompletionStatus.Completed,
+            contentAdjustmentOrIncompleteReason: null,
+            learningAndDisciplineRemarks: "Quân số nghiêm túc, thảo luận sôi nổi về quy trình SSDLC.",
+            generalNotes: null,
+            attendanceRecords: att1,
+            expectedActiveRosterCount: atpmRoster.Count,
+            now: now,
+            actor: "giangvien_01",
+            explicitId: journal1Id);
+
+        var (snap1Lec, ev1Lec) = journal1.ConfirmByLecturer(
+            slot1.MainLecturerId,
+            actual1.TaughtByLecturerId,
+            null,
+            "giangvien_01",
+            $$$"""{"CourseOffering":"HP-ATPM-261-B1","Date":"{{{slot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
+            now);
+
+        var (snap1Mgr, ev1Mgr) = journal1.VerifyByClassManager(
+            null,
+            "chunhiem_b1",
+            "Đã đối chiếu quân số trung đội B1-D48 khớp giấy phép Quân y.",
+            $$$"""{"CourseOffering":"HP-ATPM-261-B1","Date":"{{{slot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"ClassManagerVerified"}""",
+            now);
+
+        academicDb.ActualLessons.Add(actual1);
+        academicDb.ActualLessonLecturers.Add(ActualLessonLecturer.Create(actual1.Id, slot1.MainLecturerId, LecturerAssignmentRole.Main));
+        academicDb.ElectronicClassJournals.Add(journal1);
+        academicDb.AttendanceRecords.AddRange(att1);
+        academicDb.ClassJournalVersionSnapshots.AddRange(snap1Lec, snap1Mgr);
+        academicDb.ClassJournalConfirmationEvents.AddRange(ev1Lec, ev1Mgr);
+
+        // 2. HP-ATPM-261-B1 Session 2 (Make-up 18/12/2026): LecturerConfirmed (awaiting ClassManagerVerified) with 1 partial Unexcused absence
+        var slot2 = atpmSlots[1];
+        var actual2 = ActualLesson.Create(
+            slot2.CourseOfferingId,
+            slot2.ClassId,
+            slot2,
+            ActualLessonOriginType.ScheduledSlot,
+            slot2.LessonDate,
+            slot2.StartPeriod,
+            slot2.EndPeriod,
+            slot2.MainLecturerId,
+            isSubstituteTeaching: false,
+            replacedLecturerId: null,
+            substituteOrAdHocReason: null,
+            actualRoomOrLocationName: slot2.RoomOrLocationName,
+            periodVarianceExplanation: null,
+            variancePolicy: ClassJournalPeriodVariancePolicy.Default,
+            now: now,
+            actor: "giangvien_01");
+
+        var journal2Id = Guid.NewGuid();
+        var att2 = atpmRoster.Select((st, idx) =>
+        {
+            bool partialUnexcused = idx == 1 && actual2.ActualPeriodCount >= 2;
+            return AttendanceRecord.Create(
+                journal2Id,
+                actual2.Id,
+                slot2.CourseOfferingId,
+                st.StudentId,
+                st.RosterOrderNumber,
+                st.SnapshotStudentCode,
+                st.SnapshotStudentFullName,
+                st.SnapshotClassCode,
+                actual2.ActualPeriodCount,
+                partialUnexcused ? LessonAttendanceStatus.UnexcusedAbsence : LessonAttendanceStatus.Present,
+                attendedPeriods: partialUnexcused ? actual2.ActualPeriodCount - 2 : actual2.ActualPeriodCount,
+                excusedAbsentPeriods: 0,
+                unexcusedAbsentPeriods: partialUnexcused ? 2 : 0,
+                absenceReasonOrNote: partialUnexcused ? "Vắng không phép 2 tiết cuối buổi học bù" : null,
+                now: now,
+                actor: "giangvien_01");
+        }).ToList();
+
+        var journal2 = ElectronicClassJournal.CreateDraft(
+            actual2.Id,
+            slot2.CourseOfferingId,
+            slot2.ClassId,
+            lessonContent: slot2.PlannedContent,
+            contentCompletionStatus: LessonContentCompletionStatus.Completed,
+            contentAdjustmentOrIncompleteReason: null,
+            learningAndDisciplineRemarks: "Đã hoàn thành bài tập mô hình hóa STRIDE bù cho buổi huấn luyện điều lệnh.",
+            generalNotes: null,
+            attendanceRecords: att2,
+            expectedActiveRosterCount: atpmRoster.Count,
+            now: now,
+            actor: "giangvien_01",
+            explicitId: journal2Id);
+
+        var (snap2Lec, ev2Lec) = journal2.ConfirmByLecturer(
+            slot2.MainLecturerId,
+            actual2.TaughtByLecturerId,
+            null,
+            "giangvien_01",
+            $$$"""{"CourseOffering":"HP-ATPM-261-B1","Date":"{{{slot2.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
+            now);
+
+        academicDb.ActualLessons.Add(actual2);
+        academicDb.ActualLessonLecturers.Add(ActualLessonLecturer.Create(actual2.Id, slot2.MainLecturerId, LecturerAssignmentRole.Main));
+        academicDb.ElectronicClassJournals.Add(journal2);
+        academicDb.AttendanceRecords.AddRange(att2);
+        academicDb.ClassJournalVersionSnapshots.Add(snap2Lec);
+        academicDb.ClassJournalConfirmationEvents.Add(ev2Lec);
+
+        // 3. HP-ATPM-261-B1 Session 3 (21/12/2026): Draft with room discrepancy (taught at P.205 instead of P.201) to showcase FR-LOG-008 & FR-LOG-009 alerts
+        var slot3 = atpmSlots[2];
+        var actual3 = ActualLesson.Create(
+            slot3.CourseOfferingId,
+            slot3.ClassId,
+            slot3,
+            ActualLessonOriginType.ScheduledSlot,
+            slot3.LessonDate,
+            slot3.StartPeriod,
+            slot3.EndPeriod,
+            slot3.MainLecturerId,
+            isSubstituteTeaching: false,
+            replacedLecturerId: null,
+            substituteOrAdHocReason: null,
+            actualRoomOrLocationName: "P.205 - Phòng máy Lab Bảo mật",
+            periodVarianceExplanation: null,
+            variancePolicy: ClassJournalPeriodVariancePolicy.Default,
+            now: now,
+            actor: "giangvien_01");
+
+        var journal3Id = Guid.NewGuid();
+        var att3 = atpmRoster.Select(st => AttendanceRecord.Create(
+            journal3Id,
+            actual3.Id,
+            slot3.CourseOfferingId,
+            st.StudentId,
+            st.RosterOrderNumber,
+            st.SnapshotStudentCode,
+            st.SnapshotStudentFullName,
+            st.SnapshotClassCode,
+            actual3.ActualPeriodCount,
+            LessonAttendanceStatus.Present,
+            attendedPeriods: actual3.ActualPeriodCount,
+            excusedAbsentPeriods: 0,
+            unexcusedAbsentPeriods: 0,
+            absenceReasonOrNote: null,
+            now: now,
+            actor: "giangvien_01")).ToList();
+
+        var journal3 = ElectronicClassJournal.CreateDraft(
+            actual3.Id,
+            slot3.CourseOfferingId,
+            slot3.ClassId,
+            lessonContent: slot3.PlannedContent,
+            contentCompletionStatus: LessonContentCompletionStatus.PartiallyCompleted,
+            contentAdjustmentOrIncompleteReason: "Chuyển phần demo kiểm thử phiên đăng nhập sang đầu buổi 4 do cấu hình máy trạm Lab.",
+            learningAndDisciplineRemarks: "100% học viên có mặt đầy đủ.",
+            generalNotes: "Chuyển tạm sang phòng máy P.205 để thực hành.",
+            attendanceRecords: att3,
+            expectedActiveRosterCount: atpmRoster.Count,
+            now: now,
+            actor: "giangvien_01",
+            explicitId: journal3Id);
+
+        academicDb.ActualLessons.Add(actual3);
+        academicDb.ActualLessonLecturers.Add(ActualLessonLecturer.Create(actual3.Id, slot3.MainLecturerId, LecturerAssignmentRole.Main));
+        academicDb.ElectronicClassJournals.Add(journal3);
+        academicDb.AttendanceRecords.AddRange(att3);
+
+        // 4. HP-TACN-261-N1 (CUSTOM Class ANH-N1-D48, 16/12/2026): LecturerConfirmed (v1)
+        var tacnSlot1 = tacnSlots[0];
+        var tacnActual1 = ActualLesson.Create(
+            tacnSlot1.CourseOfferingId,
+            tacnSlot1.ClassId,
+            tacnSlot1,
+            ActualLessonOriginType.ScheduledSlot,
+            tacnSlot1.LessonDate,
+            tacnSlot1.StartPeriod,
+            tacnSlot1.EndPeriod,
+            tacnSlot1.MainLecturerId,
+            isSubstituteTeaching: false,
+            replacedLecturerId: null,
+            substituteOrAdHocReason: null,
+            actualRoomOrLocationName: tacnSlot1.RoomOrLocationName,
+            periodVarianceExplanation: null,
+            variancePolicy: ClassJournalPeriodVariancePolicy.Default,
+            now: now,
+            actor: "khoa_cntt");
+
+        var tacnJournal1Id = Guid.NewGuid();
+        var tacnAtt1 = tacnRoster.Select(st => AttendanceRecord.Create(
+            tacnJournal1Id,
+            tacnActual1.Id,
+            tacnSlot1.CourseOfferingId,
+            st.StudentId,
+            st.RosterOrderNumber,
+            st.SnapshotStudentCode,
+            st.SnapshotStudentFullName,
+            st.SnapshotClassCode,
+            tacnActual1.ActualPeriodCount,
+            LessonAttendanceStatus.Present,
+            attendedPeriods: tacnActual1.ActualPeriodCount,
+            excusedAbsentPeriods: 0,
+            unexcusedAbsentPeriods: 0,
+            absenceReasonOrNote: null,
+            now: now,
+            actor: "khoa_cntt")).ToList();
+
+        var tacnJournal1 = ElectronicClassJournal.CreateDraft(
+            tacnActual1.Id,
+            tacnSlot1.CourseOfferingId,
+            tacnSlot1.ClassId,
+            lessonContent: tacnSlot1.PlannedContent,
+            contentCompletionStatus: LessonContentCompletionStatus.Completed,
+            contentAdjustmentOrIncompleteReason: null,
+            learningAndDisciplineRemarks: "Lớp ghép ngoại ngữ học tập tích cực.",
+            generalNotes: null,
+            attendanceRecords: tacnAtt1,
+            expectedActiveRosterCount: tacnRoster.Count,
+            now: now,
+            actor: "khoa_cntt",
+            explicitId: tacnJournal1Id);
+
+        var (tacnSnap1, tacnEv1) = tacnJournal1.ConfirmByLecturer(
+            tacnSlot1.MainLecturerId,
+            tacnActual1.TaughtByLecturerId,
+            null,
+            "khoa_cntt",
+            $$$"""{"CourseOffering":"HP-TACN-261-N1","Date":"{{{tacnSlot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
+            now);
+
+        academicDb.ActualLessons.Add(tacnActual1);
+        academicDb.ActualLessonLecturers.Add(ActualLessonLecturer.Create(tacnActual1.Id, tacnSlot1.MainLecturerId, LecturerAssignmentRole.Main));
+        academicDb.ElectronicClassJournals.Add(tacnJournal1);
+        academicDb.AttendanceRecords.AddRange(tacnAtt1);
+        academicDb.ClassJournalVersionSnapshots.Add(tacnSnap1);
+        academicDb.ClassJournalConfirmationEvents.Add(tacnEv1);
+
+        await academicDb.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Seeded Development-only Slice 3B Electronic Class Journals across PLATOON and CUSTOM Course Offerings.");
     }
 }

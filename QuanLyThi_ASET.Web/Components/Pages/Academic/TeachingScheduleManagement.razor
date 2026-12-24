@@ -79,7 +79,10 @@ else if (_conflictCheckedClean)
                                 AllowFiltering="true"
                                 Style="width: 100%;">
                     <Template Context="co">
-                        <span><strong>@co.Code</strong> – @co.SubjectName (@co.ClassCode)</span>
+                        @{
+                            var offering = (CourseOfferingListItemDto)co;
+                        }
+                        <span><strong>@offering.Code</strong> – @offering.SubjectName (@offering.ClassCode)</span>
                     </Template>
                 </RadzenDropDown>
             </div>
@@ -139,10 +142,10 @@ else if (_conflictCheckedClean)
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">8. Loại lịch</label>
                 <RadzenDropDown TValue="ScheduledLessonKind"
                                 Data="@_createKindOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
                                 @bind-Value="_createKind"
-                                Style="width: 100%;">
-                    <Template Context="k">@k.ToVietnamese()</Template>
-                </RadzenDropDown>
+                                Style="width: 100%;" />
             </div>
         </div>
 
@@ -218,9 +221,12 @@ else if (_conflictCheckedClean)
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Phân loại điều chỉnh</label>
-                <RadzenDropDown TValue="ScheduledLessonKind" Data="@_allKinds" @bind-Value="_editKind" Style="width: 100%;">
-                    <Template Context="k">@k.ToVietnamese()</Template>
-                </RadzenDropDown>
+                <RadzenDropDown TValue="ScheduledLessonKind"
+                                Data="@_allKinds"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_editKind"
+                                Style="width: 100%;" />
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giảng viên chính *</label>
@@ -838,15 +844,22 @@ else if (_conflictCheckedClean)
 }
 
 @code {
-    private static readonly IReadOnlyList<ScheduledLessonKind> _createKindOptions =
-    [
-        ScheduledLessonKind.Regular,
-        ScheduledLessonKind.Substitute,
-        ScheduledLessonKind.MakeUp
-    ];
+    private sealed record SelectOption<T>(T Value, string Label);
 
-    private static readonly IReadOnlyList<ScheduledLessonKind> _allKinds =
-        Enum.GetValues<ScheduledLessonKind>();
+    private static readonly IReadOnlyList<SelectOption<ScheduledLessonKind>> _createKindOptions =
+        new[]
+        {
+            ScheduledLessonKind.Regular,
+            ScheduledLessonKind.Substitute,
+            ScheduledLessonKind.MakeUp
+        }
+        .Select(v => new SelectOption<ScheduledLessonKind>(v, v.ToVietnamese()))
+        .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<ScheduledLessonKind>> _allKinds =
+        Enum.GetValues<ScheduledLessonKind>()
+            .Select(v => new SelectOption<ScheduledLessonKind>(v, v.ToVietnamese()))
+            .ToList();
 
     private ActiveSessionValidationDto? _liveUser;
     private bool _canManageSchedule;
