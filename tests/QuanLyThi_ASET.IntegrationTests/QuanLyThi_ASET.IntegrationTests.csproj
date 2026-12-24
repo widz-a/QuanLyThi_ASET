@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\QuanLyThi_ASET.Domain\QuanLyThi_ASET.Domain.csproj" />
     <ProjectReference Include="..\..\QuanLyThi_ASET.Application\QuanLyThi_ASET.Application.csproj" />
     <ProjectReference Include="..\..\QuanLyThi_ASET.Infrastructure\QuanLyThi_ASET.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\QuanLyThi_ASET.Web\QuanLyThi_ASET.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

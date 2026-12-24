@@ -138,29 +138,54 @@
 
         @if (_activeActionMode == "ROLES")
         {
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div style="max-width: 480px; margin-bottom: 14px;">
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Các vai trò của tài khoản *</label>
+                <RadzenDropDown TValue="IEnumerable<string>"
+                                Data="@SystemRoles.All"
+                                @bind-Value="_editRoles"
+                                Multiple="true"
+                                Style="width: 100%;" />
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <div style="font-weight: 600; margin-bottom: 6px; font-size: 13px;">Phạm vi hiện có (giữ nguyên nếu không bấm Gỡ)</div>
+                @if (_selectedAccount.ActiveScopes.Count == 0)
+                {
+                    <div style="font-size: 13px; color: var(--aset-text-secondary);">Tài khoản chưa được gán phạm vi nào.</div>
+                }
+                @foreach (var scope in _selectedAccount.ActiveScopes)
+                {
+                    var isRemoved = _removedScopeIds.Contains(scope.Id);
+                    var label = GetScopeLabel(scope);
+                    <div @key="scope.Id" style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; font-size: 13px;">
+                        <span class="aset-tz-pill" style="font-size: 11px; padding: 2px 7px;">@scope.ScopeType</span>
+                        <span style="@(isRemoved ? "text-decoration: line-through; color: var(--aset-text-secondary);" : null)">@label</span>
+                        <RadzenButton Text="@(isRemoved ? "Giữ lại" : "Gỡ")"
+                                      title="@($"{(isRemoved ? "Giữ lại" : "Gỡ")} phạm vi {label}")"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Light"
+                                      Click="@(() => ToggleScopeRemoval(scope.Id))" />
+                    </div>
+                }
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px;">
                 <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Các vai trò của tài khoản *</label>
-                    <RadzenDropDown TValue="IEnumerable<string>"
-                                    Data="@SystemRoles.All"
-                                    @bind-Value="_editRoles"
-                                    Multiple="true"
-                                    Style="width: 100%;" />
-                </div>
-                <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Loại phạm vi chính</label>
-                    <RadzenDropDown TValue="DataScopeType"
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Thêm phạm vi mới (không bắt buộc)</label>
+                    <RadzenDropDown TValue="DataScopeType?"
                                     Data="@_scopeTypes"
-                                    @bind-Value="_editScopeType"
+                                    @bind-Value="_addedScopeType"
+                                    AllowClear="true"
+                                    Placeholder="Không thêm"
                                     Style="width: 100%;" />
                 </div>
                 <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">GUID Đối tượng Scope (nếu Khoa/Lớp/HP/Phòng)</label>
-                    <RadzenTextBox @bind-Value="_editScopeTargetIdText" Style="width: 100%;" />
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">GUID đối tượng của phạm vi mới</label>
+                    <RadzenTextBox @bind-Value="_addedScopeTargetIdText" Style="width: 100%;" Placeholder="GUID Khoa / Lớp / Học phần / Phòng thi" />
                 </div>
                 <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nhãn phạm vi</label>
-                    <RadzenTextBox @bind-Value="_editScopeLabel" Style="width: 100%;" />
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nhãn phạm vi mới</label>
+                    <RadzenTextBox @bind-Value="_addedScopeLabel" Style="width: 100%;" Placeholder="Tên hiển thị của phạm vi mới" />
                 </div>
             </div>
         }
@@ -361,9 +386,10 @@
     private UserAccountListItemDto? _selectedAccount;
     private string? _activeActionMode;
     private IEnumerable<string> _editRoles = [];
-    private DataScopeType _editScopeType = DataScopeType.Institution;
-    private string? _editScopeTargetIdText;
-    private string? _editScopeLabel;
+    private readonly HashSet<Guid> _removedScopeIds = [];
+    private DataScopeType? _addedScopeType;
+    private string? _addedScopeTargetIdText;
+    private string? _addedScopeLabel;
     private string _resetNewPassword = string.Empty;
     private AccountStatus _targetNewStatus = AccountStatus.Active;
     private string _actionReason = string.Empty;
@@ -536,12 +562,40 @@
         _selectedAccount = account;
         _activeActionMode = "ROLES";
         _editRoles = account.Roles.ToList();
-        var primaryScope = account.ActiveScopes.FirstOrDefault();
-        _editScopeType = primaryScope?.ScopeType ?? DataScopeType.Institution;
-        _editScopeTargetIdText = primaryScope?.TargetEntityId?.ToString();
-        _editScopeLabel = primaryScope?.TargetDisplayName ?? account.UnitOrClassName;
+        _removedScopeIds.Clear();
+        _addedScopeType = null;
+        _addedScopeTargetIdText = null;
+        _addedScopeLabel = null;
         _actionReason = string.Empty;
         _error = null;
+    }
+
+    private void ToggleScopeRemoval(Guid scopeId)
+    {
+        if (!_removedScopeIds.Remove(scopeId))
+        {
+            _removedScopeIds.Add(scopeId);
+        }
+    }
+
+    private static string GetScopeLabel(UserScopeItemDto scope)
+        => scope.TargetDisplayName ?? scope.TargetCode ?? scope.TargetEntityId?.ToString() ?? "(không có nhãn)";
+
+    private List<ScopeAssignmentSpec> BuildRequestedScopes(UserAccountListItemDto account)
+    {
+        // The command replaces the whole scope list, so every kept scope has to be sent back unchanged.
+        var scopes = account.ActiveScopes
+            .Where(s => !_removedScopeIds.Contains(s.Id))
+            .Select(s => new ScopeAssignmentSpec(s.ScopeType, s.TargetEntityId, s.TargetCode, s.TargetDisplayName))
+            .ToList();
+
+        if (_addedScopeType is { } addedScopeType)
+        {
+            Guid? targetId = Guid.TryParse(_addedScopeTargetIdText, out var gid) ? gid : null;
+            scopes.Add(new ScopeAssignmentSpec(addedScopeType, targetId, null, _addedScopeLabel));
+        }
+
+        return scopes;
     }
 
     private void OpenResetPasswordAction(UserAccountListItemDto account)
@@ -584,20 +638,27 @@
             return;
         }
 
-        _isBusy = true;
         _error = null;
         _successMessage = null;
+
+        if (_activeActionMode == "ROLES"
+            && _addedScopeType is null
+            && !(string.IsNullOrWhiteSpace(_addedScopeTargetIdText) && string.IsNullOrWhiteSpace(_addedScopeLabel)))
+        {
+            _error = new UserFriendlyError(
+                "ACCOUNT_NEW_SCOPE_TYPE_REQUIRED",
+                "Hãy chọn loại cho phạm vi mới, hoặc xóa GUID và nhãn nếu không thêm phạm vi.",
+                CorrelationId: null);
+            return;
+        }
+
+        _isBusy = true;
 
         DispatchOutcome<bool> outcome;
         if (_activeActionMode == "ROLES")
         {
-            Guid? parsedId = Guid.TryParse(_editScopeTargetIdText, out var gid) ? gid : null;
-            var scopes = new List<ScopeAssignmentSpec>
-            {
-                new(_editScopeType, parsedId, null, _editScopeLabel)
-            };
-            outcome = await Dispatcher.SendAsync(
-                new UpdateUserRolesAndScopesCommand(_selectedAccount.Id, _editRoles.ToList(), scopes, _actionReason));
+            outcome = await Dispatcher.SendAsync(new UpdateUserRolesAndScopesCommand(
+                _selectedAccount.Id, _editRoles.ToList(), BuildRequestedScopes(_selectedAccount), _actionReason));
         }
         else if (_activeActionMode == "RESET_PASSWORD")
         {
