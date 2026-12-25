@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QuanLyThi_ASET.Application.Abstractions;
+using QuanLyThi_ASET.Application.Features.Academic;
 using QuanLyThi_ASET.Domain.Academic;
 using QuanLyThi_ASET.Domain.Audit;
 using QuanLyThi_ASET.Infrastructure.Identity;
@@ -96,6 +97,9 @@ public static class DatabaseInitializer
             clock.BusinessNow,
             logger,
             cancellationToken);
+
+        var attendanceSynchronizer = sp.GetRequiredService<IAttendanceSummarySynchronizer>();
+        await attendanceSynchronizer.SynchronizeAllMissingSummariesAsync(cancellationToken);
     }
 
     private static async Task SeedConfirmedBusinessConfigurationsAsync(

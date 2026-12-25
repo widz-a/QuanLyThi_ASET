@@ -39,6 +39,9 @@ public sealed class AcademicDbContext(
     public DbSet<ClassJournalVersionSnapshot> ClassJournalVersionSnapshots => Set<ClassJournalVersionSnapshot>();
     public DbSet<ClassJournalConfirmationEvent> ClassJournalConfirmationEvents => Set<ClassJournalConfirmationEvent>();
 
+    // Slice 3C: Student Course Attendance Summaries (Read/Projection Entity derived from confirmed Class Journals)
+    public DbSet<StudentCourseAttendanceSummary> StudentCourseAttendanceSummaries => Set<StudentCourseAttendanceSummary>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -539,6 +542,48 @@ public sealed class AcademicDbContext(
             b.HasIndex(x => new { x.ElectronicClassJournalId, x.OccurredAt })
                 .IsDescending(false, true)
                 .HasDatabaseName("IX_ClassJournalConfirmationEvents_Journal_OccurredAt");
+        });
+
+        // =====================================================================
+        // SLICE 3C: STUDENT COURSE ATTENDANCE SUMMARIES ([Academic])
+        // =====================================================================
+
+        modelBuilder.Entity<StudentCourseAttendanceSummary>(b =>
+        {
+            b.ToTable("StudentCourseAttendanceSummaries");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+            b.Ignore(x => x.MaxAllowedAbsentPeriods);
+            b.Ignore(x => x.RemainingAllowedAbsentPeriods);
+
+            b.Property(x => x.SnapshotStudentCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.SnapshotStudentFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SnapshotClassCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.EnrollmentStatus).HasConversion<string>().HasMaxLength(24).IsRequired();
+
+            b.Property(x => x.AttendanceRate).HasPrecision(6, 4);
+            b.Property(x => x.MaxAllowedAbsenceRate).HasPrecision(6, 4);
+
+            b.Property(x => x.EligibilityResult).HasConversion<string>().HasMaxLength(40).IsRequired();
+            b.Property(x => x.WarningLevel).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.ReasonCode).HasMaxLength(64);
+            b.Property(x => x.ReasonSummary).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.StudentId })
+                .IsUnique()
+                .HasDatabaseName("UX_StudentCourseAttendanceSummaries_Course_Student");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.EnrollmentStatus, x.RosterOrderNumber })
+                .HasDatabaseName("IX_StudentCourseAttendanceSummaries_Course_Enrollment_Order");
+
+            b.HasIndex(x => new { x.ClassId, x.EnrollmentStatus, x.EligibilityResult })
+                .HasDatabaseName("IX_StudentCourseAttendanceSummaries_Class_Eligibility");
+
+            b.HasIndex(x => new { x.StudentId, x.EnrollmentStatus })
+                .HasDatabaseName("IX_StudentCourseAttendanceSummaries_Student_Enrollment");
         });
     }
 }

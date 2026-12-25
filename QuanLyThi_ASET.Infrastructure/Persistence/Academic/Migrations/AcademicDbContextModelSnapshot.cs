@@ -1166,6 +1166,154 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Academic.Migrations
                     b.ToTable("Semesters", "Academic");
                 });
 
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.StudentCourseAttendanceSummary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("AttendanceRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<Guid>("ClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ConfirmedSessionsCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CourseOfferingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("EligibilityResult")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("EnrollmentStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<int>("EvaluatedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ExceedsAbsenceLimit")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ExcusedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExcusedAbsentSessionsCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasAbnormalWarning")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IncludeExcusedAbsencesInRate")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("LastCalculatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("MaxAllowedAbsenceRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ReasonSummary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("RosterOrderNumber")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SnapshotClassCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("SnapshotStudentCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("SnapshotStudentFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("TotalAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalAttendedPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalConfirmedPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalPlannedPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnconfirmedSessionsCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnexcusedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnexcusedAbsentSessionsCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("WarningLevel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseOfferingId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StudentCourseAttendanceSummaries_Course_Student");
+
+                    b.HasIndex("StudentId", "EnrollmentStatus")
+                        .HasDatabaseName("IX_StudentCourseAttendanceSummaries_Student_Enrollment");
+
+                    b.HasIndex("ClassId", "EnrollmentStatus", "EligibilityResult")
+                        .HasDatabaseName("IX_StudentCourseAttendanceSummaries_Class_Eligibility");
+
+                    b.HasIndex("CourseOfferingId", "EnrollmentStatus", "RosterOrderNumber")
+                        .HasDatabaseName("IX_StudentCourseAttendanceSummaries_Course_Enrollment_Order");
+
+                    b.ToTable("StudentCourseAttendanceSummaries", "Academic");
+                });
+
             modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.Subject", b =>
                 {
                     b.Property<Guid>("Id")

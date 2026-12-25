@@ -54,6 +54,16 @@ public static class NavigationCatalog
                 ]),
 
             new(
+                Title: "Chuyên cần & Cảnh báo 20%",
+                Href: "/hoc-thuat/chuyen-can",
+                Icon: "how_to_reg",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Attendance.View
+                ]),
+
+            new(
                 Title: "Học phần & Snapshot Roster",
                 Href: "/hoc-thuat/hoc-phan",
                 Icon: "menu_book",

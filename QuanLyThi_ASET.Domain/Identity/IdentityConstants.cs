@@ -147,6 +147,11 @@ public static class PermissionCatalog
         public const string Reopen = "Academic.Journal.Reopen";
     }
 
+    public static class Attendance
+    {
+        public const string View = "Academic.Attendance.View";
+    }
+
     public static class Examination
     {
         public const string ViewSchedule = "Examination.Schedule.View";
@@ -216,6 +221,8 @@ public static class PermissionCatalog
         new(ClassJournal.VerifyClass, "Kiểm tra & xác nhận sổ đầu bài cấp quản lý lớp", "Thời khóa biểu & Giảng dạy", "Chủ nhiệm hoặc cán bộ được phân quyền kiểm tra, xác nhận sổ đầu bài theo quy trình (FR-LOG-005)"),
         new(ClassJournal.Reopen, "Mở lại sổ đầu bài đã xác nhận có kiểm soát", "Thời khóa biểu & Giảng dạy", "QLĐT mở lại sổ đầu bài đã xác nhận kèm lý do bắt buộc và bảo toàn phiên bản cũ (FR-LOG-011..012)"),
 
+        new(Attendance.View, "Xem hồ sơ chuyên cần, cảnh báo & thống kê chuyên cần", "Thời khóa biểu & Giảng dạy", "Xem chuyên cần theo học phần, lịch sử điểm danh buổi học, cảnh báo vượt ngưỡng 20% và xuất báo cáo Excel/PDF theo Data Scope (FR-ATT-001..007)"),
+
         new(Examination.ViewSchedule, "Xem lịch thi & phòng thi", "Kỳ thi", "Xem lịch thi, SBD, phòng thi theo phạm vi"),
         new(Examination.ManageExams, "Tạo, phân phòng và công bố kỳ thi", "Kỳ thi", "QLĐT điều phối toàn bộ kỳ thi và lịch thi (FR-EX-001)"),
         new(Examination.ConfirmCandidateList, "Xác nhận danh sách dự thi (Ngừng dùng – Đã hợp nhất vào Biên bản tư cách)", "Kỳ thi", "Giữ tương thích ngược Slice 1; nghiệp vụ v1.5 hợp nhất vào Chủ nhiệm phê duyệt biên bản xét tư cách dự thi (FR-EX-015)"),
@@ -254,6 +261,7 @@ public static class PermissionCatalog
             Academic.ViewCatalog,
             TeachingSchedule.View,
             ClassJournal.View,
+            Attendance.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Audit.ViewOwnHistory
@@ -279,6 +287,7 @@ public static class PermissionCatalog
             ClassJournal.View,
             ClassJournal.VerifyClass,
             ClassJournal.Reopen,
+            Attendance.View,
             Examination.ViewSchedule,
             Examination.ManageExams,
             Examination.ApproveRegistrations,
@@ -305,6 +314,7 @@ public static class PermissionCatalog
             Academic.EditCourseRoster,
             TeachingSchedule.View,
             ClassJournal.View,
+            Attendance.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Audit.ViewOwnHistory,
@@ -321,6 +331,7 @@ public static class PermissionCatalog
             Academic.ViewCatalog,
             TeachingSchedule.View,
             ClassJournal.View,
+            Attendance.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Grades.ConfirmComponentGrades,
@@ -339,6 +350,7 @@ public static class PermissionCatalog
             TeachingSchedule.View,
             ClassJournal.View,
             ClassJournal.VerifyClass,
+            Attendance.View,
             Examination.ViewSchedule,
             Examination.ConfirmCandidateList,
             Grades.ViewGrades,
@@ -355,6 +367,7 @@ public static class PermissionCatalog
             TeachingSchedule.View,
             ClassJournal.View,
             ClassJournal.WriteAndConfirm,
+            Attendance.View,
             Examination.ViewSchedule,
             Grades.ViewGrades,
             Grades.EnterComponentGrades,
@@ -376,6 +389,7 @@ public static class PermissionCatalog
             Personnel.ViewStudents,
             Academic.ViewCatalog,
             TeachingSchedule.View,
+            Attendance.View,
             Examination.ViewSchedule,
             Examination.SubmitRetakeOrImprovement,
             Grades.ViewGrades,

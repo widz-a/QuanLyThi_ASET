@@ -25,7 +25,8 @@ public sealed class ClassJournalService(
     ICurrentUserService currentUser,
     IDataScopeService dataScopeService,
     IAuditService auditService,
-    IBusinessClock clock) : IClassJournalService
+    IBusinessClock clock,
+    IAttendanceSummarySynchronizer? attendanceSynchronizer = null) : IClassJournalService
 {
     private static readonly JsonSerializerOptions SnapshotJsonOptions = new()
     {
@@ -1081,6 +1082,11 @@ public sealed class ClassJournalService(
 
         await academicDb.SaveChangesAsync(cancellationToken);
 
+        if (attendanceSynchronizer is not null)
+        {
+            await attendanceSynchronizer.SynchronizeCourseOfferingSummariesAsync(offering.Id, cancellationToken);
+        }
+
         await auditService.RecordAsync(
             command.ConfirmImmediately ? "CLASS_JOURNAL_CREATED_AND_CONFIRMED" : "CLASS_JOURNAL_CREATED",
             "ElectronicClassJournal",
@@ -1324,6 +1330,11 @@ public sealed class ClassJournalService(
         academicDb.ClassJournalConfirmationEvents.Add(updateEvent);
         await academicDb.SaveChangesAsync(cancellationToken);
 
+        if (attendanceSynchronizer is not null)
+        {
+            await attendanceSynchronizer.SynchronizeCourseOfferingSummariesAsync(offering.Id, cancellationToken);
+        }
+
         await auditService.RecordAsync(
             journal.Status == ClassJournalStatus.Reopened ? "CLASS_JOURNAL_UPDATED_AFTER_REOPEN" : "CLASS_JOURNAL_UPDATED",
             "ElectronicClassJournal",
@@ -1402,6 +1413,11 @@ public sealed class ClassJournalService(
         academicDb.ClassJournalVersionSnapshots.Add(snapshot);
         academicDb.ClassJournalConfirmationEvents.Add(confirmEvent);
         await academicDb.SaveChangesAsync(cancellationToken);
+
+        if (attendanceSynchronizer is not null)
+        {
+            await attendanceSynchronizer.SynchronizeCourseOfferingSummariesAsync(offering.Id, cancellationToken);
+        }
 
         await auditService.RecordAsync(
             "CLASS_JOURNAL_LECTURER_CONFIRMED",
@@ -1533,6 +1549,11 @@ public sealed class ClassJournalService(
         academicDb.ClassJournalConfirmationEvents.Add(reopenEvent);
         await academicDb.SaveChangesAsync(cancellationToken);
 
+        if (attendanceSynchronizer is not null)
+        {
+            await attendanceSynchronizer.SynchronizeCourseOfferingSummariesAsync(offering.Id, cancellationToken);
+        }
+
         await auditService.RecordAsync(
             "CLASS_JOURNAL_REOPENED",
             "ElectronicClassJournal",
@@ -1591,6 +1612,11 @@ public sealed class ClassJournalService(
             actorUserId: currentUser.UserId));
 
         await academicDb.SaveChangesAsync(cancellationToken);
+
+        if (attendanceSynchronizer is not null)
+        {
+            await attendanceSynchronizer.SynchronizeCourseOfferingSummariesAsync(offering.Id, cancellationToken);
+        }
 
         await auditService.RecordAsync(
             "CLASS_JOURNAL_DRAFT_DELETED",

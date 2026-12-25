@@ -1,8 +1,8 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 24/12/2026 (Hoàn thành **Slice 3B – Sổ đầu bài điện tử** – `DEC-ADR-018`)  
-**Slice hiện tại:** Hoàn thành **Slice 3B** – Sẵn sàng chuyển sang **Slice 3C (Tổng hợp chuyên cần theo học viên / Course Offering)**
+**Cập nhật gần nhất:** 25/12/2026 (Hoàn thành **Slice 3C – Quản lý & Tổng hợp Chuyên cần** – `DEC-ADR-017` / `DEC-ADR-018`)  
+**Slice hiện tại:** Hoàn thành **Slice 3C** – Sẵn sàng chuyển sang **Slice 3D (Xét duyệt Tư cách dự thi & Biên bản `ApprovalSnapshot` bất biến)**
 
 ---
 
@@ -15,9 +15,9 @@
 | **Slice 2** | Khoa, cán bộ, giảng viên, học viên, lớp (`PLATOON`/`CUSTOM`), membership, chủ nhiệm | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 63/63 tests xanh; Migration `[Personnel]` hoàn tất |
 | **Slice 3** | Năm học, học kỳ, môn học, Course Offering, snapshot roster, giảng viên | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 68/68 tests xanh; Migration `[Academic]` cơ sở hoàn tất |
 | **Slice 3A** | Quản lý thời khóa biểu/lịch giảng dạy, kiểm tra xung đột 4 chiều, tiến độ tiết kế hoạch và lịch sử thay đổi | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 90/90 tests xanh; Migration `AddTeachingScheduleAndChangeHistory` hoàn tất |
-| **Slice 3B** | Sổ đầu bài điện tử, xác nhận 2 tầng, giám sát 4 nhóm cảnh báo, mở lại có kiểm soát theo phiên bản & xuất Excel/PDF | **Hoàn thành (24/12/2026)** | Build 0 warnings/0 errors; **95/95 tests xanh**; Migration `AddActualLessonsAndElectronicClassJournals` hoàn tất |
-| **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch của Học phần) | Chờ triển khai | Bước tiếp theo (đã hoàn thiện `AttendanceEligibilityEvaluator` + `.ToEligibilitySessionEntry(...)`) |
-| **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | Chưa bắt đầu | — |
+| **Slice 3B** | Sổ đầu bài điện tử, xác nhận 2 tầng, giám sát 4 nhóm cảnh báo, mở lại có kiểm soát theo phiên bản & xuất Excel/PDF | **Hoàn thành (24/12/2026)** | Build 0 warnings/0 errors; 95/95 tests xanh; Migration `AddActualLessonsAndElectronicClassJournals` hoàn tất |
+| **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch), thống kê, cảnh báo & xuất Excel/PDF | **Hoàn thành (25/12/2026)** | Build 0 warnings/0 errors; **107/107 tests xanh**; Migration `AddStudentCourseAttendanceSummaries` hoàn tất |
+| **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | Chờ triển khai | Bước tiếp theo |
 | **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chưa bắt đầu | — |
 | **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
 | **Slice 6** | Điểm danh ca thi, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chưa bắt đầu | — |
@@ -94,3 +94,34 @@
    - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, mở sổ ở trạng thái `GV đã xác nhận` của lớp `B1-D48` và thực hiện **"Chủ nhiệm xác nhận lớp"**.
    - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, theo dõi 4 nhóm cảnh báo giám sát, xuất báo cáo **Excel / PDF**, mở lại một sổ đã xác nhận kèm lý do bắt buộc để kiểm chứng phiên bản Snapshot `v1` được bảo toàn nguyên vẹn bên cạnh `v2`; đồng thời mở `/hoc-thuat/thoi-khoa-bieu` (tab Tiến độ số tiết) để thấy số tiết thực tế đã xác nhận tự động đồng bộ trực tiếp.
    - Đăng nhập `bgd_demo` (`Aset@2026`) → kiểm chứng quyền xem và xuất báo cáo toàn trường ở chế độ chỉ đọc (`BQ-3B-03`).
+
+---
+
+## 6. Chi tiết hạng mục đã hoàn thành ở Slice 3C
+
+1. **Mở rộng Schema `[Academic]` hoàn toàn bổ sung (`20261225062218_AddStudentCourseAttendanceSummaries`):**
+   - Bổ sung bảng `[Academic].[StudentCourseAttendanceSummaries]` kèm khóa duy nhất `UX_StudentCourseAttendanceSummaries_Course_Student` (`CourseOfferingId, StudentId`) và các Composite Indexes tối ưu truy vấn theo Lớp/Trung đội, Học phần và Học viên (giữ nguyên 100% các bảng của Slice 3, 3A và 3B).
+   - Tuân thủ tuyệt đối `FR-ATT-002`: **Không tồn tại bất kỳ Command hay phương thức sửa tay tổng chuyên cần độc lập nào** (được kiểm chứng tự động bằng Reflection Unit Test trên cả tầng Domain và tầng Application).
+2. **Đồng bộ tự động từ Sổ đầu bài & Quy tắc tỷ lệ vắng `20%` (`FR-ATT-001..007`, `DEC-ADR-017`):**
+   - Mọi phép tính chuyên cần đều ủy quyền tập trung qua `AttendanceEligibilityEvaluator` (0 trùng lặp logic):
+     - Mẫu số `TotalPlannedPeriods` lấy trực tiếp từ kế hoạch tiết (`TeachingSchedule` / `ScheduledLesson`) của đúng `CourseOfferingId` (ngăn chặn cứng mọi trường hợp trộn dữ liệu giữa các Học phần hoặc giữa các Học viên).
+     - Chỉ các buổi Sổ đầu bài đã xác nhận (`LecturerConfirmed` / `ClassManagerVerified`) mới cộng vào tổng tiết có mặt/vắng chính thức; các buổi `Draft` / `Reopened` được hiển thị tách riêng ở chỉ số buổi chưa xác nhận.
+     - Áp dụng chính xác ranh giới `AttendanceRate = EvaluatedAbsentPeriods / TotalPlannedPeriods <= 20%` (bao gồm biên đúng `20%` vẫn **Đạt**; `> 20%` **Không đủ điều kiện**; `TotalPlannedPeriods <= 0` chuyển trạng thái **Chờ bổ sung tiết kế hoạch**, tuyệt đối không âm thầm coi là Đạt).
+     - Giữ nguyên khả năng cấu hình hóa cách tính tiết vắng có lý do (`IncludeExcusedAbsences`) qua `BusinessConfigurations` (`Eligibility.AttendanceRule`).
+   - Tự động đồng bộ tức thời ngay trong giao dịch khi xác nhận / mở lại / cập nhật Sổ đầu bài (`IAttendanceSummarySynchronizer`) và tự động đối soát khi có thay đổi định mức tiết kế hoạch, roster hoặc cấu hình quy tắc.
+3. **Cảnh báo bất thường, Thống kê đa chiều & Xuất Excel/PDF (`FR-ATT-003..005`):**
+   - Cảnh báo chủ động 4 mức: Vượt ngưỡng `> 20%` (cấm thi), Tiệm cận ngưỡng (`15%–20%`), Có tiết vắng không lý do, và Học phần thiếu tổng số tiết kế hoạch.
+   - Thống kê chuyên cần nhóm theo **Học phần**, **Lớp / Trung đội (`PLATOON` & `CUSTOM`)** và **Khoa chuyên môn**.
+   - Xuất báo cáo tổng hợp chuyên cần kèm sheet thống kê theo lớp ra **Excel (`.xlsx`)** và **PDF (`%PDF-1.4`)** trên RAM có ghi `AuditLogs` (`ATTENDANCE_REPORT_EXPORTED`).
+4. **Phân quyền RBAC + Data Scope & Giao diện `/hoc-thuat/chuyen-can`:**
+   - Bổ sung mã quyền `Academic.Attendance.View` (nâng danh mục lên **46 quyền**): cấp cho `BGD`, `QLDT`, `PQLHV`, `KHOA`, `CHU_NHIEM`, `GIANG_VIEN` và `HOC_VIEN` (chặn `ADMIN` kỹ thuật và `COI_THI`).
+   - Cô lập nghiêm ngặt Data Scope: đặc biệt vai trò `HOC_VIEN` hoạt động ở chế độ cá nhân (`IsStudentSelfView`), chỉ xem được duy nhất hồ sơ chuyên cần và lịch sử từng buổi học của chính mình, chặn `403 Forbidden` nếu truy vấn sang học viên khác cùng lớp.
+
+---
+
+## 7. Hướng dẫn Demo & Kiểm tra Slice 3C
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`107/107 Passed`**).
+2. Chạy `dotnet run --project QuanLyThi_ASET.Web` và truy cập `/hoc-thuat/chuyen-can`:
+   - Đăng nhập `qldt_demo` hoặc `pqlhv_demo` (`Aset@2026`) → xem 5 thẻ KPI chuyên cần, bảng cảnh báo bất thường, chuyển qua lại giữa tab **Hồ sơ chi tiết theo Học viên** và tab **Thống kê theo Học phần / Lớp – Trung đội / Khoa**, bấm **"Chi tiết buổi"** để đối chiếu lịch sử điểm danh từng buổi từ Sổ đầu bài, và bấm **"Xuất Excel (.xlsx)"** / **"Xuất PDF"**.
+   - Đăng nhập `chunhiem_b1`, `khoa_cntt`, `giangvien_01` (`Aset@2026`) → kiểm chứng phạm vi dữ liệu chuyên cần theo đúng lớp chủ nhiệm / khoa / học phần giảng dạy.
+   - Đăng nhập `hocvien_01` (`Aset@2026`) → vào `/hoc-thuat/chuyen-can` để kiểm chứng giao diện **Hồ sơ Chuyên cần Cá nhân** chỉ hiển thị dữ liệu của riêng `hocvien_01`.

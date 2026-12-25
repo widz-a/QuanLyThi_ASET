@@ -1,0 +1,921 @@
+@page "/hoc-thuat/chuyen-can"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Academic
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Hồ sơ Chuyên cần Học viên – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">
+            @(_overview?.IsStudentSelfView == true
+                ? "Hồ sơ Chuyên cần Cá nhân theo Học phần"
+                : "Quản lý & Giám sát Chuyên cần Học viên theo Học phần")
+        </h1>
+        <p class="aset-page-subtitle">
+            Tổng hợp tự động từ Sổ đầu bài điện tử đã xác nhận (không nhập nguồn thứ hai), cảnh báo chuyên cần bất thường và xét ngưỡng tỷ lệ vắng &le; 20% tổng số tiết kế hoạch (FR-ATT-001..007)
+        </p>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        @if (_canViewClassJournals)
+        {
+            <RadzenButton Text="Mở Sổ đầu bài nguồn"
+                          Icon="fact_check"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => Navigation.NavigateTo("/hoc-thuat/so-dau-bai"))" />
+        }
+        <RadzenButton Text="Xuất Excel (.xlsx)"
+                      Icon="table_view"
+                      ButtonStyle="ButtonStyle.Light"
+                      Disabled="@_isBusy"
+                      Click="@(() => ExportReportAsync(AttendanceReportExportFormat.ExcelXlsx))" />
+        <RadzenButton Text="Xuất PDF"
+                      Icon="picture_as_pdf"
+                      ButtonStyle="ButtonStyle.Secondary"
+                      Disabled="@_isBusy"
+                      Click="@(() => ExportReportAsync(AttendanceReportExportFormat.Pdf))" />
+    </div>
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Section 1: KPI Cards & Proactive Abnormal Attendance Alerts (FR-ATT-005, FR-ATT-007) -->
+@if (_overview is not null)
+{
+    <div class="aset-kpi-grid" style="margin-bottom: 16px;">
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid var(--aset-navy-700);"
+             @onclick="@ClearQuickStatusFilterAsync">
+            <div class="aset-kpi-label">Tổng hồ sơ HV – Học phần</div>
+            <div class="aset-kpi-value">@_overview.TotalStudentCourseRecords hồ sơ</div>
+            <div class="aset-kpi-note">
+                Ngưỡng tối đa: &le; @_overview.CurrentMaxAllowedAbsenceRatePercent.ToString("0.##")%
+                (@(_overview.IncludeExcusedAbsencesInRate ? "Tính CP + KP" : "Chỉ tính KP"))
+            </div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #2B8A3E;"
+             @onclick="@(() => ApplyQuickEligibilityFilterAsync(AttendanceEligibilityOutcome.Eligible, null))">
+            <div class="aset-kpi-label">Đạt ĐK chuyên cần (&le; 20%)</div>
+            <div class="aset-kpi-value" style="color: #2B8A3E;">@_overview.EligibleRecordsCount hồ sơ</div>
+            <div class="aset-kpi-note">Bao gồm cả biên đúng bằng 20%</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #C92A2A;"
+             @onclick="@(() => ApplyQuickEligibilityFilterAsync(AttendanceEligibilityOutcome.Ineligible, AttendanceAlertKind.ExceededLimitIneligible))">
+            <div class="aset-kpi-label">Vượt ngưỡng &gt; 20% (Không đủ ĐK)</div>
+            <div class="aset-kpi-value" style="color: #C92A2A;">@_overview.ExceededIneligibleCount hồ sơ</div>
+            <div class="aset-kpi-note">Bấm để lọc học viên mất điều kiện thi</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #E67700;"
+             @onclick="@(() => ApplyQuickWarningFilterAsync(AttendanceWarningLevel.ApproachingThreshold, AttendanceAlertKind.ApproachingLimitWarning))">
+            <div class="aset-kpi-label">Cận ngưỡng cảnh báo (15%–20%)</div>
+            <div class="aset-kpi-value" style="color: #E67700;">@_overview.ApproachingThresholdCount hồ sơ</div>
+            <div class="aset-kpi-note">Còn rất ít tiết phép trước mốc 20%</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #862E9C;"
+             @onclick="@(() => ToggleAlertsByKindAsync(AttendanceAlertKind.UnexcusedAbsenceDetected))">
+            <div class="aset-kpi-label">Có vắng KP / Chờ tiết KH</div>
+            <div class="aset-kpi-value" style="color: #862E9C;">
+                @_overview.UnexcusedAbsenceRecordsCount KP · @_overview.MissingPlannedPeriodsCount chờ KH
+            </div>
+            <div class="aset-kpi-note">Bấm để xem cảnh báo vắng không lý do</div>
+        </div>
+    </div>
+}
+
+@if (_showAlertsPanel && _alerts.Count > 0)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid #C92A2A; background: #FFFDF9;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+            <h2 style="margin: 0; font-size: 15.5px; color: var(--aset-navy-900);">
+                Cảnh báo Chuyên cần Bất thường (@_alerts.Count cảnh báo @(_selectedAlertKind.HasValue ? $"– {_selectedAlertKind.Value.ToVietnamese()}" : ""))
+            </h2>
+            <div style="display: flex; gap: 6px;">
+                @if (_selectedAlertKind.HasValue)
+                {
+                    <RadzenButton Text="Xem tất cả cảnh báo"
+                                  Size="ButtonSize.ExtraSmall"
+                                  ButtonStyle="ButtonStyle.Info"
+                                  Click="@(() => ToggleAlertsByKindAsync(null, forceOpen: true))" />
+                }
+                <RadzenButton Text="Ẩn bảng cảnh báo"
+                              Icon="expand_less"
+                              Size="ButtonSize.ExtraSmall"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click="@(() => _showAlertsPanel = false)" />
+            </div>
+        </div>
+
+        <RadzenDataGrid Data="@_alerts"
+                        TItem="AbnormalAttendanceAlertItemDto"
+                        AllowPaging="true"
+                        PageSize="5"
+                        EmptyText="Không có cảnh báo chuyên cần bất thường nào.">
+            <Columns>
+                <RadzenDataGridColumn TItem="AbnormalAttendanceAlertItemDto" Title="Phân loại cảnh báo" Width="225px">
+                    <Template Context="a">
+                        <span class="aset-badge @GetAlertBadgeClass(a.AlertKind)">@a.AlertKind.ToVietnamese()</span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AbnormalAttendanceAlertItemDto" Title="Học viên" Width="210px">
+                    <Template Context="a">
+                        @if (a.StudentId.HasValue)
+                        {
+                            <strong>@a.StudentCode</strong>
+                            <div style="font-size: 12.5px;">@a.StudentFullName</div>
+                        }
+                        else
+                        {
+                            <em style="color: #6C757D;">Toàn bộ Học phần</em>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AbnormalAttendanceAlertItemDto" Title="Học phần &amp; Lớp" Width="220px">
+                    <Template Context="a">
+                        <strong>@a.CourseOfferingCode</strong> · @a.ClassCode (@a.ClassType)
+                        <div style="font-size: 12px;">@a.SubjectName</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AbnormalAttendanceAlertItemDto" Title="Tiết vắng / Kế hoạch" Width="155px">
+                    <Template Context="a">
+                        @if (a.TotalPlannedPeriods > 0)
+                        {
+                            <strong>@a.TotalAbsentPeriods / @a.TotalPlannedPeriods tiết</strong>
+                            <div style="font-size: 11.5px; color: @(a.EligibilityResult == AttendanceEligibilityOutcome.Ineligible ? "#C92A2A" : "#E67700");">
+                                Tỷ lệ: <strong>@(a.AttendanceRatePercentage?.ToString("0.##") ?? "0")%</strong>
+                                (CP: @a.ExcusedAbsentPeriods · KP: @a.UnexcusedAbsentPeriods)
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-warning">0 tiết KH</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AbnormalAttendanceAlertItemDto" Property="AlertDescription" Title="Chi tiết cảnh báo" MinWidth="250px" />
+                <RadzenDataGridColumn TItem="AbnormalAttendanceAlertItemDto" Title="Tra cứu" Width="130px" TextAlign="TextAlign.Center">
+                    <Template Context="a">
+                        @if (a.StudentId.HasValue)
+                        {
+                            <RadzenButton Text="Lịch sử buổi"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Secondary"
+                                          Click="@(() => OpenStudentDetailAsync(a.CourseOfferingId, a.StudentId.Value))" />
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+<!-- Section 2: Mode Switcher (Individual Summaries vs Institutional/Class/Faculty Statistics) -->
+<div class="aset-card" style="margin-bottom: 18px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #E9ECEF; padding-bottom: 12px; margin-bottom: 14px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <RadzenButton Text="1. Hồ sơ Chuyên cần Chi tiết theo Học viên"
+                          Icon="person_check"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="@(!_showStatisticsTab ? ButtonStyle.Primary : ButtonStyle.Light)"
+                          Click="@(() => SwitchMainTabAsync(showStatistics: false))" />
+            @if (_overview?.IsStudentSelfView != true)
+            {
+                <RadzenButton Text="2. Thống kê theo Học phần / Lớp – Trung đội / Khoa (FR-ATT-004)"
+                              Icon="analytics"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="@(_showStatisticsTab ? ButtonStyle.Primary : ButtonStyle.Light)"
+                              Click="@(() => SwitchMainTabAsync(showStatistics: true))" />
+            }
+        </div>
+
+        @if (!_showAlertsPanel && _alerts.Count > 0)
+        {
+            <RadzenButton Text="@($"Hiện bảng cảnh báo ({_alerts.Count})")"
+                          Icon="warning"
+                          Size="ButtonSize.ExtraSmall"
+                          ButtonStyle="ButtonStyle.Warning"
+                          Click="@(() => _showAlertsPanel = true)" />
+        }
+    </div>
+
+    <!-- Filter Bar -->
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px;">
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <RadzenDropDown TValue="Guid?"
+                            Data="@_semesters"
+                            TextProperty="Name"
+                            ValueProperty="Id"
+                            @bind-Value="_semesterFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả Học kỳ"
+                            Change="@(_ => ReloadAllAsync())"
+                            Style="width: 205px;" />
+
+            @if (_faculties.Count > 0 && _overview?.IsStudentSelfView != true)
+            {
+                <RadzenDropDown TValue="Guid?"
+                                Data="@_faculties"
+                                TextProperty="Name"
+                                ValueProperty="Id"
+                                @bind-Value="_facultyFilter"
+                                AllowClear="true"
+                                Placeholder="Tất cả Khoa"
+                                Change="@(_ => ReloadAllAsync())"
+                                Style="width: 195px;" />
+            }
+
+            @if (_overview?.IsStudentSelfView != true)
+            {
+                <RadzenDropDown TValue="ClassType?"
+                                Data="@_classTypeOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_classTypeFilter"
+                                AllowClear="true"
+                                Placeholder="Loại lớp (PLATOON/CUSTOM)"
+                                Change="@(_ => ReloadAllAsync())"
+                                Style="width: 205px;" />
+            }
+
+            @if (!_showStatisticsTab)
+            {
+                <RadzenDropDown TValue="Guid?"
+                                Data="@_visibleOfferingsLookup"
+                                TextProperty="Code"
+                                ValueProperty="Id"
+                                @bind-Value="_offeringFilter"
+                                AllowClear="true"
+                                AllowFiltering="true"
+                                Placeholder="Lọc theo Học phần"
+                                Change="@(_ => ReloadAllAsync())"
+                                Style="width: 205px;" />
+
+                <RadzenDropDown TValue="AttendanceEligibilityOutcome?"
+                                Data="@_eligibilityFilterOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_eligibilityFilter"
+                                AllowClear="true"
+                                Placeholder="Tất cả Kết quả ĐK"
+                                Change="@(_ => FetchSummariesPageAsync(1, _pageSize))"
+                                Style="width: 215px;" />
+
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <RadzenCheckBox @bind-Value="_onlyUnexcusedFilter"
+                                    Name="chkOnlyUnexcused"
+                                    TValue="bool"
+                                    Change="@(_ => FetchSummariesPageAsync(1, _pageSize))" />
+                    <label for="chkOnlyUnexcused" style="font-size: 12.5px;">Có vắng KP</label>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <RadzenCheckBox @bind-Value="_onlyAbnormalFilter"
+                                    Name="chkOnlyAbnormal"
+                                    TValue="bool"
+                                    Change="@(_ => FetchSummariesPageAsync(1, _pageSize))" />
+                    <label for="chkOnlyAbnormal" style="font-size: 12.5px;">Chỉ cảnh báo</label>
+                </div>
+            }
+            else
+            {
+                <RadzenDropDown TValue="AttendanceStatisticsGroupBy"
+                                Data="@_statisticsGroupByOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_statisticsGroupBy"
+                                Change="@(_ => LoadStatisticsAsync())"
+                                Style="width: 225px;" />
+            }
+        </div>
+
+        @if (!_showStatisticsTab)
+        {
+            <div style="display: flex; gap: 8px;">
+                <RadzenTextBox @bind-Value="_searchTerm"
+                               Placeholder="Tìm mã/tên HV, lớp, mã/tên HP..."
+                               Style="width: 235px;" />
+                <RadzenButton Text="Tìm"
+                              Icon="search"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Secondary"
+                              Click="@(() => FetchSummariesPageAsync(1, _pageSize))" />
+            </div>
+        }
+    </div>
+
+    @if (_isLoading)
+    {
+        <LoadingIndicator Message="Đang tổng hợp dữ liệu chuyên cần từ Sổ đầu bài điện tử..." />
+    }
+    else if (!_showStatisticsTab)
+    {
+        <RadzenDataGrid Data="@_summaries"
+                        Count="@_totalSummaries"
+                        LoadData="@OnSummariesGridLoadDataAsync"
+                        TItem="StudentCourseAttendanceItemDto"
+                        AllowPaging="true"
+                        PageSize="@_pageSize"
+                        EmptyText="Chưa có dữ liệu hồ sơ chuyên cần nào khớp điều kiện lọc trong phạm vi phân quyền.">
+            <Columns>
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Property="RosterOrderNumber" Title="STT" Width="58px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Title="Học viên" Width="210px">
+                    <Template Context="s">
+                        <strong>@s.StudentCode</strong>
+                        <div style="font-size: 13px;">@s.StudentFullName</div>
+                        <div style="font-size: 11.5px; color: #6C757D;">Lớp gốc: @s.SnapshotClassCode</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Title="Học phần &amp; Lớp mở" Width="225px">
+                    <Template Context="s">
+                        <strong>@s.CourseOfferingCode</strong>
+                        <div style="font-size: 12.5px;">@s.SubjectName</div>
+                        <div style="font-size: 11.5px; color: #6C757D;">
+                            Lớp: <strong>@s.ClassCode</strong> (@s.ClassType) · @s.SemesterCode
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Title="Tiết KH &amp; Tham gia" Width="155px">
+                    <Template Context="s">
+                        <div>Kế hoạch: <strong>@s.TotalPlannedPeriods tiết</strong></div>
+                        <div style="font-size: 12px; color: #2B8A3E;">
+                            Có mặt: <strong>@s.TotalAttendedPeriods tiết</strong> (@s.ConfirmedSessionsCount buổi)
+                        </div>
+                        @if (s.UnconfirmedSessionsCount > 0)
+                        {
+                            <div style="font-size: 11px; color: #E67700;">+@s.UnconfirmedSessionsCount buổi sổ nháp chưa XN</div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Title="Tiết vắng (CP / KP)" Width="165px">
+                    <Template Context="s">
+                        <div>
+                            Tổng vắng: <strong style="color: @(s.TotalAbsentPeriods > 0 ? "#C92A2A" : "#495057");">@s.TotalAbsentPeriods tiết</strong>
+                        </div>
+                        <div style="font-size: 11.5px; color: #495057;">
+                            CP: @s.ExcusedAbsentPeriods (@s.ExcusedAbsentSessionsCount b) ·
+                            KP: <strong style="color: @(s.UnexcusedAbsentPeriods > 0 ? "#C92A2A" : "#495057");">@s.UnexcusedAbsentPeriods</strong> (@s.UnexcusedAbsentSessionsCount b)
+                        </div>
+                        @if (s.RemainingAllowedAbsentPeriods.HasValue)
+                        {
+                            <div style="font-size: 11px; color: #6C757D;">
+                                Còn tối đa: <strong>@s.RemainingAllowedAbsentPeriods tiết</strong> (trần @(s.MaxAllowedAbsentPeriods ?? 0))
+                            </div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Title="Tỷ lệ vắng / Ngưỡng 20%" Width="175px">
+                    <Template Context="s">
+                        @if (s.AttendanceRatePercentage.HasValue)
+                        {
+                            var pct = s.AttendanceRatePercentage.Value;
+                            var barWidth = Math.Min(100m, Math.Round((pct / Math.Max(1m, s.MaxAllowedAbsenceRatePercentage)) * 100m, 0));
+                            var barColor = s.ExceedsAbsenceLimit
+                                ? "#C92A2A"
+                                : s.WarningLevel == AttendanceWarningLevel.ApproachingThreshold
+                                    ? "#E67700"
+                                    : "#2B8A3E";
+
+                            <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                                <strong style="color: @barColor;">@pct.ToString("0.##")%</strong>
+                                <span style="color: #6C757D; font-size: 11.5px;">/ @s.MaxAllowedAbsenceRatePercentage.ToString("0.##")%</span>
+                            </div>
+                            <div style="width: 100%; height: 6px; background: #E9ECEF; border-radius: 3px; margin-top: 4px; overflow: hidden;">
+                                <div style="width: @(barWidth)%; height: 100%; background: @barColor;"></div>
+                            </div>
+                        }
+                        else
+                        {
+                            <span style="font-size: 12px; color: #E67700; font-style: italic;">Chưa có tổng tiết KH</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Title="Kết quả ĐK Chuyên cần" Width="195px">
+                    <Template Context="s">
+                        <div>
+                            <span class="aset-badge @GetEligibilityBadgeClass(s.EligibilityResult)">
+                                @s.EligibilityResult.ToVietnamese()
+                            </span>
+                        </div>
+                        @if (s.WarningLevel == AttendanceWarningLevel.ApproachingThreshold)
+                        {
+                            <div style="margin-top: 3px;">
+                                <span class="aset-badge aset-badge-warning">@s.WarningLevel.ToVietnamese()</span>
+                            </div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentCourseAttendanceItemDto" Title="Lịch sử buổi" Width="130px" TextAlign="TextAlign.Center">
+                    <Template Context="s">
+                        <RadzenButton Text="Chi tiết buổi"
+                                      Icon="history"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Primary"
+                                      Click="@(() => OpenStudentDetailAsync(s.CourseOfferingId, s.StudentId))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    }
+    else
+    {
+        <RadzenDataGrid Data="@_statistics"
+                        TItem="AttendanceStatisticsRowDto"
+                        AllowPaging="true"
+                        PageSize="12"
+                        EmptyText="Không có dữ liệu thống kê chuyên cần trong phạm vi đã chọn.">
+            <Columns>
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Title="Đơn vị / Nhóm thống kê" MinWidth="240px">
+                    <Template Context="st">
+                        <strong>@st.GroupCode</strong> – @st.GroupName
+                        @if (!string.IsNullOrWhiteSpace(st.SecondaryLabel))
+                        {
+                            <div style="font-size: 11.5px; color: #6C757D;">@st.SecondaryLabel</div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Property="DistinctCourseOfferingsCount" Title="Số Học phần" Width="115px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Property="TotalStudentCourseRecords" Title="Tổng lượt HV-HP" Width="135px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Title="Đạt (&le; 20%)" Width="120px" TextAlign="TextAlign.Center">
+                    <Template Context="st">
+                        <strong style="color: #2B8A3E;">@st.EligibleRecordsCount</strong>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Title="Vượt (&gt; 20%)" Width="125px" TextAlign="TextAlign.Center">
+                    <Template Context="st">
+                        <strong style="color: @(st.ExceededIneligibleCount > 0 ? "#C92A2A" : "#495057");">@st.ExceededIneligibleCount</strong>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Title="Cận ngưỡng" Width="115px" TextAlign="TextAlign.Center">
+                    <Template Context="st">
+                        <strong style="color: @(st.ApproachingThresholdCount > 0 ? "#E67700" : "#495057");">@st.ApproachingThresholdCount</strong>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Title="Tiết tham gia / Vắng (CP/KP)" Width="205px">
+                    <Template Context="st">
+                        <div>Có mặt: <strong>@st.TotalConfirmedAttendedPeriods tiết</strong></div>
+                        <div style="font-size: 11.5px; color: #495057;">
+                            Vắng: @st.TotalAbsentPeriods (CP: @st.TotalExcusedAbsentPeriods · KP: @st.TotalUnexcusedAbsentPeriods)
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AttendanceStatisticsRowDto" Title="Tỷ lệ vắng chung" Width="140px" TextAlign="TextAlign.Center">
+                    <Template Context="st">
+                        @if (st.OverallAbsenceRatePercentage.HasValue)
+                        {
+                            <strong>@st.OverallAbsenceRatePercentage.Value.ToString("0.##")%</strong>
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    }
+</div>
+
+<!-- Section 3: Detailed Session-by-Session Attendance Traceability Panel (FR-ATT-002, FR-ATT-003) -->
+@if (_selectedDetail is not null)
+{
+    var sum = _selectedDetail.Summary;
+    <div class="aset-card" style="border-left: 4px solid var(--aset-navy-900);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+            <div>
+                <h2 style="margin: 0; font-size: 17px; color: var(--aset-navy-900);">
+                    Hồ sơ Chuyên cần Chi tiết: @sum.StudentCode – @sum.StudentFullName (Lớp @sum.SnapshotClassCode)
+                </h2>
+                <div style="font-size: 13px; color: #495057; margin-top: 3px;">
+                    Học phần: <strong>@sum.CourseOfferingCode – @sum.SubjectName</strong> ·
+                    Khoa: @sum.FacultyName · Học kỳ: @sum.SemesterCode ·
+                    Kết luận: <span class="aset-badge @GetEligibilityBadgeClass(sum.EligibilityResult)">@sum.EligibilityResult.ToVietnamese()</span>
+                </div>
+            </div>
+
+            <RadzenButton Text="Đóng lịch sử buổi"
+                          Icon="close"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => _selectedDetail = null)" />
+        </div>
+
+        <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px; margin-bottom: 14px; font-size: 13px; line-height: 1.6;">
+            <div>
+                <strong>Công thức đánh giá (FR-ATT-007, DEC-ADR-017):</strong>
+                <code>AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods</code> =
+                <strong>@sum.EvaluatedAbsentPeriods / @sum.TotalPlannedPeriods tiết</strong>
+                @if (sum.AttendanceRatePercentage.HasValue)
+                {
+                    <span>= <strong>@sum.AttendanceRatePercentage.Value.ToString("0.##")%</strong> (Ngưỡng tối đa cho phép: &le; @sum.MaxAllowedAbsenceRatePercentage.ToString("0.##")% &Leftrightarrow; tối đa @(sum.MaxAllowedAbsentPeriods ?? 0) tiết; còn lại @(sum.RemainingAllowedAbsentPeriods ?? 0) tiết)</span>
+                }
+            </div>
+            <div>
+                <strong>Tổng hợp buổi thực tế đã xác nhận:</strong>
+                @sum.ConfirmedSessionsCount buổi đã xác nhận (@sum.TotalConfirmedPeriods tiết thực tế: có mặt @sum.TotalAttendedPeriods tiết, vắng có phép @sum.ExcusedAbsentPeriods tiết, vắng không phép @sum.UnexcusedAbsentPeriods tiết)
+                @(sum.UnconfirmedSessionsCount > 0 ? $" · Đang có {sum.UnconfirmedSessionsCount} buổi Sổ đầu bài bản nháp/mở lại chưa tính vào tổng chính thức." : "")
+            </div>
+            <div>
+                <strong>Kết luận hệ thống:</strong> @sum.ReasonSummary
+                <span style="color: #6C757D; font-size: 12px;">(Cập nhật lúc @BusinessTime.FormatDateTime(sum.LastCalculatedAt))</span>
+            </div>
+        </div>
+
+        <h3 style="margin: 0 0 8px; font-size: 14.5px; color: var(--aset-navy-900);">
+            Nhật ký Điểm danh Từng Buổi học từ Sổ đầu bài Điện tử (@_selectedDetail.SessionHistory.Count buổi ghi nhận – FR-ATT-002)
+        </h3>
+
+        <RadzenDataGrid Data="@_selectedDetail.SessionHistory"
+                        TItem="StudentSessionAttendanceHistoryItemDto"
+                        AllowPaging="true"
+                        PageSize="10"
+                        EmptyText="Học phần chưa có bản ghi Sổ đầu bài nào ghi nhận điểm danh cho học viên này.">
+            <Columns>
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Title="Ngày &amp; Tiết học" Width="135px">
+                    <Template Context="h">
+                        <strong>@h.ActualDate.ToString("dd/MM/yyyy")</strong>
+                        <div style="font-size: 11.5px; color: #495057;">Tiết @h.ActualStartPeriod–@h.ActualEndPeriod (@h.ActualPeriodCount tiết)</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Title="Nguồn &amp; Phòng học" Width="180px">
+                    <Template Context="h">
+                        <div>@h.RoomOrLocationName</div>
+                        <div style="font-size: 11.5px; color: #6C757D;">@h.OriginType.ToVietnamese()</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Property="TaughtByLecturerName" Title="Giảng viên đứng lớp" Width="165px" />
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Property="LessonContent" Title="Nội dung bài học thực tế" MinWidth="210px" />
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Title="Trạng thái Sổ đầu bài" Width="175px">
+                    <Template Context="h">
+                        <div>
+                            <span class="aset-badge @(h.IsCountedInOfficialSummary ? "aset-badge-success" : "aset-badge-warning")">
+                                @h.JournalStatus.ToVietnamese() (v@(h.JournalVersionNumber))
+                            </span>
+                        </div>
+                        <div style="font-size: 11px; color: #6C757D; margin-top: 2px;">
+                            @(h.IsCountedInOfficialSummary ? "Đã tính vào chuyên cần" : "Chưa xác nhận (chưa cộng)")
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Title="Điểm danh Học viên" Width="160px">
+                    <Template Context="h">
+                        <span class="aset-badge @(h.AttendanceStatus == LessonAttendanceStatus.Present ? "aset-badge-success" : h.AttendanceStatus == LessonAttendanceStatus.ExcusedAbsence ? "aset-badge-info" : "aset-badge-danger")">
+                            @h.AttendanceStatus.ToVietnamese()
+                        </span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Title="Số tiết (CM / CP / KP)" Width="155px" TextAlign="TextAlign.Center">
+                    <Template Context="h">
+                        <strong>@h.AttendedPeriods</strong> / @h.ExcusedAbsentPeriods /
+                        <strong style="color: @(h.UnexcusedAbsentPeriods > 0 ? "#C92A2A" : "inherit");">@h.UnexcusedAbsentPeriods</strong>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSessionAttendanceHistoryItemDto" Property="AbsenceReasonOrNote" Title="Lý do vắng / Ghi chú" Width="190px" />
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private static readonly IReadOnlyList<SelectOption<ClassType?>> _classTypeOptions =
+    [
+        new(ClassType.Platoon, "Lớp Trung đội (PLATOON)"),
+        new(ClassType.Custom, "Lớp Học phần / Tùy chọn (CUSTOM)")
+    ];
+
+    private static readonly IReadOnlyList<SelectOption<AttendanceEligibilityOutcome?>> _eligibilityFilterOptions =
+        Enum.GetValues<AttendanceEligibilityOutcome>()
+            .Select(v => new SelectOption<AttendanceEligibilityOutcome?>(v, v.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<AttendanceStatisticsGroupBy>> _statisticsGroupByOptions =
+        Enum.GetValues<AttendanceStatisticsGroupBy>()
+            .Select(v => new SelectOption<AttendanceStatisticsGroupBy>(v, v.ToVietnamese()))
+            .ToList();
+
+    private ActiveSessionValidationDto? _liveUser;
+    private bool _canViewClassJournals;
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    // Lookups
+    private IReadOnlyList<SemesterItemDto> _semesters = [];
+    private IReadOnlyList<FacultyItemDto> _faculties = [];
+    private IReadOnlyList<CourseOfferingListItemDto> _visibleOfferingsLookup = [];
+
+    // Filters
+    private Guid? _semesterFilter;
+    private Guid? _facultyFilter;
+    private ClassType? _classTypeFilter;
+    private Guid? _offeringFilter;
+    private AttendanceEligibilityOutcome? _eligibilityFilter;
+    private AttendanceWarningLevel? _warningFilter;
+    private bool _onlyUnexcusedFilter;
+    private bool _onlyAbnormalFilter;
+    private string? _searchTerm;
+    private int _pageSize = 12;
+
+    // Views & Data
+    private bool _showStatisticsTab;
+    private AttendanceStatisticsGroupBy _statisticsGroupBy = AttendanceStatisticsGroupBy.ByCourseOffering;
+    private AttendanceOverviewKpiDto? _overview;
+    private IReadOnlyList<AbnormalAttendanceAlertItemDto> _alerts = [];
+    private AttendanceAlertKind? _selectedAlertKind;
+    private bool _showAlertsPanel = true;
+
+    private IReadOnlyList<StudentCourseAttendanceItemDto> _summaries = [];
+    private int _totalSummaries;
+    private IReadOnlyList<AttendanceStatisticsRowDto> _statistics = [];
+    private StudentCourseAttendanceDetailDto? _selectedDetail;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canViewClassJournals = _liveUser.Permissions.Contains(PermissionCatalog.ClassJournal.View);
+
+        var semRes = await Dispatcher.SendAsync(new GetSemestersQuery(null, false));
+        if (semRes.IsSuccess && semRes.Value is not null)
+        {
+            _semesters = semRes.Value;
+            var curSem = _semesters.FirstOrDefault(s => s.IsCurrent);
+            if (curSem is not null)
+            {
+                _semesterFilter = curSem.Id;
+            }
+        }
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Personnel.ViewFacultiesAndLecturers))
+        {
+            var facRes = await Dispatcher.SendAsync(new GetFacultiesQuery(null, false));
+            if (facRes.IsSuccess && facRes.Value is not null)
+            {
+                _faculties = facRes.Value;
+            }
+        }
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Academic.ViewCatalog))
+        {
+            var coRes = await Dispatcher.SendAsync(new GetCourseOfferingsPagedQuery { PageIndex = 1, PageSize = 100 });
+            if (coRes.IsSuccess && coRes.Value is not null)
+            {
+                _visibleOfferingsLookup = coRes.Value.Items
+                    .Where(x => x.Status != CourseOfferingStatus.Draft)
+                    .ToList();
+            }
+        }
+
+        await ReloadAllAsync();
+    }
+
+    private async Task ReloadAllAsync()
+    {
+        await LoadOverviewAndAlertsAsync();
+        if (_showStatisticsTab)
+        {
+            await LoadStatisticsAsync();
+        }
+        else
+        {
+            await FetchSummariesPageAsync(1, _pageSize);
+        }
+    }
+
+    private async Task LoadOverviewAndAlertsAsync()
+    {
+        var kpiRes = await Dispatcher.SendAsync(new GetAttendanceOverviewQuery(
+            SemesterIdFilter: _semesterFilter,
+            FacultyIdFilter: _facultyFilter,
+            CourseOfferingIdFilter: _offeringFilter));
+
+        if (kpiRes.IsSuccess && kpiRes.Value is not null)
+        {
+            _overview = kpiRes.Value;
+        }
+
+        var alertRes = await Dispatcher.SendAsync(new GetAbnormalAttendanceAlertsQuery(
+            SemesterIdFilter: _semesterFilter,
+            FacultyIdFilter: _facultyFilter,
+            CourseOfferingIdFilter: _offeringFilter,
+            AlertKindFilter: _selectedAlertKind));
+
+        if (alertRes.IsSuccess && alertRes.Value is not null)
+        {
+            _alerts = alertRes.Value;
+        }
+    }
+
+    private async Task SwitchMainTabAsync(bool showStatistics)
+    {
+        _showStatisticsTab = showStatistics;
+        if (_showStatisticsTab)
+        {
+            await LoadStatisticsAsync();
+        }
+        else
+        {
+            await FetchSummariesPageAsync(1, _pageSize);
+        }
+    }
+
+    private async Task OnSummariesGridLoadDataAsync(LoadDataArgs args)
+    {
+        int pageSize = args.Top ?? _pageSize;
+        int pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchSummariesPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task FetchSummariesPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetStudentAttendanceSummariesPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SemesterIdFilter = _semesterFilter,
+            FacultyIdFilter = _facultyFilter,
+            ClassTypeFilter = _classTypeFilter,
+            CourseOfferingIdFilter = _offeringFilter,
+            EligibilityFilter = _eligibilityFilter,
+            WarningLevelFilter = _warningFilter,
+            OnlyWithUnexcusedAbsences = _onlyUnexcusedFilter,
+            OnlyAbnormalWarnings = _onlyAbnormalFilter,
+            SearchTerm = _searchTerm
+        });
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _summaries = res.Value.Items;
+            _totalSummaries = res.Value.TotalCount;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task LoadStatisticsAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetAttendanceStatisticsQuery(
+            GroupBy: _statisticsGroupBy,
+            SemesterIdFilter: _semesterFilter,
+            FacultyIdFilter: _facultyFilter,
+            ClassTypeFilter: _classTypeFilter));
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _statistics = res.Value;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task ClearQuickStatusFilterAsync()
+    {
+        _eligibilityFilter = null;
+        _warningFilter = null;
+        _onlyAbnormalFilter = false;
+        _onlyUnexcusedFilter = false;
+        _selectedAlertKind = null;
+        _showStatisticsTab = false;
+        await ReloadAllAsync();
+    }
+
+    private async Task ApplyQuickEligibilityFilterAsync(
+        AttendanceEligibilityOutcome outcome,
+        AttendanceAlertKind? alertKind)
+    {
+        _showStatisticsTab = false;
+        _eligibilityFilter = outcome;
+        _warningFilter = null;
+        _selectedAlertKind = alertKind;
+        if (alertKind.HasValue)
+        {
+            _showAlertsPanel = true;
+        }
+
+        await ReloadAllAsync();
+    }
+
+    private async Task ApplyQuickWarningFilterAsync(
+        AttendanceWarningLevel warningLevel,
+        AttendanceAlertKind alertKind)
+    {
+        _showStatisticsTab = false;
+        _eligibilityFilter = null;
+        _warningFilter = warningLevel;
+        _selectedAlertKind = alertKind;
+        _showAlertsPanel = true;
+        await ReloadAllAsync();
+    }
+
+    private async Task ToggleAlertsByKindAsync(AttendanceAlertKind? kind, bool forceOpen = false)
+    {
+        if (!forceOpen && _selectedAlertKind == kind && _showAlertsPanel)
+        {
+            _selectedAlertKind = null;
+        }
+        else
+        {
+            _selectedAlertKind = kind;
+            _showAlertsPanel = true;
+        }
+
+        await LoadOverviewAndAlertsAsync();
+    }
+
+    private async Task OpenStudentDetailAsync(Guid courseOfferingId, Guid studentId)
+    {
+        _error = null;
+        var res = await Dispatcher.SendAsync(new GetStudentCourseAttendanceDetailQuery(courseOfferingId, studentId));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _selectedDetail = res.Value;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ExportReportAsync(AttendanceReportExportFormat format)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new ExportAttendanceReportQuery(
+            Format: format,
+            SemesterIdFilter: _semesterFilter,
+            FacultyIdFilter: _facultyFilter,
+            ClassTypeFilter: _classTypeFilter,
+            CourseOfferingIdFilter: _offeringFilter,
+            EligibilityFilter: _eligibilityFilter,
+            OnlyAbnormalWarnings: _onlyAbnormalFilter));
+
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            var base64 = Convert.ToBase64String(res.Value.Content);
+            await JsRuntime.InvokeVoidAsync(
+                "asetDownloadBase64File",
+                res.Value.FileName,
+                res.Value.ContentType,
+                base64);
+            _successMessage = $"Đã kết xuất báo cáo chuyên cần '{res.Value.FileName}' thành công.";
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private static string GetEligibilityBadgeClass(AttendanceEligibilityOutcome outcome) => outcome switch
+    {
+        AttendanceEligibilityOutcome.Eligible => "aset-badge-success",
+        AttendanceEligibilityOutcome.Ineligible => "aset-badge-danger",
+        _ => "aset-badge-warning"
+    };
+
+    private static string GetAlertBadgeClass(AttendanceAlertKind kind) => kind switch
+    {
+        AttendanceAlertKind.ExceededLimitIneligible => "aset-badge-danger",
+        AttendanceAlertKind.ApproachingLimitWarning => "aset-badge-warning",
+        AttendanceAlertKind.UnexcusedAbsenceDetected => "aset-badge-info",
+        _ => "aset-badge-neutral"
+    };
+}
