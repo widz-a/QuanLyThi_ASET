@@ -21,7 +21,7 @@
                style="display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--aset-border); background-color: var(--aset-bg); color: var(--aset-navy-900); text-decoration: none; font-size: 13px; font-weight: 600;">
                 <span>@_liveUser.FullName</span>
                 <span style="color: var(--aset-text-secondary); font-weight: 500;">
-                    (@string.Join(", ", _liveUser.Roles))
+                    (@string.Join(", ", _liveUser.Roles.Select(SystemRoles.GetDisplayName)))
                 </span>
             </a>
 

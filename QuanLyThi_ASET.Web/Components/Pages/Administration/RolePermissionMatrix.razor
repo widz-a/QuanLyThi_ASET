@@ -9,9 +9,9 @@
 
 <div class="aset-page-header">
     <div>
-        <h1 class="aset-page-title">Ma trận Vai trò &amp; Quyền hệ thống (RBAC)</h1>
+        <h1 class="aset-page-title">Ma trận Vai trò &amp; Quyền hạn Hệ thống</h1>
         <p class="aset-page-subtitle">
-            Quản lý 9 vai trò chuẩn và danh mục quyền chức năng; hệ thống khóa cứng rào cản tách biệt trách nhiệm nhạy cảm (04_RBAC_PERMISSION_MATRIX)
+            Thiết lập quyền chức năng cho 9 nhóm vai trò trong Học viện; hệ thống tự động ngăn chặn xung đột quyền nhạy cảm giữa các bộ phận
         </p>
     </div>
 
@@ -97,17 +97,17 @@ else
                 }
 
                 <div style="margin-bottom: 14px;">
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do cập nhật ma trận quyền (bắt buộc ghi Audit Log) *</label>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do điều chỉnh phân quyền (lưu nhật ký kiểm tra) *</label>
                     <RadzenTextBox @bind-Value="_reason" Style="width: 100%;" Placeholder="Nhập lý do điều chỉnh phân quyền..." />
                 </div>
 
                 <div style="display: flex; gap: 10px;">
-                    <RadzenButton Text="Lưu cập nhật quyền cho vai trò"
+                    <RadzenButton Text="Lưu cập nhật quyền"
                                   Icon="save"
                                   ButtonStyle="ButtonStyle.Primary"
                                   Disabled="@_isSaving"
                                   Click="@SaveRolePermissionsAsync" />
-                    <RadzenButton Text="Khôi phục mặc định baseline"
+                    <RadzenButton Text="Khôi phục quyền mặc định"
                                   Icon="restore"
                                   ButtonStyle="ButtonStyle.Light"
                                   Disabled="@_isSaving"

@@ -12,28 +12,28 @@
     <div>
         <h1 class="aset-page-title">Quản lý Khoa, Cán bộ &amp; Giảng viên</h1>
         <p class="aset-page-subtitle">
-            Cơ cấu cấp Khoa (không chia Bộ môn); mỗi giảng viên thuộc đúng một Khoa (FR-DATA-004)
+            Quản lý danh mục Khoa chuyên môn, hồ sơ giảng viên trực thuộc Khoa và cán bộ nghiệp vụ trong Học viện
         </p>
     </div>
 
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         @if (_canManageFaculties)
         {
-            <RadzenButton Text="@(_activeForm == "CREATE_FACULTY" ? "Đóng form Khoa" : "Thêm Khoa mới")"
+            <RadzenButton Text="@(_activeForm == "CREATE_FACULTY" ? "Đóng biểu mẫu Khoa" : "Thêm Khoa mới")"
                           Icon="domain_add"
                           ButtonStyle="ButtonStyle.Secondary"
                           Click="@(() => ToggleForm("CREATE_FACULTY"))" />
         }
         @if (_canManageStaff)
         {
-            <RadzenButton Text="@(_activeForm == "CREATE_STAFF" ? "Đóng form Cán bộ" : "Thêm Cán bộ nghiệp vụ")"
+            <RadzenButton Text="@(_activeForm == "CREATE_STAFF" ? "Đóng biểu mẫu Cán bộ" : "Thêm Cán bộ nghiệp vụ")"
                           Icon="badge"
                           ButtonStyle="ButtonStyle.Light"
                           Click="@(() => ToggleForm("CREATE_STAFF"))" />
         }
         @if (_canManageLecturers)
         {
-            <RadzenButton Text="@(_activeForm == "CREATE_LECTURER" ? "Đóng form Giảng viên" : "Thêm Giảng viên")"
+            <RadzenButton Text="@(_activeForm == "CREATE_LECTURER" ? "Đóng biểu mẫu Giảng viên" : "Thêm Giảng viên")"
                           Icon="person_add"
                           ButtonStyle="ButtonStyle.Primary"
                           Click="@OpenCreateLecturerForm" />
@@ -115,7 +115,12 @@
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giới tính</label>
-                <RadzenDropDown TValue="Gender" Data="@_genders" @bind-Value="_staffGender" Style="width: 100%;" />
+                <RadzenDropDown TValue="Gender"
+                                Data="@_genderOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_staffGender"
+                                Style="width: 100%;" />
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Đơn vị công tác *</label>
@@ -179,7 +184,12 @@
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giới tính</label>
-                <RadzenDropDown TValue="Gender" Data="@_genders" @bind-Value="_lecGender" Style="width: 100%;" />
+                <RadzenDropDown TValue="Gender"
+                                Data="@_genderOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_lecGender"
+                                Style="width: 100%;" />
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Học hàm / Học vị</label>
@@ -270,8 +280,66 @@
     </RadzenDataGrid>
 </div>
 
+<!-- General Staff Table (PQLHV / QLĐT / Chủ nhiệm / Coi thi) -->
+@if (_canManageStaff)
+{
+    <div class="aset-card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+            <div>
+                <h2 style="margin: 0; font-size: 16.5px; color: var(--aset-navy-900);">
+                    Danh sách Cán bộ nghiệp vụ (@_generalStaff.Count)
+                </h2>
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+                <RadzenTextBox @bind-Value="_staffSearch" Style="width: 240px;" Placeholder="Tìm mã CB, họ tên, đơn vị..." />
+                <RadzenButton Text="Lọc"
+                              Icon="search"
+                              ButtonStyle="ButtonStyle.Primary"
+                              Click="@LoadGeneralStaffAsync" />
+            </div>
+        </div>
+
+        <RadzenDataGrid Data="@_generalStaff"
+                        TItem="StaffLookupItemDto"
+                        IsLoading="@_isLoadingStaff"
+                        AllowPaging="true"
+                        PageSize="10"
+                        EmptyText="Chưa có hồ sơ cán bộ nghiệp vụ nào phù hợp.">
+            <Columns>
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="StaffCode" Title="Mã CB" Width="135px">
+                    <Template Context="s"><code>@s.StaffCode</code></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="FullName" Title="Họ và tên" Width="220px" />
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="UnitName" Title="Đơn vị công tác" />
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="PositionTitle" Title="Chức vụ" Width="210px" />
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Title="Tài khoản" Width="125px" TextAlign="TextAlign.Center">
+                    <Template Context="s">
+                        @if (s.UserId.HasValue)
+                        {
+                            <span class="aset-badge aset-badge-success">Đã cấp TK</span>
+                        }
+                        else if (_canCreateStaffAccounts)
+                        {
+                            <RadzenButton Text="Cấp TK"
+                                          Icon="person_add"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Info"
+                                          Click="@(() => Navigation.NavigateTo($"/quan-tri/tai-khoan?staffId={s.Id}"))" />
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-neutral">Chưa có TK</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
 <!-- Lecturers Table -->
-<div class="aset-card">
+<div class="aset-card" style="@(_canManageStaff ? "margin-bottom: 20px;" : "")">
     <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
         <div>
             <h2 style="margin: 0; font-size: 16.5px; color: var(--aset-navy-900);">
@@ -316,7 +384,27 @@
             <RadzenDataGridColumn TItem="LecturerItemDto" Property="FacultyName" Title="Khoa trực thuộc" Width="240px" />
             <RadzenDataGridColumn TItem="LecturerItemDto" Property="Specialization" Title="Chuyên môn" />
             <RadzenDataGridColumn TItem="LecturerItemDto" Property="Email" Title="Email" Width="190px" />
-            <RadzenDataGridColumn TItem="LecturerItemDto" Title="Trạng thái" Width="130px">
+            <RadzenDataGridColumn TItem="LecturerItemDto" Title="Tài khoản" Width="125px" TextAlign="TextAlign.Center">
+                <Template Context="l">
+                    @if (l.UserId.HasValue)
+                    {
+                        <span class="aset-badge aset-badge-success">Đã cấp TK</span>
+                    }
+                    else if (CanCreateAccountForLecturer(l))
+                    {
+                        <RadzenButton Text="Cấp TK"
+                                      Icon="person_add"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Info"
+                                      Click="@(() => Navigation.NavigateTo($"/quan-tri/tai-khoan?staffId={l.StaffId}"))" />
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-neutral">Chưa có TK</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LecturerItemDto" Title="Trạng thái" Width="125px">
                 <Template Context="l">
                     @if (l.IsActive)
                     {
@@ -343,17 +431,82 @@
     </RadzenDataGrid>
 </div>
 
+<!-- General Staff Table (PQLHV / QLĐT / Chủ nhiệm / Coi thi) -->
+@if (_canManageStaff)
+{
+    <div class="aset-card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+            <div>
+                <h2 style="margin: 0; font-size: 16.5px; color: var(--aset-navy-900);">
+                    Danh sách Cán bộ nghiệp vụ (@_generalStaff.Count)
+                </h2>
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+                <RadzenTextBox @bind-Value="_staffSearch" Style="width: 240px;" Placeholder="Tìm mã CB, họ tên, đơn vị..." />
+                <RadzenButton Text="Lọc"
+                              Icon="search"
+                              ButtonStyle="ButtonStyle.Primary"
+                              Click="@LoadGeneralStaffAsync" />
+            </div>
+        </div>
+
+        <RadzenDataGrid Data="@_generalStaff"
+                        TItem="StaffLookupItemDto"
+                        IsLoading="@_isLoadingStaff"
+                        AllowPaging="true"
+                        PageSize="10"
+                        EmptyText="Chưa có hồ sơ cán bộ nghiệp vụ nào phù hợp.">
+            <Columns>
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="StaffCode" Title="Mã CB" Width="135px">
+                    <Template Context="s"><code>@s.StaffCode</code></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="FullName" Title="Họ và tên" Width="220px" />
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="UnitName" Title="Đơn vị công tác" />
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Property="PositionTitle" Title="Chức vụ" Width="210px" />
+                <RadzenDataGridColumn TItem="StaffLookupItemDto" Title="Tài khoản" Width="125px" TextAlign="TextAlign.Center">
+                    <Template Context="s">
+                        @if (s.UserId.HasValue)
+                        {
+                            <span class="aset-badge aset-badge-success">Đã cấp TK</span>
+                        }
+                        else if (_canCreateStaffAccounts)
+                        {
+                            <RadzenButton Text="Cấp TK"
+                                          Icon="person_add"
+                                          Size="ButtonSize.ExtraSmall"
+                                          ButtonStyle="ButtonStyle.Info"
+                                          Click="@(() => Navigation.NavigateTo($"/quan-tri/tai-khoan?staffId={s.Id}"))" />
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-neutral">Chưa có TK</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
 @code {
-    private static readonly IReadOnlyList<Gender> _genders = Enum.GetValues<Gender>();
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private static readonly IReadOnlyList<SelectOption<Gender>> _genderOptions =
+        Enum.GetValues<Gender>()
+            .Select(g => new SelectOption<Gender>(g, g.ToVietnamese()))
+            .ToList();
 
     private ActiveSessionValidationDto? _liveUser;
     private IReadOnlyList<FacultyItemDto> _faculties = [];
     private IReadOnlyList<LecturerItemDto> _lecturers = [];
+    private IReadOnlyList<StaffLookupItemDto> _generalStaff = [];
     private RadzenDataGrid<LecturerItemDto>? _lecturerGrid;
     private int _totalLecturers;
 
     private bool _isLoadingFaculties = true;
     private bool _isLoadingLecturers = true;
+    private bool _isLoadingStaff;
     private bool _isBusy;
     private UserFriendlyError? _error;
     private string? _successMessage;
@@ -361,6 +514,8 @@
     private bool _canManageFaculties;
     private bool _canManageLecturers;
     private bool _canManageStaff;
+    private bool _canCreateStaffAccounts;
+    private bool _canCreateFacultyAccounts;
     private string? _activeForm;
 
     // Faculty form
@@ -397,6 +552,7 @@
     // Filters
     private string? _lecturerSearch;
     private Guid? _facultyFilter;
+    private string? _staffSearch;
 
     protected override async Task OnInitializedAsync()
     {
@@ -413,10 +569,20 @@
         _canManageStaff = _canManageFaculties
                           || perms.Contains(PermissionCatalog.Personnel.ManageHomeroom)
                           || perms.Contains(PermissionCatalog.Identity.ManageStaffAccounts);
+        _canCreateStaffAccounts = perms.Contains(PermissionCatalog.Identity.ManageStaffAccounts);
+        _canCreateFacultyAccounts = perms.Contains(PermissionCatalog.Identity.ManageFacultyAccounts);
 
         await LoadFacultiesAsync();
         await FetchLecturersPageAsync(1, 15);
+        if (_canManageStaff)
+        {
+            await LoadGeneralStaffAsync();
+        }
     }
+
+    private bool CanCreateAccountForLecturer(LecturerItemDto lecturer)
+        => _canCreateStaffAccounts
+           || (_canCreateFacultyAccounts && _liveUser?.DataScope.FacultyIds.Contains(lecturer.FacultyId) == true);
 
     private IReadOnlyList<FacultyItemDto> GetWritableFaculties()
     {
@@ -559,6 +725,7 @@
             _staffFullName = string.Empty;
             _staffEmail = null;
             _staffPhone = null;
+            await LoadGeneralStaffAsync();
         }
         else
         {
@@ -696,5 +863,17 @@
         }
 
         _isLoadingLecturers = false;
+    }
+
+    private async Task LoadGeneralStaffAsync()
+    {
+        _isLoadingStaff = true;
+        var outcome = await Dispatcher.SendAsync(new GetStaffLookupQuery(_staffSearch, true));
+        if (outcome.IsSuccess && outcome.Value is not null)
+        {
+            _generalStaff = outcome.Value.Where(s => !s.FacultyId.HasValue).ToList();
+        }
+
+        _isLoadingStaff = false;
     }
 }

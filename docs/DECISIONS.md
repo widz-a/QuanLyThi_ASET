@@ -2,7 +2,7 @@
 
 **Tên project:** `QuanLyThi_ASET`  
 **Tên trường:** Học viện Kỹ thuật và Công nghệ An ninh  
-**Cập nhật gần nhất:** 17/12/2026 (Slice 0)
+- **Cập nhật gần nhất:** 22/12/2026 (Chốt phương án thiết kế Slice 3B – `DEC-ADR-018`)
 
 > Mọi quyết định tuân thủ cấu trúc quy định tại `docs/08_OPEN_DECISIONS.md` Mục 3. Tuyệt đối không coi các mục ở Phần 2 (Đang chờ xác nhận) là yêu cầu nghiệp vụ đã chốt.
 
@@ -52,6 +52,50 @@
   - Xuất/nhập Excel điểm và báo cáo xử lý trực tiếp trên `MemoryStream` (`ClosedXML`), không tạo dịch vụ lưu trữ file.
 - **Tác động:** `Domain/Grade`, `Domain/Common`, `Infrastructure/Time`, `Infrastructure/Persistence/Audit`, `Web/Program.cs`.
 - **Người xác nhận:** Người dùng (Phê duyệt Technical Design Review ngày 17/12/2026).
+
+### DEC-ADR-016 – Kiến trúc Thời khóa biểu (3A), Sổ đầu bài điện tử (3B), Chuyên cần (3C) và Biên bản Tư cách dự thi Snapshot bất biến (3D)
+- **ID:** `DEC-ADR-016`
+- **Ngày:** 17/12/2026
+- **Bối cảnh:** Mở rộng phạm vi hệ thống theo Documentation Pack `v1.5` (`Slice 3A -> 3B -> 3C -> 3D` trước `Slice 4`), yêu cầu phân tách tuyệt đối Lịch học dự kiến với Buổi học thực tế, kiểm soát mở lại sổ đầu bài theo phiên bản, áp dụng tiêu chí chuyên cần trên từng Học phần *(được cập nhật lên quy tắc tỷ lệ `> 20%` tổng số tiết kế hoạch tại `DEC-ADR-017`)* và đóng băng biên bản tư cách dự thi do Chủ nhiệm lớp phê duyệt cuối cùng.
+- **Quyết định:**
+  1. **Schema & Tính không phá hủy:** Đặt toàn bộ bảng mới của `Slice 3A–3D` trong schema `[Academic]` (`AcademicDbContext`), bảo toàn kiến trúc 7 Bounded Schemas / 7 DbContexts; giữ nguyên 100% thực thể `Subject` và `CourseOffering` của Slice 3 (không thêm cột tín chỉ/số tiết vào danh mục môn/học phần); quản lý số tiết kế hoạch – thực tế – còn thiếu tại `TeachingSchedule`, `ScheduledLesson` và `ActualLesson` (`PROP-1.4`).
+  2. **Lộ trình & Tách phụ thuộc Điểm `BP` (`OQ-01`, `PROP-1.3`):** Giữ thứ tự `Slice 3A -> 3B -> 3C -> 3D -> Slice 4`; Slice 3D đọc `BP` qua `IComponentGradeReadProvider` (Production chưa có điểm trả `(null, false)` -> `NeedsData`; Development hỗ trợ dữ liệu mẫu chỉ đọc cho `HP-ATPM-261-B1` để nghiệm thu UI; Slice 4 nối trực tiếp dữ liệu từ `[Grade]`).
+  3. **Phân quyền mặc định (`OQ-02`, `PROP-1.2`):** Quyền lập/điều chỉnh lịch (`Academic.Schedule.Manage`) thuộc `QLĐT`; quyền xác nhận sổ đầu bài cấp lớp (`Academic.Journal.VerifyClass`) cấp mặc định cho `CHU_NHIEM` + `QLĐT`; quyền mở lại sổ đầu bài đã xác nhận (`Academic.Journal.Reopen`) chỉ cấp cho `QLĐT`; quyền phê duyệt biên bản tư cách (`Academic.Eligibility.Approve`) cấp cho `CHU_NHIEM` (giữ bản ghi `Examination.Candidates.Confirm` cũ ở trạng thái ngừng dùng để tương thích ngược dữ liệu Slice 1).
+  4. **Quy tắc Phòng học, Số tiết & Phê duyệt Biên bản (`OQ-03..06`):** Lưu `RoomOrLocationName` + `NormalizedLocationKey` trên `ScheduledLesson` để kiểm tra trùng phòng ở Slice 3A; bắt buộc nhập giải trình khi `ActualPeriodCount > ScheduledLesson.PeriodCount` (hoặc buổi phát sinh `> 6` tiết); lớp `CUSTOM` phải có `HomeroomAssignment` hiệu lực để Chủ nhiệm phê duyệt biên bản; bắt buộc xử lý hết trường hợp `Chờ bổ sung dữ liệu` (`NeedsDataCount == 0`) trước khi Chủ nhiệm phê duyệt chốt `ApprovalSnapshot` bất biến.
+- **Tác động:** `docs/09_TEACHING_MANAGEMENT_TECHNICAL_DESIGN.md`, `Domain/Identity`, `Domain/Academic`, `Application/Features/Academic`, `Infrastructure/Persistence/Academic`, `Web/Components/Pages/Academic`, Unit & Integration Tests của Slice `3A–3D`.
+- **Người xác nhận:** Người dùng (Phê duyệt ngày 17/12/2026).
+
+### DEC-ADR-017 – Thay thế Ngưỡng Chuyên cần Cố định bằng Quy tắc Tỷ lệ 20% Tổng số tiết Kế hoạch của Học phần
+- **ID:** `DEC-ADR-017`
+- **Ngày:** 18/12/2026
+- **Bối cảnh:** Sau khi hoàn thành `Slice 3A` (Thời khóa biểu & Tiến độ số tiết kế hoạch theo từng `CourseOffering`), quy tắc chuyên cần cố định cũ đã ngừng áp dụng và được thay bằng quy tắc tỷ lệ phần trăm dựa trên tổng số tiết kế hoạch của từng Học phần (`CourseOffering`).
+- **Quyết định:**
+  1. **Công thức & Biên xét điều kiện chuyên cần (`FR-ATT-007`):**
+     - `AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods` (sử dụng số học `decimal` chính xác, không dùng `float`/`double`).
+     - `AttendanceRate <= 0.20m` (`<= 20%`, bao gồm biên đúng bằng `20%`): **Đạt điều kiện chuyên cần** (`EligibleByAttendance`).
+     - `AttendanceRate > 0.20m` (`> 20%`): **Không đủ điều kiện dự thi theo tiêu chí chuyên cần** (`IneligibleByAttendance`).
+  2. **Nguồn mẫu số & Cô lập theo Học phần:**
+     - `TotalPlannedPeriods` lấy trực tiếp từ tổng số tiết kế hoạch hiệu lực (`EffectivePlannedPeriods`) của đúng `CourseOffering` đang xét (từ `TeachingSchedule.TargetPlannedPeriods` hoặc tổng `PeriodCount` các `ScheduledLesson` hiệu lực của `Slice 3A`).
+     - `TotalAbsentPeriods` tổng hợp nghiêm ngặt từ các buổi học thực tế đã xác nhận và bản ghi điểm danh của **đúng `CourseOfferingId` đó**; chặn cứng ở tầng Domain nếu phát hiện bản ghi chuyên cần khác `CourseOfferingId`.
+     - Cách xử lý tiết vắng có lý do (`Excused`) và không lý do (`Unexcused`) được giữ cấu hình hóa qua `AttendanceEligibilityPolicyOptions` / `[Audit].[BusinessConfigurations]` (`Eligibility.AttendanceRule`, mặc định `IncludeExcusedAbsences = true`, `MaxAllowedAbsenceRate = 0.20m`).
+  3. **Xử lý an toàn khi thiếu hoặc bằng 0 số tiết kế hoạch:**
+     - Khi `TotalPlannedPeriods <= 0` (hoặc `null`), hệ thống trả về trạng thái `UndeterminedMissingPlannedPeriods` (`IsEligible = false`, dẫn tới `NeedsData` trong xét tư cách dự thi), tuyệt đối không âm thầm coi học viên là đủ điều kiện.
+  4. **Bảo toàn Snapshot bất biến (`FR-ELG-008`, `FR-ELG-009`):**
+     - `ExamEligibilityAssessment` và `ApprovalSnapshot` / `ApprovalSnapshotStudentItem` lưu đầy đủ `TotalPlannedPeriods`, `TotalAbsentPeriods`, `AttendanceRate`, `EligibilityResult` và `AssessedAt` (`AssessmentTimestamp`). Các snapshot lịch sử đã phê duyệt tuyệt đối không bị sửa ngược khi quy tắc hoặc dữ liệu nguồn thay đổi.
+- **Tác động:** `QuanLyThi_ASET.Domain/Academic/AttendanceEligibilityEvaluator.cs`, `DatabaseInitializer.cs` (`Eligibility.AttendanceRule`), `docs/01_SRS.md`, `docs/02_BUSINESS_WORKFLOWS.md`, `docs/08_OPEN_DECISIONS.md`, `docs/09_TEACHING_MANAGEMENT_TECHNICAL_DESIGN.md`, `docs/PROGRESS.md`, `docs/SOURCE_REQUIREMENTS.md`, và Unit/Integration Tests của Slice `3B–3D`.
+- **Người xác nhận:** Người dùng (Phê duyệt ngày 18/12/2026).
+
+### DEC-ADR-018 – Chốt Thiết kế Chi tiết & Quy tắc Nghiệp vụ cho Slice 3B (Sổ đầu bài điện tử)
+- **ID:** `DEC-ADR-018`
+- **Ngày:** 22/12/2026
+- **Bối cảnh:** Chuẩn bị triển khai `Slice 3B – Electronic Class Journal` nối tiếp sau `Slice 3A`, cần chốt 4 điểm nghiệp vụ (`BQ-3B-01..04`) về thẩm quyền lập sổ dạy thay, mốc cộng số tiết thực tế/điểm danh, quyền xem của `BGĐ` và điểm nối tiến độ tiết.
+- **Quyết định:**
+  1. **Thẩm quyền lập & xác nhận Sổ đầu bài khi dạy thay (`BQ-3B-01` – Phương án A):** Chỉ giảng viên đang được phân công hiệu lực trong `CourseOfferingLecturers` hoặc đã được `QLĐT` ghi nhận phân công trên buổi học dự kiến (`ScheduledLessonLecturers`) mới được lập/xác nhận Sổ đầu bài của Học phần đó.
+  2. **Mốc hiệu lực tính số tiết thực tế và chuyên cần (`BQ-3B-02`):** Tính chính thức ngay từ mốc Giảng viên xác nhận (`Status IN (LecturerConfirmed, ClassManagerVerified)`), đồng thời giữ bước `ClassManagerVerified` làm mốc kiểm tra/hậu kiểm cấp quản lý lớp theo quyền `Academic.Journal.VerifyClass`.
+  3. **Quyền xem Sổ đầu bài của Ban Giám đốc (`BQ-3B-03`):** Cấp mặc định quyền chỉ đọc `Academic.Journal.View` cho vai trò `BGD` (vẫn cấm tuyệt đối các quyền ghi/xác nhận/mở lại theo nguyên tắc Separation of Duties).
+  4. **Kết nối tiến độ số tiết thực tế (`BQ-3B-04`):** Cho phép nối truy vấn tổng hợp chỉ đọc `ConfirmedActualPeriods` và `UnconfirmedDraftActualPeriods` từ Sổ đầu bài vào `TeachingScheduleService.BuildCourseProgressDtosAsync` để hoàn thiện `FR-TT-006` mà không sửa đổi thực thể, bảng hay migration của Slice 3A.
+- **Tác động:** `docs/09_SLICE_3B_TECHNICAL_DESIGN.md`, `docs/04_RBAC_PERMISSION_MATRIX.md`, và làm căn cứ chuẩn khi triển khai `Slice 3B`.
+- **Người xác nhận:** Người dùng (Chốt phương án ngày 22/12/2026).
 
 ---
 

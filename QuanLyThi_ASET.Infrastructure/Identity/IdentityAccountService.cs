@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -6,14 +7,19 @@ using QuanLyThi_ASET.Application.Common;
 using QuanLyThi_ASET.Application.Features.Identity;
 using QuanLyThi_ASET.Domain.Common;
 using QuanLyThi_ASET.Domain.Identity;
+using QuanLyThi_ASET.Domain.Personnel;
+using QuanLyThi_ASET.Infrastructure.Persistence.Academic;
 using QuanLyThi_ASET.Infrastructure.Persistence.Audit;
 using QuanLyThi_ASET.Infrastructure.Persistence.Identity;
+using QuanLyThi_ASET.Infrastructure.Persistence.Personnel;
 
 namespace QuanLyThi_ASET.Infrastructure.Identity;
 
 public sealed class IdentityAccountService(
     IdentityDbContext identityDb,
     AuditDbContext auditDb,
+    PersonnelDbContext personnelDb,
+    AcademicDbContext academicDb,
     IPasswordHasher<ApplicationUser> passwordHasher,
     ICurrentUserService currentUser,
     IDataScopeService dataScopeService,
@@ -696,6 +702,219 @@ public sealed class IdentityAccountService(
             query.NormalizedPageSize);
     }
 
+    public async Task<AccountManagementLookupsDto> GetAccountManagementLookupsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var actorScope = await dataScopeService.GetCurrentUserScopeAsync(cancellationToken);
+
+        var existingUserNames = (await identityDb.Users
+                .AsNoTracking()
+                .Where(u => u.NormalizedUserName != null)
+                .Select(u => u.NormalizedUserName!)
+                .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var canManageStaff = currentUser.HasPermission(PermissionCatalog.Identity.ManageStaffAccounts);
+        var canManageFacultyAccounts = currentUser.HasPermission(PermissionCatalog.Identity.ManageFacultyAccounts);
+        var canCreateStudentAccounts = currentUser.HasPermission(PermissionCatalog.Identity.CreateStudentAccounts);
+        var canAssignHomeroom = currentUser.HasPermission(PermissionCatalog.Identity.AssignHomeroomRole);
+        var canAssignInvigilator = currentUser.HasPermission(PermissionCatalog.Identity.AssignInvigilatorRole);
+
+        // 1. Unlinked Students within Actor's Authority
+        var unlinkedStudents = new List<UnlinkedStudentLookupDto>();
+        if (canCreateStudentAccounts)
+        {
+            var studentQuery =
+                from s in personnelDb.Students.AsNoTracking()
+                join c in personnelDb.Classes.AsNoTracking() on s.CurrentPlatoonClassId equals c.Id
+                where s.UserId == null
+                      && (s.Status == StudentStatus.Studying || s.Status == StudentStatus.OnLeave)
+                select new { Student = s, Platoon = c };
+
+            if (!actorScope.HasInstitutionWideStudentManage && !canManageStaff)
+            {
+                var homeroomIds = actorScope.HomeroomClassIds.ToList();
+                studentQuery = studentQuery.Where(x => homeroomIds.Contains(x.Student.CurrentPlatoonClassId));
+            }
+
+            var rawStudents = await studentQuery
+                .OrderBy(x => x.Platoon.Code)
+                .ThenBy(x => x.Student.GivenName)
+                .ThenBy(x => x.Student.FamilyAndMiddleName)
+                .ThenBy(x => x.Student.StudentCode)
+                .Take(500)
+                .ToListAsync(cancellationToken);
+
+            foreach (var row in rawStudents)
+            {
+                var suggested = BuildSuggestedUserName(row.Student.StudentCode, "hv", existingUserNames);
+                unlinkedStudents.Add(new UnlinkedStudentLookupDto(
+                    StudentId: row.Student.Id,
+                    StudentCode: row.Student.StudentCode,
+                    FullName: row.Student.FullName,
+                    DateOfBirth: row.Student.DateOfBirth,
+                    Email: row.Student.Email,
+                    PhoneNumber: row.Student.PhoneNumber,
+                    PlatoonClassId: row.Platoon.Id,
+                    PlatoonClassCode: row.Platoon.Code,
+                    PlatoonClassName: row.Platoon.Name,
+                    SuggestedUserName: suggested,
+                    DisplayLabel: $"{row.Student.StudentCode} – {row.Student.FullName} (Lớp {row.Platoon.Code})"));
+            }
+        }
+
+        // 2. Unlinked Lecturers & Staff within Actor's Authority
+        var unlinkedStaff = new List<UnlinkedStaffLookupDto>();
+        if (canManageStaff || (canManageFacultyAccounts && actorScope.FacultyIds.Count > 0))
+        {
+            var staffRows = await personnelDb.Staff
+                .AsNoTracking()
+                .Where(s => s.UserId == null && s.IsActive)
+                .OrderBy(s => s.GivenName)
+                .ThenBy(s => s.FamilyAndMiddleName)
+                .ThenBy(s => s.StaffCode)
+                .Take(500)
+                .ToListAsync(cancellationToken);
+
+            var staffIds = staffRows.Select(s => s.Id).ToList();
+            var lecturersByStaffId = await personnelDb.Lecturers
+                .AsNoTracking()
+                .Where(l => staffIds.Contains(l.StaffId) && l.IsActive)
+                .ToDictionaryAsync(l => l.StaffId, cancellationToken);
+
+            var allFacultiesMap = await personnelDb.Faculties
+                .AsNoTracking()
+                .ToDictionaryAsync(f => f.Id, cancellationToken);
+
+            foreach (var s in staffRows)
+            {
+                lecturersByStaffId.TryGetValue(s.Id, out var lecturer);
+                var effectiveFacultyId = lecturer?.FacultyId ?? s.FacultyId;
+
+                if (!canManageStaff)
+                {
+                    // Faculty Manager can only create accounts for lecturers in their own Faculty
+                    if (lecturer is null || !actorScope.FacultyIds.Contains(lecturer.FacultyId))
+                    {
+                        continue;
+                    }
+                }
+
+                Faculty? faculty = null;
+                if (effectiveFacultyId.HasValue)
+                {
+                    allFacultiesMap.TryGetValue(effectiveFacultyId.Value, out faculty);
+                }
+
+                var isLecturer = lecturer is not null;
+                var suggested = BuildSuggestedUserName(s.StaffCode, isLecturer ? "gv" : "cb", existingUserNames);
+                var roleOrPos = isLecturer
+                    ? $"Giảng viên · {faculty?.Name ?? s.UnitName}"
+                    : $"{s.PositionTitle ?? "Cán bộ"} · {s.UnitName}";
+
+                unlinkedStaff.Add(new UnlinkedStaffLookupDto(
+                    StaffId: s.Id,
+                    LecturerId: lecturer?.Id,
+                    IsLecturer: isLecturer,
+                    StaffCode: s.StaffCode,
+                    FullName: s.FullName,
+                    Email: s.Email,
+                    PhoneNumber: s.PhoneNumber,
+                    UnitName: faculty?.Name ?? s.UnitName,
+                    PositionTitle: s.PositionTitle ?? (isLecturer ? "Giảng viên" : "Cán bộ"),
+                    FacultyId: faculty?.Id,
+                    FacultyCode: faculty?.Code,
+                    FacultyName: faculty?.Name,
+                    SuggestedUserName: suggested,
+                    DisplayLabel: $"{s.StaffCode} – {s.FullName} ({roleOrPos})"));
+            }
+        }
+
+        // 3. Friendly Scope Target Lookups (Faculties, Classes, Course Offerings)
+        var facultiesQuery = personnelDb.Faculties.AsNoTracking().Where(f => f.IsActive);
+        if (!canManageStaff && !actorScope.HasInstitutionWideAcademicRead && !actorScope.HasInstitutionWideStudentManage)
+        {
+            var allowedFacIds = actorScope.FacultyIds.ToList();
+            facultiesQuery = facultiesQuery.Where(f => allowedFacIds.Contains(f.Id));
+        }
+
+        var facultyLookups = (await facultiesQuery
+                .OrderBy(f => f.Code)
+                .ToListAsync(cancellationToken))
+            .Select(f => new ScopeTargetLookupDto(
+                f.Id,
+                f.Code,
+                f.Name,
+                $"{f.Code} – {f.Name}"))
+            .ToList();
+
+        var classesQuery = personnelDb.Classes.AsNoTracking().Where(c => c.IsActive);
+        if (!canManageStaff && !canAssignHomeroom && !actorScope.HasInstitutionWideStudentManage && !actorScope.HasInstitutionWideAcademicRead)
+        {
+            var allowedClsIds = actorScope.HomeroomClassIds.ToList();
+            classesQuery = classesQuery.Where(c => allowedClsIds.Contains(c.Id));
+        }
+
+        var classLookups = (await classesQuery
+                .OrderBy(c => c.Type)
+                .ThenBy(c => c.Code)
+                .ToListAsync(cancellationToken))
+            .Select(c => new ScopeTargetLookupDto(
+                c.Id,
+                c.Code,
+                c.Name,
+                $"{c.Code} – {c.Name} ({c.Type.ToShortVietnamese()})"))
+            .ToList();
+
+        var offeringsLookups = new List<ScopeTargetLookupDto>();
+        if (canManageStaff || canAssignInvigilator || actorScope.HasInstitutionWideAcademicManage || actorScope.FacultyIds.Count > 0)
+        {
+            var coQuery =
+                from co in academicDb.CourseOfferings.AsNoTracking()
+                join sub in academicDb.Subjects.AsNoTracking() on co.SubjectId equals sub.Id
+                select new { Offering = co, Subject = sub };
+
+            if (!canManageStaff && !canAssignInvigilator && !actorScope.HasInstitutionWideAcademicManage)
+            {
+                var allowedFacIds = actorScope.FacultyIds.ToList();
+                coQuery = coQuery.Where(x => allowedFacIds.Contains(x.Subject.FacultyId));
+            }
+
+            var rawOfferings = await coQuery
+                .OrderByDescending(x => x.Offering.CreatedAt)
+                .Take(200)
+                .ToListAsync(cancellationToken);
+
+            var offeringClassIds = rawOfferings.Select(x => x.Offering.ClassId).Distinct().ToList();
+            var classCodeMap = await personnelDb.Classes
+                .AsNoTracking()
+                .Where(c => offeringClassIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
+            offeringsLookups = rawOfferings
+                .Select(x =>
+                {
+                    var clsCode = classCodeMap.GetValueOrDefault(x.Offering.ClassId, "");
+                    var displayName = string.IsNullOrWhiteSpace(clsCode)
+                        ? x.Subject.Name
+                        : $"{x.Subject.Name} (Lớp {clsCode})";
+                    return new ScopeTargetLookupDto(
+                        x.Offering.Id,
+                        x.Offering.Code,
+                        displayName,
+                        $"{x.Offering.Code} – {displayName}");
+                })
+                .ToList();
+        }
+
+        return new AccountManagementLookupsDto(
+            UnlinkedStudents: unlinkedStudents,
+            UnlinkedStaff: unlinkedStaff,
+            Faculties: facultyLookups,
+            Classes: classLookups,
+            CourseOfferings: offeringsLookups);
+    }
+
     public async Task<Guid> CreateAccountAsync(
         CreateUserAccountCommand command,
         CancellationToken cancellationToken = default)
@@ -706,6 +925,181 @@ public sealed class IdentityAccountService(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        var effectiveScopes = command.Scopes.ToList();
+        var effectiveFullName = command.FullName?.Trim() ?? string.Empty;
+        var effectiveEmail = string.IsNullOrWhiteSpace(command.Email) ? null : command.Email.Trim();
+        var effectivePhone = string.IsNullOrWhiteSpace(command.PhoneNumber) ? null : command.PhoneNumber.Trim();
+        var effectiveOrgCode = string.IsNullOrWhiteSpace(command.OrganizationCode) ? null : command.OrganizationCode.Trim();
+        var effectiveUnitCode = string.IsNullOrWhiteSpace(command.UnitOrClassCode) ? null : command.UnitOrClassCode.Trim();
+        var effectiveUnitName = string.IsNullOrWhiteSpace(command.UnitOrClassName) ? null : command.UnitOrClassName.Trim();
+        var effectivePosition = string.IsNullOrWhiteSpace(command.PositionTitle) ? null : command.PositionTitle.Trim();
+
+        Student? linkedStudent = null;
+        Staff? linkedStaff = null;
+
+        if (command.LinkedStudentId.HasValue)
+        {
+            Guard.Ensure(
+                command.Category == AccountCategory.Student,
+                "STUDENT_LINK_CATEGORY_MISMATCH",
+                "Hồ sơ Học viên chỉ được gắn với tài khoản thuộc nhóm Học viên.");
+
+            linkedStudent = await personnelDb.Students
+                .FirstOrDefaultAsync(s => s.Id == command.LinkedStudentId.Value, cancellationToken)
+                ?? throw new NotFoundAppException("Không tìm thấy hồ sơ học viên được chọn để cấp tài khoản.");
+
+            Guard.Ensure(
+                !linkedStudent.UserId.HasValue,
+                "STUDENT_ALREADY_HAS_ACCOUNT",
+                $"Học viên '{linkedStudent.StudentCode} – {linkedStudent.FullName}' đã được cấp tài khoản đăng nhập trước đó.");
+
+            var platoon = await personnelDb.Classes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == linkedStudent.CurrentPlatoonClassId, cancellationToken)
+                ?? throw new NotFoundAppException("Không tìm thấy lớp quản lý của học viên.");
+
+            effectiveFullName = linkedStudent.FullName;
+            effectiveOrgCode = linkedStudent.StudentCode;
+            effectiveUnitCode = platoon.Code;
+            effectiveUnitName = platoon.Name;
+            effectivePosition = "Học viên";
+            effectiveEmail ??= linkedStudent.Email;
+            effectivePhone ??= linkedStudent.PhoneNumber;
+
+            if (!distinctRoles.Contains(SystemRoles.Student, StringComparer.OrdinalIgnoreCase))
+            {
+                distinctRoles = [SystemRoles.Student];
+            }
+
+            // Always ensure student receives authoritative Class + Self data scopes without manual GUID input
+            effectiveScopes.RemoveAll(s => s.ScopeType is DataScopeType.Class or DataScopeType.Self);
+            effectiveScopes.Add(new ScopeAssignmentSpec(
+                DataScopeType.Class,
+                platoon.Id,
+                platoon.Code,
+                platoon.Name));
+            effectiveScopes.Add(new ScopeAssignmentSpec(
+                DataScopeType.Self,
+                linkedStudent.Id,
+                linkedStudent.StudentCode,
+                linkedStudent.FullName));
+        }
+        else if (command.LinkedStaffId.HasValue)
+        {
+            Guard.Ensure(
+                command.Category != AccountCategory.Student,
+                "STAFF_LINK_CATEGORY_MISMATCH",
+                "Không thể gắn hồ sơ Cán bộ / Giảng viên vào tài khoản nhóm Học viên.");
+
+            linkedStaff = await personnelDb.Staff
+                .FirstOrDefaultAsync(s => s.Id == command.LinkedStaffId.Value && s.IsActive, cancellationToken)
+                ?? throw new NotFoundAppException("Không tìm thấy hồ sơ cán bộ / giảng viên được chọn.");
+
+            Guard.Ensure(
+                !linkedStaff.UserId.HasValue,
+                "STAFF_ALREADY_HAS_ACCOUNT",
+                $"Cán bộ / Giảng viên '{linkedStaff.StaffCode} – {linkedStaff.FullName}' đã được cấp tài khoản đăng nhập trước đó.");
+
+            var linkedLecturer = await personnelDb.Lecturers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(l => l.StaffId == linkedStaff.Id && l.IsActive, cancellationToken);
+
+            if (!currentUser.HasPermission(PermissionCatalog.Identity.ManageStaffAccounts))
+            {
+                // Delegated Faculty Head creating Lecturer account: enforce exact Faculty ownership on the selected Staff/Lecturer record
+                if (linkedLecturer is null || !actorScope.FacultyIds.Contains(linkedLecturer.FacultyId))
+                {
+                    throw new ForbiddenAccessException("Bạn chỉ được cấp tài khoản cho Giảng viên thuộc đúng Khoa mình quản lý.");
+                }
+            }
+
+            var targetFacultyId = linkedLecturer?.FacultyId ?? linkedStaff.FacultyId;
+            Faculty? targetFaculty = null;
+            if (targetFacultyId.HasValue)
+            {
+                targetFaculty = await personnelDb.Faculties
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(f => f.Id == targetFacultyId.Value, cancellationToken);
+            }
+
+            effectiveFullName = linkedStaff.FullName;
+            effectiveOrgCode = linkedStaff.StaffCode;
+            effectiveUnitCode = targetFaculty?.Code ?? effectiveUnitCode;
+            effectiveUnitName = targetFaculty?.Name ?? linkedStaff.UnitName;
+            effectivePosition ??= linkedStaff.PositionTitle ?? (linkedLecturer is not null ? "Giảng viên" : "Cán bộ");
+            effectiveEmail ??= linkedStaff.Email;
+            effectivePhone ??= linkedStaff.PhoneNumber;
+
+            if (targetFaculty is not null
+                && (linkedLecturer is not null
+                    || distinctRoles.Contains(SystemRoles.Lecturer, StringComparer.OrdinalIgnoreCase)
+                    || distinctRoles.Contains(SystemRoles.Faculty, StringComparer.OrdinalIgnoreCase)))
+            {
+                if (!effectiveScopes.Any(s => s.ScopeType == DataScopeType.Faculty && s.TargetEntityId == targetFaculty.Id))
+                {
+                    effectiveScopes.Add(new ScopeAssignmentSpec(
+                        DataScopeType.Faculty,
+                        targetFaculty.Id,
+                        targetFaculty.Code,
+                        targetFaculty.Name));
+                }
+            }
+
+            // Automatically sync any active Homeroom Assignments already assigned to this Staff record
+            if (currentUser.HasPermission(PermissionCatalog.Identity.ManageStaffAccounts)
+                || currentUser.HasPermission(PermissionCatalog.Identity.AssignHomeroomRole))
+            {
+                var activeHomeroomClasses = await (
+                    from h in personnelDb.HomeroomAssignments.AsNoTracking()
+                    join c in personnelDb.Classes.AsNoTracking() on h.ClassId equals c.Id
+                    where h.StaffId == linkedStaff.Id && h.EndAt == null && c.IsActive
+                    select c)
+                    .ToListAsync(cancellationToken);
+
+                if (activeHomeroomClasses.Count > 0)
+                {
+                    if (!distinctRoles.Contains(SystemRoles.HomeroomTeacher, StringComparer.OrdinalIgnoreCase))
+                    {
+                        distinctRoles.Add(SystemRoles.HomeroomTeacher);
+                    }
+
+                    foreach (var cls in activeHomeroomClasses)
+                    {
+                        if (!effectiveScopes.Any(s => s.ScopeType == DataScopeType.Class && s.TargetEntityId == cls.Id))
+                        {
+                            effectiveScopes.Add(new ScopeAssignmentSpec(DataScopeType.Class, cls.Id, cls.Code, cls.Name));
+                        }
+                    }
+                }
+            }
+
+            // Automatically sync any active Course Offering teaching assignments already assigned to this Lecturer
+            if (linkedLecturer is not null)
+            {
+                var assignedOfferings = await (
+                    from cl in academicDb.CourseOfferingLecturers.AsNoTracking()
+                    join co in academicDb.CourseOfferings.AsNoTracking() on cl.CourseOfferingId equals co.Id
+                    join sub in academicDb.Subjects.AsNoTracking() on co.SubjectId equals sub.Id
+                    where cl.LecturerId == linkedLecturer.Id && cl.IsActive
+                    select new { co.Id, co.Code, SubjectName = sub.Name })
+                    .ToListAsync(cancellationToken);
+
+                foreach (var co in assignedOfferings)
+                {
+                    if (!effectiveScopes.Any(s => s.ScopeType == DataScopeType.CourseOffering && s.TargetEntityId == co.Id))
+                    {
+                        effectiveScopes.Add(new ScopeAssignmentSpec(
+                            DataScopeType.CourseOffering,
+                            co.Id,
+                            co.Code,
+                            $"{co.Code} – {co.SubjectName}"));
+                    }
+                }
+            }
+        }
+
+        Guard.Ensure(!string.IsNullOrWhiteSpace(effectiveFullName), "FULLNAME_REQUIRED", "Họ và tên không được để trống.");
+
         AccountDelegationPolicy.ValidatePasswordPolicy(command.InitialPassword, "Mật khẩu khởi tạo");
         AccountDelegationPolicy.ValidateAccountCreationAuthority(
             currentUser.Permissions,
@@ -714,28 +1108,26 @@ public sealed class IdentityAccountService(
             actorScope.HasInstitutionWideStudentManage,
             command.Category,
             distinctRoles,
-            command.Scopes);
+            effectiveScopes);
 
         var normalizedUserName = NormalizeKey(command.UserName.Trim());
         var duplicateUser = await identityDb.Users
             .AnyAsync(u => u.NormalizedUserName == normalizedUserName, cancellationToken);
         Guard.Ensure(!duplicateUser, "USERNAME_ALREADY_EXISTS", $"Tên đăng nhập '{command.UserName.Trim()}' đã tồn tại.");
 
-        var cleanEmail = string.IsNullOrWhiteSpace(command.Email) ? null : command.Email.Trim();
-        var normalizedEmail = cleanEmail is null ? null : NormalizeKey(cleanEmail);
+        var normalizedEmail = effectiveEmail is null ? null : NormalizeKey(effectiveEmail);
         if (normalizedEmail is not null)
         {
             var duplicateEmail = await identityDb.Users
                 .AnyAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
-            Guard.Ensure(!duplicateEmail, "EMAIL_ALREADY_EXISTS", $"Email '{cleanEmail}' đã được sử dụng bởi tài khoản khác.");
+            Guard.Ensure(!duplicateEmail, "EMAIL_ALREADY_EXISTS", $"Email '{effectiveEmail}' đã được sử dụng bởi tài khoản khác.");
         }
 
-        var cleanOrgCode = string.IsNullOrWhiteSpace(command.OrganizationCode) ? null : command.OrganizationCode.Trim();
-        if (cleanOrgCode is not null)
+        if (effectiveOrgCode is not null)
         {
             var duplicateOrgCode = await identityDb.Users
-                .AnyAsync(u => u.OrganizationCode == cleanOrgCode, cancellationToken);
-            Guard.Ensure(!duplicateOrgCode, "ORGCODE_ALREADY_EXISTS", $"Mã định danh '{cleanOrgCode}' đã được gắn cho một tài khoản khác.");
+                .AnyAsync(u => u.OrganizationCode == effectiveOrgCode, cancellationToken);
+            Guard.Ensure(!duplicateOrgCode, "ORGCODE_ALREADY_EXISTS", $"Mã định danh '{effectiveOrgCode}' đã được gắn cho một tài khoản khác.");
         }
 
         var now = clock.BusinessNow;
@@ -746,17 +1138,17 @@ public sealed class IdentityAccountService(
             Id = Guid.NewGuid(),
             UserName = command.UserName.Trim(),
             NormalizedUserName = normalizedUserName,
-            Email = cleanEmail,
+            Email = effectiveEmail,
             NormalizedEmail = normalizedEmail,
-            EmailConfirmed = cleanEmail is not null,
-            PhoneNumber = string.IsNullOrWhiteSpace(command.PhoneNumber) ? null : command.PhoneNumber.Trim(),
-            FullName = command.FullName.Trim(),
+            EmailConfirmed = effectiveEmail is not null,
+            PhoneNumber = effectivePhone,
+            FullName = effectiveFullName,
             Category = command.Category,
             Status = AccountStatus.Active,
-            OrganizationCode = cleanOrgCode,
-            UnitOrClassCode = string.IsNullOrWhiteSpace(command.UnitOrClassCode) ? null : command.UnitOrClassCode.Trim(),
-            UnitOrClassName = string.IsNullOrWhiteSpace(command.UnitOrClassName) ? null : command.UnitOrClassName.Trim(),
-            PositionTitle = string.IsNullOrWhiteSpace(command.PositionTitle) ? null : command.PositionTitle.Trim(),
+            OrganizationCode = effectiveOrgCode,
+            UnitOrClassCode = effectiveUnitCode,
+            UnitOrClassName = effectiveUnitName,
+            PositionTitle = effectivePosition,
             SecurityStamp = Guid.NewGuid().ToString("N"),
             ConcurrencyStamp = Guid.NewGuid().ToString("N"),
             LockoutEnabled = true,
@@ -777,7 +1169,7 @@ public sealed class IdentityAccountService(
             });
         }
 
-        foreach (var scopeSpec in command.Scopes)
+        foreach (var scopeSpec in effectiveScopes)
         {
             identityDb.UserDataScopes.Add(UserDataScope.Grant(
                 user.Id,
@@ -791,6 +1183,17 @@ public sealed class IdentityAccountService(
 
         await identityDb.SaveChangesAsync(cancellationToken);
 
+        if (linkedStudent is not null)
+        {
+            linkedStudent.LinkUserAccount(user.Id, now, actorName);
+            await personnelDb.SaveChangesAsync(cancellationToken);
+        }
+        else if (linkedStaff is not null)
+        {
+            linkedStaff.LinkUserAccount(user.Id, now, actorName);
+            await personnelDb.SaveChangesAsync(cancellationToken);
+        }
+
         await auditService.RecordAsync(
             "USER_ACCOUNT_CREATED",
             "UserAccount",
@@ -803,10 +1206,16 @@ public sealed class IdentityAccountService(
                 Category = user.Category.ToString(),
                 user.OrganizationCode,
                 user.UnitOrClassName,
+                LinkedStudentId = linkedStudent?.Id,
+                LinkedStaffId = linkedStaff?.Id,
                 Roles = distinctRoles,
-                Scopes = command.Scopes
+                Scopes = effectiveScopes
             },
-            reason: "Tạo tài khoản mới theo phân quyền đơn vị",
+            reason: linkedStudent is not null
+                ? $"Cấp tài khoản đăng nhập cho học viên {linkedStudent.StudentCode}"
+                : linkedStaff is not null
+                    ? $"Cấp tài khoản đăng nhập cho cán bộ/giảng viên {linkedStaff.StaffCode}"
+                    : "Tạo tài khoản mới theo phân quyền đơn vị",
             cancellationToken: cancellationToken);
 
         return user.Id;
@@ -1370,6 +1779,45 @@ public sealed class IdentityAccountService(
         }
 
         return currentUser.UserId.Value;
+    }
+
+    private static string BuildSuggestedUserName(
+        string code,
+        string fallbackPrefix,
+        IReadOnlySet<string> existingNormalizedUserNames)
+    {
+        var sb = new StringBuilder(code.Length);
+        foreach (var ch in code.Trim())
+        {
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '_')
+            {
+                sb.Append(char.ToLowerInvariant(ch));
+            }
+            else if (ch == '-' || ch == ' ')
+            {
+                sb.Append('_');
+            }
+        }
+
+        var candidate = sb.ToString().Trim('_');
+        if (candidate.Length < 3)
+        {
+            candidate = $"{fallbackPrefix}_{candidate}".Trim('_');
+            if (candidate.Length < 3)
+            {
+                candidate = $"{fallbackPrefix}_01";
+            }
+        }
+
+        var baseCandidate = candidate;
+        var suffix = 1;
+        while (existingNormalizedUserNames.Contains(NormalizeKey(candidate)))
+        {
+            candidate = $"{baseCandidate}_{suffix}";
+            suffix++;
+        }
+
+        return candidate;
     }
 
     private static string NormalizeKey(string value) => value.Trim().ToUpperInvariant();

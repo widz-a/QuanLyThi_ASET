@@ -1,55 +1,127 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 17/12/2026  
-**Slice hiện tại:** Hoàn thành **Slice 3** – Sẵn sàng chuyển sang **Slice 4**
+**Cập nhật gần nhất:** 25/12/2026 (Hoàn thành **Slice 3C – Quản lý & Tổng hợp Chuyên cần** – `DEC-ADR-017` / `DEC-ADR-018`)  
+**Slice hiện tại:** Hoàn thành **Slice 3C** – Sẵn sàng chuyển sang **Slice 3D (Xét duyệt Tư cách dự thi & Biên bản `ApprovalSnapshot` bất biến)**
 
 ---
 
-## 1. Tổng hợp trạng thái các Vertical Slices
+## 1. Tổng hợp trạng thái các Vertical Slices (theo Documentation Pack v1.5)
 
 | Slice | Phạm vi | Trạng thái | Ghi chú |
 |---|---|---|---|
 | **Slice 0** | Solution Clean Architecture, cấu hình, logging, error handling, SQL Server, 7 DbContexts nền, UI shell Radzen, migrations đầu tiên | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 41/41 tests xanh |
 | **Slice 1** | Identity, RBAC, Data Scope, khởi tạo Admin, đăng nhập Static SSR, thu hồi phiên, hồ sơ & lịch sử cá nhân, quản lý tài khoản/vai trò | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 55/55 tests xanh |
 | **Slice 2** | Khoa, cán bộ, giảng viên, học viên, lớp (`PLATOON`/`CUSTOM`), membership, chủ nhiệm | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 63/63 tests xanh; Migration `[Personnel]` hoàn tất |
-| **Slice 3** | Năm học, học kỳ, môn học, Course Offering, snapshot roster, giảng viên | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 68/68 tests xanh; Migration `[Academic]` hoàn tất |
-| **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chờ triển khai | Bước tiếp theo |
-| **Slice 5** | Kỳ thi, ca/phòng thi, điều kiện dự thi, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
-| **Slice 6** | Điểm danh, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chưa bắt đầu | — |
+| **Slice 3** | Năm học, học kỳ, môn học, Course Offering, snapshot roster, giảng viên | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 68/68 tests xanh; Migration `[Academic]` cơ sở hoàn tất |
+| **Slice 3A** | Quản lý thời khóa biểu/lịch giảng dạy, kiểm tra xung đột 4 chiều, tiến độ tiết kế hoạch và lịch sử thay đổi | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 90/90 tests xanh; Migration `AddTeachingScheduleAndChangeHistory` hoàn tất |
+| **Slice 3B** | Sổ đầu bài điện tử, xác nhận 2 tầng, giám sát 4 nhóm cảnh báo, mở lại có kiểm soát theo phiên bản & xuất Excel/PDF | **Hoàn thành (24/12/2026)** | Build 0 warnings/0 errors; 95/95 tests xanh; Migration `AddActualLessonsAndElectronicClassJournals` hoàn tất |
+| **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch), thống kê, cảnh báo & xuất Excel/PDF | **Hoàn thành (25/12/2026)** | Build 0 warnings/0 errors; **107/107 tests xanh**; Migration `AddStudentCourseAttendanceSummaries` hoàn tất |
+| **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | Chờ triển khai | Bước tiếp theo |
+| **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chưa bắt đầu | — |
+| **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
+| **Slice 6** | Điểm danh ca thi, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chưa bắt đầu | — |
 | **Slice 7** | Phúc khảo `CP`, duyệt/khóa/công bố và mở khóa bảng điểm | Chưa bắt đầu | — |
-| **Slice 8** | Thông báo, deadline, Dashboard theo vai trò, 6 báo cáo Excel/PDF, tìm kiếm, Audit UI | Chưa bắt đầu | — |
+| **Slice 8** | Thông báo, deadline, Dashboard theo vai trò, báo cáo Excel/PDF, tìm kiếm, Audit UI | Chưa bắt đầu | — |
 | **Slice 9** | Hardening bảo mật/hiệu năng, Seed Data hoàn chỉnh, E2E Playwright, đóng gói Windows | Chưa bắt đầu | — |
 
 ---
 
-## 2. Chi tiết hạng mục đã hoàn thành ở Slice 3
+## 2. Chi tiết hạng mục đã hoàn thành ở Slice 3A
 
-1. **Schema `[Academic]` & EF Core Migration (`20261217100936_InitialAcademicCatalogAndCourseOfferings`):**
-   - Khởi tạo 7 bảng nghiệp vụ trong `[Academic]`: `AcademicYears`, `Semesters`, `Subjects`, `CourseOfferings`, `CourseOfferingLecturers`, `CourseOfferingStudents`, `CourseOfferingRosterHistories`.
-   - Tuân thủ nghiêm ngặt phạm vi ngoài hệ thống (`SOURCE_REQUIREMENTS.md` Mục 3.2): `Subjects` và `CourseOfferings` **không** lưu số tín chỉ, số tiết lý thuyết/thực hành hay GPA; chỉ lưu cờ `DefaultHasPractice` / `HasPractice` để xác định công thức điểm `BP` 3 cột hay 4 cột (`FR-GR-007`).
-   - Cài đặt **Filtered Unique Indexes & Ràng buộc dữ liệu trên SQL Server**:
-     - `UX_CourseOfferings_Semester_Subject_Class`: chống mở trùng một môn học cho cùng một lớp (`PLATOON` hoặc `CUSTOM`) trong cùng học kỳ.
-     - `UX_CourseOfferingLecturers_SingleMain` (`WHERE [Role] = 'Main' AND [IsActive] = 1`): khóa cứng mỗi Học phần chỉ có đúng **1 Giảng viên chính** hiệu lực tại mọi thời điểm (`FR-ACA-003`), cho phép gán nhiều Giảng viên hỗ trợ và giữ nguyên lịch sử khi thay đổi phân công.
-     - `UX_CourseOfferingStudents_Course_Student`: bảo đảm mỗi học viên có một dòng snapshot duy nhất trên mỗi Học phần (rút tên chuyển sang `EnrollmentStatus = Removed`, tuyệt đối không xóa vật lý).
-2. **Nghiệp vụ Danh mục Học thuật, Mở Học phần, Snapshot Roster Cô lập & Máy trạng thái 7 Bước:**
-   - **Năm học – Học kỳ – Môn học:** Kiểm soát ngày Học kỳ nằm trọn trong Năm học, tự động gỡ cờ hiện hành cũ khi đặt `IsCurrent = true`, hỗ trợ tự sinh mã Môn học duy nhất khi để trống (`FR-DATA-009`), chặn xóa mềm Môn học đã từng mở Học phần.
-   - **Mở Học phần (`QLĐT` độc quyền theo `FR-ACA-001`, `OD-002`):** Hỗ trợ mở theo cả lớp `PLATOON` và lớp `CUSTOM` (`FR-ACA-002`), xem trước danh sách học viên đương nhiệm (`PreviewClassCurrentRosterQuery`), chụp **Snapshot Roster** tại thời điểm mở với số thứ tự `STT` cố định theo khóa sắp xếp họ tên tiếng Việt (`FR-ACA-004`).
-   - **Cô lập tuyệt đối Snapshot Roster trước biến động chuyển lớp (`FR-ACA-006`, `FR-ACA-007`):** Khi học viên chuyển lớp `PLATOON` sau thời điểm mở học phần, các học phần đã mở trước đó giữ nguyên học viên trong snapshot kèm cảnh báo đối chiếu lớp hiện tại (`HasTransferredPlatoonSinceSnapshot`), còn các học phần mở mới tự động lấy theo lớp mới.
-   - **Chỉnh sửa Roster có kiểm soát (`FR-ACA-005`):** Chỉ `QLĐT` và `PQLHV` được thêm/rút/khôi phục học viên trên roster với lý do bắt buộc, ghi đầy đủ vào `CourseOfferingRosterHistories` và `[Audit].[AuditLogs]`.
-   - **Đồng bộ `Data Scope` Liên Schema & Phân quyền Đọc:** Khi phân công hoặc cập nhật Giảng viên cho Học phần, hệ thống tự động cấp/thu hồi `UserDataScope(DataScopeType.CourseOffering)` trong `[Identity]` trên cùng giao dịch SQL nguyên tử; đồng thời mở rộng `PersonnelService` để `GIANG_VIEN` xem được hồ sơ các học viên đang thuộc Học phần mình giảng dạy (`04_RBAC_PERMISSION_MATRIX` L45).
-   - **Vòng đời 7 trạng thái & Theo dõi nợ điểm cá nhân (`FR-ACA-008`, `FR-ACA-009`, `08_OPEN_DECISIONS` L28):** Kiểm soát chặt chẽ luồng `DRAFT -> OPEN -> TEACHING -> EXAMINATION -> FINALIZING -> COMPLETED -> CLOSED`; cho phép Học phần đạt `COMPLETED`/`CLOSED` ngay cả khi có học viên mang trạng thái `IncompleteDebt` (Còn nợ điểm), và khóa bất biến Học phần khi đã chuyển sang `CLOSED`.
-3. **Hai màn hình Giao diện Nghiệp vụ trên Blazor Interactive Server:**
-   - `/hoc-thuat/nam-hoc-va-mon-hoc`: Quản lý Năm học, Học kỳ và Danh mục Môn học theo Khoa phụ trách.
-   - `/hoc-thuat/hoc-phan`: Mở Học phần mới kèm bảng xem trước & chọn học viên chụp Snapshot Roster, cập nhật phân công Giảng viên chính/hỗ trợ, chuyển trạng thái vòng đời 7 bước, thêm/rút/khôi phục học viên trong Roster, cập nhật trạng thái hoàn thành/nợ điểm từng học viên và tra cứu Nhật ký biến động Roster.
-4. **Development Demo Seed Data (`AcademicDemoSeeder`):**
-   - Khởi tạo nhất quán ở môi trường `Development` (không chạy ở `Production`): 2 Năm học (`2025-2026`, `2026-2027`), 3 Học kỳ, 4 Môn học và 3 Học phần mẫu (2 mở theo `PLATOON` `B1-D48`/`B2-D48`, 1 mở theo `CUSTOM` `ANH-N1-D48`) khớp trực tiếp với `DemoCourseOfferingId` của tài khoản `giangvien_01`.
+1. **Mở rộng Schema `[Academic]` không phá hủy (`20261217164237_AddTeachingScheduleAndChangeHistory`):**
+   - Bổ sung 4 bảng mới vào `[Academic]`: `TeachingSchedules`, `ScheduledLessons`, `ScheduledLessonLecturers`, `ScheduleChangeHistories` (giữ nguyên 100% 7 bảng của Slice 3 và không thêm cột tín chỉ/số tiết vào `Subjects` hay `CourseOfferings` theo `DEC-ADR-016`).
+   - Tuân thủ nghiêm ngặt `FR-TT-009`: `TeachingSchedule` và `ScheduledLesson` chỉ đại diện cho kế hoạch dự kiến, hoàn toàn không chứa cột quân số/điểm danh thực tế hay trạng thái sổ đầu bài (được khóa bằng Unit Test reflection).
+   - Cài đặt Filtered Unique Indexes `UX_TeachingSchedules_CourseOfferingId`, `UX_ScheduledLessonLecturers_SingleMain` (`WHERE [Role] = 'Main'`) và các Composite Indexes phục vụ kiểm tra trùng lịch theo Giảng viên, Lớp và mã Phòng chuẩn hóa (`NormalizedLocationKey`).
+2. **Động cơ Kiểm tra Xung đột 4 Chiều & Nghiệp vụ Điều chỉnh Thời khóa biểu (`FR-TT-001..008`):**
+   - **Xem lịch đa chế độ (`FR-TT-001`):** Hỗ trợ chế độ xem **Theo Tuần** (Thứ Hai – Chủ Nhật), **Theo Tháng** và **Theo Học kỳ**.
+   - **Phân công Giảng viên chính/hỗ trợ trên buổi học (`FR-TT-002`, `FR-TT-003`):** Kiểm tra giảng viên thuộc danh sách `CourseOfferingLecturers`; nếu điều động/dạy thay bởi giảng viên ngoài danh sách mặc định của Học phần thì bắt buộc xác nhận `IsAuthorizedAssignmentOverride = true` kèm lý do điều động.
+   - **Kiểm tra trùng lịch 4 chiều trước khi lưu và trước khi công bố (`FR-TT-005`):**
+     1. Trùng lịch Giảng viên (cả `Main` và `Supporting`).
+     2. Trùng lịch Lớp học trực tiếp (`ClassId`).
+     3. **Trùng lịch Học viên liên lớp (`PLATOON` ↔ `CUSTOM`):** Phát hiện xung đột khi hai học phần mở cho hai lớp khác nhau (ví dụ `B1-D48` và `ANH-N1-D48`) nhưng có chung học viên đang `Active` trong `CourseOfferingStudents`.
+     4. Trùng Phòng / Địa điểm học theo mã chuẩn hóa (`NormalizedLocationKey`, ví dụ `" p. 201 "` khớp `"P.201"`).
+   - **Điều chỉnh lịch, Nghỉ/Hủy buổi, Lịch học bù/Dạy thay & Lưu vết bất biến (`FR-TT-004`, `FR-TT-008`):**
+     - Buổi đã hủy (`Cancelled`) hoặc đã dời sang buổi khác (`RescheduledOut`) được giữ nguyên trong lịch sử và giải phóng ngay phòng/giảng viên/lớp cho lịch khác.
+     - Mọi thay đổi đều ghi vào `ScheduleChangeHistories` kèm JSON lịch cũ/lịch mới, người thực hiện, thời điểm, lý do bắt buộc và **snapshot danh sách lớp/học viên đang thuộc học phần tại thời điểm thay đổi**, đồng thời ghi `AuditLogs`.
+   - **Theo dõi số tiết & Tiến độ giảng dạy (`FR-TT-006`, `FR-TT-007`):** Thống kê theo từng Học phần gồm định mức kế hoạch (`TargetPlannedPeriods`), số tiết đã xếp lịch (`ScheduledPlannedPeriods`), số tiết thực tế đã xác nhận (tích hợp trực tiếp từ Slice 3B) và số tiết còn thiếu (`RemainingPeriods`).
+3. **Phân quyền RBAC + Data Scope (`DEC-ADR-016` / `OQ-02`):**
+   - Bổ sung 2 mã quyền `Academic.Schedule.View` và `Academic.Schedule.Manage` (tổng danh mục nâng lên 41 quyền ở Slice 3A).
+   - Chỉ `QLĐT` giữ mặc định `Academic.Schedule.Manage`; `GIANG_VIEN` xem lịch các học phần mình dạy **cộng thêm các buổi dạy thay riêng lẻ** được phân công cho mình; `KHOA` xem theo khoa; `CHU_NHIEM` xem theo lớp được giao; `HOC_VIEN` xem lịch các học phần mình theo học (và ẩn danh sách mã học viên khác trong lịch sử đổi lịch); `ADMIN` kỹ thuật và `COI_THI` không có quyền truy cập thời khóa biểu.
+4. **Giao diện Nghiệp vụ `/hoc-thuat/thoi-khoa-bieu` & Development Seeder:**
+   - Cung cấp bảng lịch trực quan 7 ngày trong tuần + lưới chi tiết Tuần/Tháng/Học kỳ, kiểm tra xung đột trực tiếp trước khi lưu, biểu mẫu xếp lịch lặp hàng tuần, đổi phòng/giảng viên, báo nghỉ, xếp lịch bù liên kết buổi gốc, bảng thống kê tiến độ số tiết, công bố TKB và ngăn tra cứu Nhật ký thay đổi lịch.
+   - `AcademicDemoSeeder` khởi tạo idempotent ở `Development` thời khóa biểu cho cả 3 học phần mẫu (`HP-ATPM-261-B1`, `HP-DTSO-261-B2`, `HP-TACN-261-N1`), bao gồm cả kịch bản dời lịch & học bù mẫu.
 
 ---
 
-## 3. Hướng dẫn Demo & Kiểm tra Slice 3
-1. Chạy `dotnet test QuanLyThi_ASET.sln` (`68/68 Passed`).
+## 3. Hướng dẫn Demo & Kiểm tra Slice 3A
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`95/95 Passed`**).
 2. Chạy `dotnet run --project QuanLyThi_ASET.Web`:
-   - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/nam-hoc-va-mon-hoc` thêm Môn học mới (có thể bỏ trống Mã môn để hệ thống tự sinh); vào `/hoc-thuat/hoc-phan` bấm **"Mở học phần mới"**, chọn Học kỳ + Môn học + Lớp (`PLATOON` hoặc `CUSTOM`) để xem trước danh sách học viên trước khi chốt Snapshot Roster, đổi phân công giảng viên và chuyển trạng thái vòng đời học phần.
-   - Đăng nhập `pqlhv_demo` (`Aset@2026`) → vào `/nhan-su/hoc-vien` chuyển lớp một học viên từ `B1-D48` sang `B2-D48`, sau đó sang `/hoc-thuat/hoc-phan` mở chi tiết học phần `HP-ATPM-261-B1` để kiểm chứng học viên vẫn nằm nguyên trong Snapshot Roster kèm nhãn đối chiếu lớp hiện tại, và thử bổ sung/rút học viên với lý do bắt buộc.
-   - Đăng nhập `giangvien_01`, `khoa_cntt`, `chunhiem_b1`, `hocvien_01` (`Aset@2026`) → vào `/hoc-thuat/hoc-phan` kiểm chứng mỗi vai trò chỉ nhìn thấy đúng các Học phần và phạm vi Roster được phân quyền.
+   - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/thoi-khoa-bieu`, chuyển đổi giữa chế độ **Theo Tuần / Theo Tháng / Theo Học kỳ**; bấm **"Xếp buổi học dự kiến"**, thử chọn trùng phòng `P.201` hoặc trùng khung tiết với lớp `CUSTOM` Tiếng Anh để xem cảnh báo xung đột trực tiếp; thử sửa phòng, báo nghỉ, xếp lịch bù và mở **"Lịch sử đổi lịch"** để kiểm tra snapshot trước/sau + số học viên ảnh hưởng.
+   - Đăng nhập `giangvien_01`, `chunhiem_b1`, `khoa_cntt`, `hocvien_01` (`Aset@2026`) → vào `/hoc-thuat/thoi-khoa-bieu` kiểm chứng mỗi vai trò chỉ thấy đúng lịch trong phạm vi Data Scope của mình và không hiển thị các nút chỉnh sửa của `QLĐT`.
+
+---
+
+## 4. Chi tiết hạng mục đã hoàn thành ở Slice 3B
+
+1. **Mở rộng Schema `[Academic]` hoàn toàn bổ sung (`20261224152838_AddActualLessonsAndElectronicClassJournals`):**
+   - Bổ sung 6 bảng mới vào `[Academic]`: `ActualLessons`, `ActualLessonLecturers`, `ElectronicClassJournals`, `AttendanceRecords`, `ClassJournalVersionSnapshots`, `ClassJournalConfirmationEvents` (giữ nguyên 100% các bảng của Slice 3 và Slice 3A, không làm thay đổi lịch kế hoạch `ScheduledLessons`).
+   - Bảo đảm tách biệt nghiêm ngặt giữa **Buổi học dự kiến** (`ScheduledLesson`) và **Buổi học thực tế / Sổ đầu bài / Điểm danh** (`ActualLesson` + `ElectronicClassJournal` + `AttendanceRecord` – `FR-TT-009`, `FR-TT-010`, `FR-LOG-001..003`, `FR-ATT-002`).
+   - Cài đặt Filtered Unique Indexes `UX_ActualLessons_ScheduledLessonId_Active` (mỗi buổi kế hoạch tối đa 1 buổi thực tế đang hoạt động, trong khi vẫn cho phép `ScheduledLessonId = NULL` cho buổi dạy bù/phát sinh ngoài TKB mà không sinh buổi lịch giả), `UX_ElectronicClassJournals_ActualLessonId`, `UX_AttendanceRecords_Journal_Student` và `UX_ClassJournalVersionSnapshots_Journal_Version_Stage`.
+2. **Nghiệp vụ Ghi sổ, Điểm danh, Đối chiếu sai lệch & Kiểm soát phương sai số tiết (`FR-LOG-001..010`, `DEC-ADR-018`):**
+   - Hỗ trợ ghi nhận buổi dạy từ lịch dự kiến (`ScheduledSlot`) hoặc buổi bù/phát sinh ngoài lịch (`AdHocMakeUp` / `AdHocExtra`), hỗ trợ cả lớp `PLATOON` và lớp `CUSTOM` dựa trên snapshot sĩ số `CourseOfferingStudents`.
+   - Kiểm tra chặt chẽ tổng tiết điểm danh của từng học viên (`AttendedPeriods + ExcusedAbsentPeriods + UnexcusedAbsentPeriods == ActualPeriodCount`), phân biệt vắng có phép / không phép và bắt buộc ghi chú khi học viên vắng.
+   - Tự động đối chiếu 5 chiều sai lệch so với lịch dự kiến (ngày dạy, khung tiết, tổng số tiết, giảng viên đứng lớp, phòng/địa điểm học theo khóa chuẩn hóa `NormalizedActualLocationKey`) và áp dụng chính sách phương sai số tiết cấu hình hóa `ClassJournal.PeriodVariancePolicy` (bắt buộc nhập giải trình khi vượt ngưỡng tiêu chuẩn).
+   - Cung cấp bảng giám sát tập trung 4 nhóm cảnh báo: (1) Buổi lịch đã qua chưa lập sổ (`FR-LOG-007`), (2) Sổ nháp/mở lại chưa xác nhận (`FR-LOG-008`), (3) Sổ có sai lệch so với lịch dự kiến (`FR-LOG-009`), (4) Sổ vượt ngưỡng số tiết hợp lý (`FR-LOG-010`).
+   - Kết nối trực tiếp tổng số tiết thực tế đã xác nhận (`ConfirmedActualPeriods` tính ngay từ mốc `LecturerConfirmed` theo `BQ-3B-02` & `BQ-3B-04`) và số tiết nháp (`UnconfirmedDraftActualPeriods`) vào truy vấn tiến độ giảng dạy của Slice 3A.
+3. **Xác nhận 2 tầng, Khóa bất biến, Mở lại có kiểm soát & Lưu phiên bản Snapshot (`FR-LOG-004`, `FR-LOG-005`, `FR-LOG-011`, `FR-LOG-012`):**
+   - **Tầng 1 (`LecturerConfirmed`):** Chỉ chính Giảng viên trực tiếp đứng lớp (`TaughtByLecturerId`) mới được xác nhận buổi dạy, tự động chụp `ClassJournalVersionSnapshot` bất biến (`v1`) và khóa chỉnh sửa/xóa trực tiếp.
+   - **Tầng 2 (`ClassManagerVerified`):** Chủ nhiệm lớp / bộ phận quản lý lớp được phân công kiểm tra xác nhận kèm ghi chú nhận xét và lưu snapshot giai đoạn kiểm tra lớp.
+   - **Mở lại có kiểm soát (`Reopened`):** Chỉ `QLĐT` (`Academic.Journal.Reopen`) được mở lại kèm lý do bắt buộc; khi Giảng viên sửa và xác nhận lại sẽ sinh phiên bản mới (`v2, v3...`) mà không ghi đè các snapshot cũ.
+4. **Phân quyền RBAC + Data Scope & Xuất báo cáo Excel/PDF (`DEC-ADR-018`, `FR-LOG-013`):**
+   - Nâng tổng danh mục hệ thống lên **45 quyền** với 4 quyền mới (`Academic.Journal.View`, `Academic.Journal.WriteConfirm`, `Academic.Journal.VerifyClass`, `Academic.Journal.Reopen`); cấp mặc định quyền xem chỉ đọc cho `BGD` (`BQ-3B-03`) và siết chặt Separation of Duties cho `ADMIN`, `COI_THI`, `HOC_VIEN` và `BGD`.
+   - Hỗ trợ kết xuất Sổ đầu bài kèm danh sách học viên vắng ra tệp **Excel (`.xlsx`)** và **PDF (`%PDF-1.4`)** hoàn toàn trên bộ nhớ RAM (không thêm thư viện NuGet mới).
+5. **Giao diện Nghiệp vụ `/hoc-thuat/so-dau-bai` & Development Seeder:**
+   - Cung cấp trang quản lý Sổ đầu bài điện tử với 7 thẻ chỉ số giám sát, bảng cảnh báo 4 nhóm, bộ lọc đa chiều, hộp thoại lập/sửa sổ kèm bảng điểm danh nhanh toàn lớp, hộp thoại chi tiết đối chiếu Kế hoạch vs Thực tế, dòng thời gian xác nhận/mở lại, trình xem JSON từng phiên bản Snapshot (`v1, v2...`) và nút xuất Excel/PDF.
+   - `AcademicDemoSeeder` khởi tạo idempotent dữ liệu mẫu Sổ đầu bài ở `Development` cho cả lớp `PLATOON` và `CUSTOM` (bao gồm sổ đã xác nhận 2 tầng, sổ dạy bù phát sinh, sổ nháp có sai lệch phòng/vượt tiết và lịch sử mở lại `v1 -> v2`).
+
+---
+
+## 5. Hướng dẫn Demo & Kiểm tra Slice 3B
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`95/95 Passed`**).
+2. Chạy `dotnet run --project QuanLyThi_ASET.Web`:
+   - Đăng nhập `giangvien_01` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, bấm **"Ghi sổ đầu bài mới"**, chọn học phần được phân công, chọn buổi từ lịch dự kiến hoặc buổi dạy bù phát sinh, điểm danh học viên, lưu nháp và bấm **"Giảng viên xác nhận"**; kiểm tra việc khóa sửa sau xác nhận.
+   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, mở sổ ở trạng thái `GV đã xác nhận` của lớp `B1-D48` và thực hiện **"Chủ nhiệm xác nhận lớp"**.
+   - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, theo dõi 4 nhóm cảnh báo giám sát, xuất báo cáo **Excel / PDF**, mở lại một sổ đã xác nhận kèm lý do bắt buộc để kiểm chứng phiên bản Snapshot `v1` được bảo toàn nguyên vẹn bên cạnh `v2`; đồng thời mở `/hoc-thuat/thoi-khoa-bieu` (tab Tiến độ số tiết) để thấy số tiết thực tế đã xác nhận tự động đồng bộ trực tiếp.
+   - Đăng nhập `bgd_demo` (`Aset@2026`) → kiểm chứng quyền xem và xuất báo cáo toàn trường ở chế độ chỉ đọc (`BQ-3B-03`).
+
+---
+
+## 6. Chi tiết hạng mục đã hoàn thành ở Slice 3C
+
+1. **Mở rộng Schema `[Academic]` hoàn toàn bổ sung (`20261225062218_AddStudentCourseAttendanceSummaries`):**
+   - Bổ sung bảng `[Academic].[StudentCourseAttendanceSummaries]` kèm khóa duy nhất `UX_StudentCourseAttendanceSummaries_Course_Student` (`CourseOfferingId, StudentId`) và các Composite Indexes tối ưu truy vấn theo Lớp/Trung đội, Học phần và Học viên (giữ nguyên 100% các bảng của Slice 3, 3A và 3B).
+   - Tuân thủ tuyệt đối `FR-ATT-002`: **Không tồn tại bất kỳ Command hay phương thức sửa tay tổng chuyên cần độc lập nào** (được kiểm chứng tự động bằng Reflection Unit Test trên cả tầng Domain và tầng Application).
+2. **Đồng bộ tự động từ Sổ đầu bài & Quy tắc tỷ lệ vắng `20%` (`FR-ATT-001..007`, `DEC-ADR-017`):**
+   - Mọi phép tính chuyên cần đều ủy quyền tập trung qua `AttendanceEligibilityEvaluator` (0 trùng lặp logic):
+     - Mẫu số `TotalPlannedPeriods` lấy trực tiếp từ kế hoạch tiết (`TeachingSchedule` / `ScheduledLesson`) của đúng `CourseOfferingId` (ngăn chặn cứng mọi trường hợp trộn dữ liệu giữa các Học phần hoặc giữa các Học viên).
+     - Chỉ các buổi Sổ đầu bài đã xác nhận (`LecturerConfirmed` / `ClassManagerVerified`) mới cộng vào tổng tiết có mặt/vắng chính thức; các buổi `Draft` / `Reopened` được hiển thị tách riêng ở chỉ số buổi chưa xác nhận.
+     - Áp dụng chính xác ranh giới `AttendanceRate = EvaluatedAbsentPeriods / TotalPlannedPeriods <= 20%` (bao gồm biên đúng `20%` vẫn **Đạt**; `> 20%` **Không đủ điều kiện**; `TotalPlannedPeriods <= 0` chuyển trạng thái **Chờ bổ sung tiết kế hoạch**, tuyệt đối không âm thầm coi là Đạt).
+     - Giữ nguyên khả năng cấu hình hóa cách tính tiết vắng có lý do (`IncludeExcusedAbsences`) qua `BusinessConfigurations` (`Eligibility.AttendanceRule`).
+   - Tự động đồng bộ tức thời ngay trong giao dịch khi xác nhận / mở lại / cập nhật Sổ đầu bài (`IAttendanceSummarySynchronizer`) và tự động đối soát khi có thay đổi định mức tiết kế hoạch, roster hoặc cấu hình quy tắc.
+3. **Cảnh báo bất thường, Thống kê đa chiều & Xuất Excel/PDF (`FR-ATT-003..005`):**
+   - Cảnh báo chủ động 4 mức: Vượt ngưỡng `> 20%` (cấm thi), Tiệm cận ngưỡng (`15%–20%`), Có tiết vắng không lý do, và Học phần thiếu tổng số tiết kế hoạch.
+   - Thống kê chuyên cần nhóm theo **Học phần**, **Lớp / Trung đội (`PLATOON` & `CUSTOM`)** và **Khoa chuyên môn**.
+   - Xuất báo cáo tổng hợp chuyên cần kèm sheet thống kê theo lớp ra **Excel (`.xlsx`)** và **PDF (`%PDF-1.4`)** trên RAM có ghi `AuditLogs` (`ATTENDANCE_REPORT_EXPORTED`).
+4. **Phân quyền RBAC + Data Scope & Giao diện `/hoc-thuat/chuyen-can`:**
+   - Bổ sung mã quyền `Academic.Attendance.View` (nâng danh mục lên **46 quyền**): cấp cho `BGD`, `QLDT`, `PQLHV`, `KHOA`, `CHU_NHIEM`, `GIANG_VIEN` và `HOC_VIEN` (chặn `ADMIN` kỹ thuật và `COI_THI`).
+   - Cô lập nghiêm ngặt Data Scope: đặc biệt vai trò `HOC_VIEN` hoạt động ở chế độ cá nhân (`IsStudentSelfView`), chỉ xem được duy nhất hồ sơ chuyên cần và lịch sử từng buổi học của chính mình, chặn `403 Forbidden` nếu truy vấn sang học viên khác cùng lớp.
+
+---
+
+## 7. Hướng dẫn Demo & Kiểm tra Slice 3C
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`107/107 Passed`**).
+2. Chạy `dotnet run --project QuanLyThi_ASET.Web` và truy cập `/hoc-thuat/chuyen-can`:
+   - Đăng nhập `qldt_demo` hoặc `pqlhv_demo` (`Aset@2026`) → xem 5 thẻ KPI chuyên cần, bảng cảnh báo bất thường, chuyển qua lại giữa tab **Hồ sơ chi tiết theo Học viên** và tab **Thống kê theo Học phần / Lớp – Trung đội / Khoa**, bấm **"Chi tiết buổi"** để đối chiếu lịch sử điểm danh từng buổi từ Sổ đầu bài, và bấm **"Xuất Excel (.xlsx)"** / **"Xuất PDF"**.
+   - Đăng nhập `chunhiem_b1`, `khoa_cntt`, `giangvien_01` (`Aset@2026`) → kiểm chứng phạm vi dữ liệu chuyên cần theo đúng lớp chủ nhiệm / khoa / học phần giảng dạy.
+   - Đăng nhập `hocvien_01` (`Aset@2026`) → vào `/hoc-thuat/chuyen-can` để kiểm chứng giao diện **Hồ sơ Chuyên cần Cá nhân** chỉ hiển thị dữ liệu của riêng `hocvien_01`.

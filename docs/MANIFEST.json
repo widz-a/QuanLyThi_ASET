@@ -3,8 +3,8 @@
   "project_name": "QuanLyThi_ASET",
   "project_id": "QuanLyThi_ASET",
   "display_name": "Phần mềm quản lý điểm và quản lý thi",
-  "version": "1.2",
-  "generated_date": "2026-12-16",
+  "version": "1.5",
+  "generated_date": "2026-12-17",
   "documents": [
     "00_README.md",
     "01_SRS.md",

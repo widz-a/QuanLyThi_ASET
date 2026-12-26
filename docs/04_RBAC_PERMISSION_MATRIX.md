@@ -51,16 +51,25 @@ Ký hiệu:
 | Nhập KTTX/TH/GHP | Xem | Theo dõi | Xem | Xem/xác nhận | Xem | Thực hiện | — | Xem điểm mình | — |
 | Xác nhận điểm thành phần | Xem | Theo dõi | — | Xác nhận | — | Gửi/sửa theo quy trình | — | — | — |
 | Nhập CP/thi lại/cải thiện/bổ sung | Xem | Thực hiện | Xem | Xem | Xem | — | — | — | — |
-| Tạo/công bố kỳ thi | Xem | Quản lý | Xem | Xem | Xác nhận roster trong scope | Xem phân công | Xem phân công | Xem lịch mình | — |
-| Xác nhận danh sách dự thi | Xem | Theo dõi | Ủy quyền | — | Xác nhận lớp được giao | — | — | — | — |
+| Tạo/công bố kỳ thi | Xem | Quản lý | Xem | Xem | Xem kết quả tư cách lớp giao | Xem phân công | Xem phân công | Xem lịch mình | — |
+| Lập biên bản xét tư cách | — | Quản lý/khởi tạo đợt xét | Theo dõi | Theo khoa | Xem lớp giao | — | — | — | — |
+| Phê duyệt tư cách dự thi | Xem tổng hợp | Theo dõi/tiếp nhận kết quả | Theo dõi | Xem theo khoa | Phê duyệt cuối cùng lớp được giao | — | — | — | — |
+| Lập danh sách thí sinh từ biên bản đã duyệt | Xem | Thực hiện | Xem | Xem | Xem lớp giao | — | — | Xem lịch mình | — |
 | Phân phòng/cán bộ coi thi | Xem | Quản lý | — | — | Xem | Có mặt nếu vấn đáp | Xem phân công | Xem phòng/SBD | — |
 | Điểm danh/biên bản | Xem | Xem/xử lý | Xem | — | Xem lớp | — | Thực hiện | Xem trạng thái mình | — |
 | Đăng ký thi lại/cải thiện | Xem | Duyệt | Xem | — | Xem lớp | — | — | Gửi/hủy trước hạn | — |
 | Lập danh sách thi bổ sung | Xem | Thực hiện | Xem | — | Xem lớp | — | — | — | — |
 | Gửi phúc khảo | Xem | Xử lý | — | — | Xác nhận | — | — | Gửi | — |
 | Khóa/mở khóa bảng điểm | Xem | Thực hiện | — | — | — | — | — | Xem kết quả | — |
+| Quản lý thời khóa biểu/lịch giảng dạy | Xem | Quản lý/theo dõi | Xem theo scope | Theo khoa | Xem lớp giao | Xem lịch được phân công | — | Xem lịch liên quan | — |
+| Điều chỉnh lịch/đổi phòng/đổi giảng viên | — | Theo thẩm quyền | — | — | — | — | — | — | — |
+| Lập sổ đầu bài | Xem | Theo dõi | Xem theo scope | Theo khoa | Xem lớp giao | Lập/xác nhận buổi dạy | — | — | — |
+| Kiểm tra/xác nhận sổ đầu bài | Xem | Theo dõi/kiểm tra/mở lại | Xem theo scope | Theo khoa | Kiểm tra theo quyền được giao | Xác nhận buổi do mình dạy | — | — | — |
+| Theo dõi chuyên cần | Xem tổng hợp | Xem toàn bộ | Quản lý/theo dõi | Theo khoa | Theo lớp giao | Theo học phần được phân công | — | Cá nhân | — |
+| Lập biên bản xét tư cách | — | Quản lý/khởi tạo đợt xét | Theo dõi | Theo khoa | Xem lớp giao | — | — | — | — |
+| Phê duyệt biên bản xét tư cách | Xem tổng hợp | Theo dõi | Theo dõi | Xem theo khoa | Phê duyệt cuối cùng lớp được giao | — | — | — | — |
 | Báo cáo | Toàn trường | Toàn bộ nghiệp vụ | Học viên/lớp | Khoa | Lớp giao | Học phần giao | Ca giao | Cá nhân | Chưa chốt |
-| Audit Log toàn hệ thống | Chưa chốt | Theo quyền | Theo quyền | Theo quyền | — | Cá nhân | Cá nhân | Cá nhân | Chưa chốt |
+| Audit Log toàn hệ thống | — | Theo quyền | Theo quyền | Theo quyền | — | Cá nhân | Cá nhân | Cá nhân | Xem |
 | Quản lý tài khoản nhân sự | — | Theo nhiệm vụ | Theo nhiệm vụ | Trong khoa | — | — | — | — | Quản lý kỹ thuật |
 | Tạo tài khoản học viên | — | Theo phân công | Toàn trường | — | Lớp giao | — | — | — | Không mặc định |
 
@@ -70,7 +79,7 @@ Ký hiệu:
 2. **QLĐT:** duyệt/khóa/mở khóa bảng điểm; nhập CP; xử lý phúc khảo; tổ chức thi.
 3. **PQLHV:** quản lý hồ sơ học viên và tổ chức lớp; không được tự sửa điểm.
 4. **Khoa:** xác nhận điểm thành phần; không tự mở khóa bảng điểm đã xác nhận.
-5. **Chủ nhiệm:** xác nhận danh sách dự thi và kiểm tra phúc khảo; không sửa điểm.
+5. **Chủ nhiệm:** phê duyệt cuối cùng biên bản xét duyệt tư cách dự thi trong phạm vi lớp được phân công; kiểm tra yêu cầu phúc khảo; kiểm tra sổ đầu bài theo quyền được giao; không sửa điểm. Không có bước xác nhận danh sách dự thi riêng.
 6. **Giảng viên:** nhập KTTX/TH/GHP; không nhập CP.
 7. **Cán bộ coi thi:** điểm danh và ghi biên bản; không nhập điểm.
 8. **Học viên:** chỉ xem dữ liệu cá nhân, đăng ký và gửi phúc khảo.
@@ -80,5 +89,7 @@ Ký hiệu:
 - Quyền chi tiết của BGĐ với Audit Log và yêu cầu giải trình.
 - Quyền Admin xem dữ liệu nghiệp vụ ở mức nào.
 - Quyền sửa điểm do giảng viên khác nhập trong cùng học phần.
+- Người có quyền điều chỉnh lịch, lập/xác nhận/mở lại sổ đầu bài.
+- Chi tiết quy trình mở lại/khởi tạo đợt xét lại sau khi biên bản tư cách đã được Chủ nhiệm phê duyệt.
 - Chi tiết phân quyền theo trưởng khoa, người quản lý đơn vị và quyền cấp/thu hồi cụ thể.
 - Các quyền này phải được hoàn thiện bằng permission catalog có mã quyền rõ ràng; không dùng kiểm tra role hard-coded rải rác trong UI.

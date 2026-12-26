@@ -17,9 +17,13 @@ Vertical Slice: hoàn thiện từng luồng nghiệp vụ từ database → dom
 | 0 | Solution, Clean Architecture, cấu hình, logging, error handling, SQL Server | Ứng dụng chạy, migration đầu tiên |
 | 1 | Identity, RBAC, Data Scope, khởi tạo Admin | Login, quản lý tài khoản/vai trò, kiểm thử quyền |
 | 2 | Khoa, cán bộ, giảng viên, học viên, lớp, membership, chủ nhiệm | CRUD và lịch sử phân công |
-| 3 | Năm học, học kỳ, môn học, Course Offering, roster snapshot, giảng viên | Mở học phần và chỉnh roster |
+| 3 | Năm học, học kỳ, môn học, Course Offering, roster snapshot, giảng viên | Mở học phần và chỉnh roster — **đã hoàn thành theo tiến độ người dùng cung cấp** |
+| 3A | Quản lý thời khóa biểu/lịch giảng dạy, kiểm tra xung đột và lịch sử thay đổi | Lập lịch tuần/tháng/học kỳ, điều chỉnh lịch, báo cáo kế hoạch tiết |
+| 3B | Sổ đầu bài điện tử, xác nhận, mở lại có kiểm soát | Ghi nhận buổi học thực tế, nội dung, quân số, tiết thực tế và audit |
+| 3C | Tổng hợp chuyên cần theo học viên/Course Offering | Hồ sơ chuyên cần, thống kê và cảnh báo |
+| 3D | Xét tư cách dự thi và biên bản snapshot | Tự động phân loại; Chủ nhiệm lớp phê duyệt cuối cùng trong phạm vi được giao; PDF/Excel; snapshot bất biến; cung cấp danh sách đủ điều kiện cho Slice 5 |
 | 4 | KTTX/TH/GHP, grade sheet, xác nhận khoa, yêu cầu sửa | Nhập và xác nhận điểm thành phần |
-| 5 | Exam, Subject Exam, Session, Room, candidate eligibility, allocation, invigilators | Tạo/công bố lịch thi và phân phòng |
+| 5 | Exam, Subject Exam, Session, Room, candidate allocation, invigilators | Tạo/công bố lịch thi và phân phòng từ kết quả biên bản tư cách đã được Chủ nhiệm phê duyệt; không xây dựng bước xác nhận roster độc lập |
 | 6 | Attendance, incidents, CP entry, attempts, formula, retake/improvement/supplementary | Xử lý kết quả và các lần thi |
 | 7 | Appeals, grade lock/unlock/publication | Phúc khảo và công bố bảng điểm |
 | 8 | Notifications, deadlines, dashboard, reports, global search, personal history | Luồng thông báo và báo cáo |
@@ -44,7 +48,11 @@ Vertical Slice: hoàn thiện từng luồng nghiệp vụ từ database → dom
 
 ### Unit tests
 - Công thức BP/HP và rounding boundaries.
-- Điều kiện đủ tư cách thi.
+- Điều kiện đủ tư cách thi (BP, trạng thái học viên, chuyên cần, thiếu dữ liệu).
+- Kiểm tra xung đột lịch giảng viên/lớp/phòng.
+- Đối chiếu lịch dự kiến với buổi học thực tế.
+- Ngưỡng chuyên cần và quy đổi buổi/tiết.
+- Snapshot biên bản xét tư cách bất biến sau phê duyệt.
 - Attempt limits.
 - Quy tắc vắng thi.
 - Candidate allocation, không trộn lớp và không quá capacity.
@@ -54,6 +62,10 @@ Vertical Slice: hoàn thiện từng luồng nghiệp vụ từ database → dom
 ### Integration tests
 - EF Core mapping và migrations với SQL Server.
 - Tạo Course Offering và snapshot roster.
+- Tạo lịch dự kiến, thay đổi lịch và lưu lịch sử before/after.
+- Lập sổ đầu bài, xác nhận, mở lại và kiểm tra audit.
+- Tổng hợp chuyên cần từ sổ đầu bài.
+- Lập/gửi/trả lại/phê duyệt biên bản tư cách bởi Chủ nhiệm; xác minh snapshot không đổi khi dữ liệu nguồn đổi và không có bước xác nhận roster độc lập.
 - Chuyển đăng ký thi giữa Exam.
 - Publish/unpublish/lock/unlock grade sheet.
 - Audit log trong transaction.
@@ -71,6 +83,7 @@ Vertical Slice: hoàn thiện từng luồng nghiệp vụ từ database → dom
 ### UI tests
 - Login/logout.
 - Tạo học phần.
+- Lập thời khóa biểu và sổ đầu bài.
 - Nhập/xác nhận điểm.
 - Tạo kỳ thi, phân phòng, điểm danh.
 - Đăng ký thi lại/cải thiện.
