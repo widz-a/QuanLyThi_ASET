@@ -25,6 +25,8 @@ public sealed record TestAccount(Guid Id, string UserName);
 public sealed class AccountAuthorizationFixture : IAsyncLifetime
 {
     public const string InitialPassword = "MatKhau@123";
+    public const string InitialUnitCode = "DV-BAN-DAU";
+    public const string InitialUnitName = "Đơn vị ban đầu";
 
     private readonly string _databaseName = $"QuanLyThi_ASET_AccountAuth_{Guid.NewGuid():N}";
     private string _connectionString = string.Empty;
@@ -118,7 +120,7 @@ public sealed class AccountAuthorizationFixture : IAsyncLifetime
         var userName = $"tai_khoan_{Interlocked.Increment(ref _accountCounter):D3}";
         var id = await SendAsync(creator, new CreateUserAccountCommand(
             userName, $"Tài khoản {userName}", null, null, InitialPassword,
-            category, null, null, null, null, roles, scopes));
+            category, null, InitialUnitCode, InitialUnitName, null, roles, scopes));
 
         return new TestAccount(id, userName);
     }
@@ -156,6 +158,15 @@ public sealed class AccountAuthorizationFixture : IAsyncLifetime
             .Where(u => u.Id == userId)
             .Select(u => u.Status)
             .SingleAsync();
+    }
+
+    public async Task<(string? Code, string? Name)> GetUnitAsync(Guid userId)
+    {
+        await using var scope = Provider.CreateAsyncScope();
+        var user = await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Users
+            .AsNoTracking()
+            .SingleAsync(u => u.Id == userId);
+        return (user.UnitOrClassCode, user.UnitOrClassName);
     }
 
     public async Task<IReadOnlyList<string>> GetRolesAsync(Guid userId)
