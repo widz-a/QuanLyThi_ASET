@@ -142,6 +142,39 @@ public sealed class LecturerAccountLinkIntegrationTests(AccountAuthorizationFixt
         (await fixture.GetActiveScopesAsync(account.Id)).Should().BeEquivalentTo(scopesAfterTransfer);
     }
 
+    // ----- Khoa in charge of several faculties -----
+
+    [Fact]
+    public async Task Head_Of_Two_Faculties_Should_Not_Move_A_Profile_Whose_Account_Belongs_To_A_Third_Faculty()
+    {
+        var head = await SignInHeadOfBothFacultiesAsync();
+        var account = await CreateLecturerAccountAsync(_ownFacultyId);
+        var lecturerId = await CreateLecturerAsync(head, account.Id);
+        await fixture.SendAsync(fixture.SystemAdmin, new UpdateUserRolesAndScopesCommand(
+            account.Id, [SystemRoles.Lecturer], [Scope(DataScopeType.Faculty, await CreateFacultyAsync())], "Chuyển khoa"));
+        var scopesAfterTransfer = await fixture.GetActiveScopesAsync(account.Id);
+
+        var move = () => UpdateLecturerAsync(head, lecturerId, account.Id, facultyId: _otherFacultyId);
+
+        await move.Should().ThrowAsync<ForbiddenAccessException>();
+        (await fixture.GetActiveScopesAsync(account.Id)).Should().BeEquivalentTo(scopesAfterTransfer);
+        (await GetOwnFacultyLecturersAsync()).Should().ContainSingle().Which.LecturerId.Should().Be(lecturerId);
+    }
+
+    [Fact]
+    public async Task Head_Of_Two_Faculties_Should_Move_A_Profile_Together_With_An_Account_Of_Their_Faculties()
+    {
+        var head = await SignInHeadOfBothFacultiesAsync();
+        var account = await CreateLecturerAccountAsync(_ownFacultyId);
+        var lecturerId = await CreateLecturerAsync(head, account.Id);
+
+        await UpdateLecturerAsync(head, lecturerId, account.Id, facultyId: _otherFacultyId);
+
+        (await GetOwnFacultyLecturersAsync()).Should().BeEmpty();
+        (await fixture.GetActiveScopesAsync(account.Id)).Should().ContainSingle()
+            .Which.TargetEntityId.Should().Be(_otherFacultyId);
+    }
+
     // ----- ManageFaculties: unchanged -----
 
     [Fact]
@@ -195,6 +228,10 @@ public sealed class LecturerAccountLinkIntegrationTests(AccountAuthorizationFixt
 
     private Task<TestAccount> CreateLecturerAccountAsync(Guid facultyId)
         => fixture.CreateStaffAsync([SystemRoles.Lecturer], Scope(DataScopeType.Faculty, facultyId));
+
+    private Task<AuthenticationOutcomeDto> SignInHeadOfBothFacultiesAsync()
+        => fixture.CreateSignedInStaffAsync(
+            [SystemRoles.Faculty], Scope(DataScopeType.Faculty, _ownFacultyId), Scope(DataScopeType.Faculty, _otherFacultyId));
 
     private async Task<Guid> CreateFacultyAsync()
     {

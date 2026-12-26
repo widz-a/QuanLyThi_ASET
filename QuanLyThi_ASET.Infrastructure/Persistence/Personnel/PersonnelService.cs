@@ -430,16 +430,16 @@ public sealed class PersonnelService(
         if (command.UserId.HasValue)
         {
             await EnsureUserAccountAvailableForStaffAsync(command.UserId.Value, excludeStaffId: staff.Id, cancellationToken);
-
-            // An unchanged link is not checked again, so Khoa can still edit lecturers who also hold other roles.
-            if (command.UserId != staff.UserId)
-            {
-                await EnforceLecturerAccountLinkAuthorityAsync(command.UserId.Value, scope, cancellationToken);
-            }
         }
 
-        // Saving an unchanged link again must not pull back an account that was moved to another Faculty since.
-        var accountNeedsFacultySync = command.UserId != staff.UserId || faculty.Id != lecturer.FacultyId;
+        // The account follows the profile only when the link or the Faculty changes, and only if the actor may manage it.
+        // Any other edit leaves the account alone, so Khoa can still edit lecturers who also hold other roles.
+        var accountNeedsFacultySync = command.UserId.HasValue
+                                      && (command.UserId != staff.UserId || faculty.Id != lecturer.FacultyId);
+        if (accountNeedsFacultySync)
+        {
+            await EnforceLecturerAccountLinkAuthorityAsync(command.UserId!.Value, scope, cancellationToken);
+        }
 
         var before = new
         {
@@ -478,9 +478,9 @@ public sealed class PersonnelService(
 
         await personnelDb.SaveChangesAsync(cancellationToken);
 
-        if (command.UserId.HasValue && accountNeedsFacultySync)
+        if (accountNeedsFacultySync)
         {
-            await SyncLecturerIdentityScopeAsync(command.UserId.Value, faculty, now, actor, cancellationToken);
+            await SyncLecturerIdentityScopeAsync(command.UserId!.Value, faculty, now, actor, cancellationToken);
         }
 
         await auditService.RecordAsync(
@@ -1279,8 +1279,9 @@ public sealed class PersonnelService(
     }
 
     /// <summary>
-    /// Linking an account to a lecturer profile also moves it into the profile's Faculty (SyncLecturerIdentityScopeAsync),
-    /// so an actor without ManageFaculties may only link an account they already manage (AccountDelegationPolicy.CanManageAccount).
+    /// Linking an account to a lecturer profile, or moving a linked profile, also moves the account into the profile's
+    /// Faculty (SyncLecturerIdentityScopeAsync), so an actor without ManageFaculties may only do it with an account
+    /// they already manage (AccountDelegationPolicy.CanManageAccount).
     /// </summary>
     private async Task EnforceLecturerAccountLinkAuthorityAsync(
         Guid userId,
@@ -1324,7 +1325,7 @@ public sealed class PersonnelService(
         if (!canManage)
         {
             throw new ForbiddenAccessException(
-                "Bạn chỉ được liên kết tài khoản mình có quyền quản lý (với Khoa: giảng viên của khoa mình, không kiêm vai trò khác).");
+                "Bạn chỉ được liên kết hoặc chuyển khoa cho tài khoản mình có quyền quản lý (với Khoa: giảng viên của khoa mình, không kiêm vai trò khác).");
         }
     }
 
