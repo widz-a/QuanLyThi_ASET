@@ -13,7 +13,7 @@
     <div>
         <h1 class="aset-page-title">Thời khóa biểu &amp; Quản lý Lịch giảng dạy</h1>
         <p class="aset-page-subtitle">
-            Lập kế hoạch lịch dạy theo Tuần / Tháng / Học kỳ, kiểm tra trùng lịch 4 chiều, quản lý lịch bù/dạy thay/nghỉ và theo dõi tiến độ tiết học (FR-TT-001..009)
+            Lập kế hoạch lịch dạy theo Tuần / Tháng / Học kỳ, tự động kiểm tra trùng lịch, quản lý lịch bù/dạy thay/nghỉ và theo dõi tiến độ tiết học
         </p>
     </div>
 
@@ -40,7 +40,7 @@
 {
     <div class="aset-card" style="margin-bottom: 16px; border-left: 4px solid #C92A2A; background: #FFF5F5;">
         <div style="font-weight: 700; color: #C92A2A; margin-bottom: 6px; font-size: 14px;">
-            Phát hiện @_previewConflicts.Count xung đột thời khóa biểu (FR-TT-005):
+            Phát hiện @_previewConflicts.Count trùng lặp thời khóa biểu cần xử lý:
         </div>
         <ul style="margin: 0; padding-left: 18px; color: #842029; font-size: 13px;">
             @foreach (var cf in _previewConflicts)
@@ -64,12 +64,12 @@ else if (_conflictCheckedClean)
 {
     <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
         <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
-            Xếp Buổi học Dự kiến mới (Tách biệt với Sổ đầu bài thực tế – FR-TT-002, FR-TT-009)
+            Xếp Buổi học Dự kiến mới
         </h2>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px;">
             <div>
-                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">1. Học phần (Course Offering) *</label>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">1. Lớp học phần *</label>
                 <RadzenDropDown TValue="Guid"
                                 Data="@_manageableOfferings"
                                 TextProperty="Code"
@@ -164,7 +164,7 @@ else if (_conflictCheckedClean)
             <div style="display: flex; align-items: center; gap: 8px;">
                 <RadzenCheckBox @bind-Value="_createAuthorizedOverride" Name="chkCreateOverride" />
                 <label for="chkCreateOverride" style="font-size: 13px; font-weight: 600;">
-                    Điều động giảng viên ngoài danh sách phân công mặc định của Học phần (FR-TT-003)
+                    Điều động giảng viên dạy thay ngoài danh sách phân công mặc định của Học phần
                 </label>
             </div>
             @if (_createAuthorizedOverride)
@@ -257,7 +257,7 @@ else if (_conflictCheckedClean)
                 <RadzenTextBox @bind-Value="_editContent" Style="width: 100%;" />
             </div>
             <div>
-                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do điều chỉnh lịch (bắt buộc lưu vết FR-TT-008) *</label>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lý do điều chỉnh lịch *</label>
                 <RadzenTextBox @bind-Value="_editChangeReason" Placeholder="Nhập rõ lý do đổi lịch / đổi phòng / đổi giảng viên..." Style="width: 100%;" />
             </div>
         </div>
@@ -552,10 +552,10 @@ else if (_conflictCheckedClean)
                         <div style="font-size: 12.5px;">@l.SubjectName</div>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Lớp" Width="120px">
+                <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Title="Lớp" Width="125px">
                     <Template Context="l">
                         <strong>@l.ClassCode</strong>
-                        <div style="font-size: 11.5px; color: #6C757D;">@l.ClassType</div>
+                        <div style="font-size: 11.5px; color: #6C757D;">@l.ClassType.ToShortVietnamese()</div>
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="ScheduledLessonItemDto" Property="RoomOrLocationName" Title="Phòng / Địa điểm" Width="175px" />

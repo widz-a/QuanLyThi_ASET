@@ -62,14 +62,14 @@ Ký hiệu:
 | Gửi phúc khảo | Xem | Xử lý | — | — | Xác nhận | — | — | Gửi | — |
 | Khóa/mở khóa bảng điểm | Xem | Thực hiện | — | — | — | — | — | Xem kết quả | — |
 | Quản lý thời khóa biểu/lịch giảng dạy | Xem | Quản lý/theo dõi | Xem theo scope | Theo khoa | Xem lớp giao | Xem lịch được phân công | — | Xem lịch liên quan | — |
-| Điều chỉnh lịch/đổi phòng/đổi giảng viên | — | Theo thẩm quyền | — | Theo thẩm quyền khoa | Chưa chốt | Chưa chốt | — | — | — |
+| Điều chỉnh lịch/đổi phòng/đổi giảng viên | — | Theo thẩm quyền | — | — | — | — | — | — | — |
 | Lập sổ đầu bài | Xem | Theo dõi | Xem theo scope | Theo khoa | Xem lớp giao | Lập/xác nhận buổi dạy | — | — | — |
 | Kiểm tra/xác nhận sổ đầu bài | Xem | Theo dõi/kiểm tra/mở lại | Xem theo scope | Theo khoa | Kiểm tra theo quyền được giao | Xác nhận buổi do mình dạy | — | — | — |
 | Theo dõi chuyên cần | Xem tổng hợp | Xem toàn bộ | Quản lý/theo dõi | Theo khoa | Theo lớp giao | Theo học phần được phân công | — | Cá nhân | — |
 | Lập biên bản xét tư cách | — | Quản lý/khởi tạo đợt xét | Theo dõi | Theo khoa | Xem lớp giao | — | — | — | — |
 | Phê duyệt biên bản xét tư cách | Xem tổng hợp | Theo dõi | Theo dõi | Xem theo khoa | Phê duyệt cuối cùng lớp được giao | — | — | — | — |
 | Báo cáo | Toàn trường | Toàn bộ nghiệp vụ | Học viên/lớp | Khoa | Lớp giao | Học phần giao | Ca giao | Cá nhân | Chưa chốt |
-| Audit Log toàn hệ thống | Chưa chốt | Theo quyền | Theo quyền | Theo quyền | — | Cá nhân | Cá nhân | Cá nhân | Chưa chốt |
+| Audit Log toàn hệ thống | — | Theo quyền | Theo quyền | Theo quyền | — | Cá nhân | Cá nhân | Cá nhân | Xem |
 | Quản lý tài khoản nhân sự | — | Theo nhiệm vụ | Theo nhiệm vụ | Trong khoa | — | — | — | — | Quản lý kỹ thuật |
 | Tạo tài khoản học viên | — | Theo phân công | Toàn trường | — | Lớp giao | — | — | — | Không mặc định |
 

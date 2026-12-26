@@ -64,7 +64,7 @@ public static class NavigationCatalog
                 ]),
 
             new(
-                Title: "Học phần & Snapshot Roster",
+                Title: "Lớp học phần & Danh sách HV",
                 Href: "/hoc-thuat/hoc-phan",
                 Icon: "menu_book",
                 GroupName: "QUẢN LÝ HỌC THUẬT",
@@ -98,7 +98,7 @@ public static class NavigationCatalog
                 ]),
 
             new(
-                Title: "Lớp, Membership & Chủ nhiệm",
+                Title: "Lớp học, Biên chế & Chủ nhiệm",
                 Href: "/nhan-su/lop-va-chu-nhiem",
                 Icon: "groups",
                 GroupName: "NHÂN SỰ & TỔ CHỨC HỌC VIÊN",
@@ -137,7 +137,7 @@ public static class NavigationCatalog
                 AnyOfPermissions: [PermissionCatalog.Audit.ViewOwnHistory]),
 
             new(
-                Title: "Quản lý tài khoản & Phạm vi",
+                Title: "Quản lý tài khoản & Phân quyền",
                 Href: "/quan-tri/tai-khoan",
                 Icon: "manage_accounts",
                 GroupName: "QUẢN TRỊ & PHÂN QUYỀN",
@@ -159,7 +159,7 @@ public static class NavigationCatalog
                 AnyOfPermissions: [PermissionCatalog.Identity.ManageRolesAndPermissions]),
 
             new(
-                Title: "Trạng thái kỹ thuật & CSDL",
+                Title: "Giám sát trạng thái hệ thống",
                 Href: "/he-thong/trang-thai",
                 Icon: "monitor_heart",
                 GroupName: "QUẢN TRỊ KỸ THUẬT",

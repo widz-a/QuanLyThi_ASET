@@ -18,7 +18,7 @@
                 : "Quản lý & Giám sát Chuyên cần Học viên theo Học phần")
         </h1>
         <p class="aset-page-subtitle">
-            Tổng hợp tự động từ Sổ đầu bài điện tử đã xác nhận (không nhập nguồn thứ hai), cảnh báo chuyên cần bất thường và xét ngưỡng tỷ lệ vắng &le; 20% tổng số tiết kế hoạch (FR-ATT-001..007)
+            Tổng hợp tự động từ Sổ đầu bài điện tử đã xác nhận, cảnh báo học viên vắng học nhiều và xét điều kiện chuyên cần dự thi (tỷ lệ vắng tối đa 20% tổng số tiết kế hoạch)
         </p>
     </div>
 
@@ -147,7 +147,7 @@
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="AbnormalAttendanceAlertItemDto" Title="Học phần &amp; Lớp" Width="220px">
                     <Template Context="a">
-                        <strong>@a.CourseOfferingCode</strong> · @a.ClassCode (@a.ClassType)
+                        <strong>@a.CourseOfferingCode</strong> · @a.ClassCode (@a.ClassType.ToShortVietnamese())
                         <div style="font-size: 12px;">@a.SubjectName</div>
                     </Template>
                 </RadzenDataGridColumn>
@@ -195,7 +195,7 @@
                           Click="@(() => SwitchMainTabAsync(showStatistics: false))" />
             @if (_overview?.IsStudentSelfView != true)
             {
-                <RadzenButton Text="2. Thống kê theo Học phần / Lớp – Trung đội / Khoa (FR-ATT-004)"
+                <RadzenButton Text="2. Thống kê theo Học phần / Lớp – Trung đội / Khoa"
                               Icon="analytics"
                               Size="ButtonSize.Small"
                               ButtonStyle="@(_showStatisticsTab ? ButtonStyle.Primary : ButtonStyle.Light)"
@@ -247,9 +247,9 @@
                                 ValueProperty="Value"
                                 @bind-Value="_classTypeFilter"
                                 AllowClear="true"
-                                Placeholder="Loại lớp (PLATOON/CUSTOM)"
+                                Placeholder="Tất cả loại lớp"
                                 Change="@(_ => ReloadAllAsync())"
-                                Style="width: 205px;" />
+                                Style="width: 195px;" />
             }
 
             @if (!_showStatisticsTab)
@@ -345,7 +345,7 @@
                         <strong>@s.CourseOfferingCode</strong>
                         <div style="font-size: 12.5px;">@s.SubjectName</div>
                         <div style="font-size: 11.5px; color: #6C757D;">
-                            Lớp: <strong>@s.ClassCode</strong> (@s.ClassType) · @s.SemesterCode
+                            Lớp: <strong>@s.ClassCode</strong> (@s.ClassType.ToShortVietnamese()) · @s.SemesterCode
                         </div>
                     </Template>
                 </RadzenDataGridColumn>
@@ -516,12 +516,12 @@
 
         <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px; margin-bottom: 14px; font-size: 13px; line-height: 1.6;">
             <div>
-                <strong>Công thức đánh giá (FR-ATT-007, DEC-ADR-017):</strong>
-                <code>AttendanceRate = TotalAbsentPeriods / TotalPlannedPeriods</code> =
+                <strong>Cách tính điều kiện chuyên cần:</strong>
+                Tỷ lệ vắng = Tổng số tiết vắng / Tổng số tiết kế hoạch =
                 <strong>@sum.EvaluatedAbsentPeriods / @sum.TotalPlannedPeriods tiết</strong>
                 @if (sum.AttendanceRatePercentage.HasValue)
                 {
-                    <span>= <strong>@sum.AttendanceRatePercentage.Value.ToString("0.##")%</strong> (Ngưỡng tối đa cho phép: &le; @sum.MaxAllowedAbsenceRatePercentage.ToString("0.##")% &Leftrightarrow; tối đa @(sum.MaxAllowedAbsentPeriods ?? 0) tiết; còn lại @(sum.RemainingAllowedAbsentPeriods ?? 0) tiết)</span>
+                    <span>= <strong>@sum.AttendanceRatePercentage.Value.ToString("0.##")%</strong> (Mức tối đa cho phép: &le; @sum.MaxAllowedAbsenceRatePercentage.ToString("0.##")%, tương đương tối đa @(sum.MaxAllowedAbsentPeriods ?? 0) tiết; còn được phép vắng tối đa @(sum.RemainingAllowedAbsentPeriods ?? 0) tiết)</span>
                 }
             </div>
             <div>
@@ -536,7 +536,7 @@
         </div>
 
         <h3 style="margin: 0 0 8px; font-size: 14.5px; color: var(--aset-navy-900);">
-            Nhật ký Điểm danh Từng Buổi học từ Sổ đầu bài Điện tử (@_selectedDetail.SessionHistory.Count buổi ghi nhận – FR-ATT-002)
+            Nhật ký Điểm danh Từng Buổi học từ Sổ đầu bài Điện tử (@_selectedDetail.SessionHistory.Count buổi ghi nhận)
         </h3>
 
         <RadzenDataGrid Data="@_selectedDetail.SessionHistory"
@@ -595,8 +595,8 @@
 
     private static readonly IReadOnlyList<SelectOption<ClassType?>> _classTypeOptions =
     [
-        new(ClassType.Platoon, "Lớp Trung đội (PLATOON)"),
-        new(ClassType.Custom, "Lớp Học phần / Tùy chọn (CUSTOM)")
+        new(ClassType.Platoon, "Lớp quản lý / Trung đội"),
+        new(ClassType.Custom, "Lớp chuyên đề / Học phần")
     ];
 
     private static readonly IReadOnlyList<SelectOption<AttendanceEligibilityOutcome?>> _eligibilityFilterOptions =

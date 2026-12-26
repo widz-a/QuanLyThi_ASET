@@ -52,32 +52,32 @@ else if (_liveUser is not null)
 
         <div class="aset-card">
             <div class="aset-kpi-label">Quyền chức năng hiệu lực</div>
-            <div class="aset-kpi-value">@_liveUser.Permissions.Count quyền</div>
-            <div class="aset-kpi-note">Kiểm tra kép Permission + Data Scope tại tầng Server</div>
+            <div class="aset-kpi-value">@_liveUser.Permissions.Count chức năng</div>
+            <div class="aset-kpi-note">Áp dụng tự động theo chức trách và đơn vị</div>
         </div>
 
         <div class="aset-card">
-            <div class="aset-kpi-label">Phạm vi dữ liệu (Data Scope)</div>
+            <div class="aset-kpi-label">Đơn vị / Phạm vi phụ trách</div>
             <div class="aset-kpi-value" style="font-size: 16px;">
                 @DescribeScopeSummary(_liveUser.DataScope)
             </div>
-            <div class="aset-kpi-note">Giới hạn truy vấn và thao tác theo đúng phân công</div>
+            <div class="aset-kpi-note">Dữ liệu hiển thị đúng theo đơn vị được phân công</div>
         </div>
 
         @if (_systemReport is not null)
         {
             <div class="aset-card">
-                <div class="aset-kpi-label">Trạng thái SQL Server &amp; Schemas</div>
+                <div class="aset-kpi-label">Trạng thái kết nối hệ thống</div>
                 <div class="aset-kpi-value">
                     @if (_systemReport.IsSqlServerConnected)
                     {
                         <span class="aset-badge aset-badge-success">
-                            @_systemReport.Schemas.Count(s => s.IsReady)/@_systemReport.Schemas.Count Schema đồng bộ
+                            Hoạt động ổn định (@_systemReport.Schemas.Count(s => s.IsReady)/@_systemReport.Schemas.Count phân hệ)
                         </span>
                     }
                     else
                     {
-                        <span class="aset-badge aset-badge-danger">Lỗi kết nối CSDL</span>
+                        <span class="aset-badge aset-badge-danger">Lỗi kết nối cơ sở dữ liệu</span>
                     }
                 </div>
                 <div class="aset-kpi-note">Giờ hệ thống: @BusinessTime.FormatDateTime(_systemReport.CurrentBusinessTime)</div>

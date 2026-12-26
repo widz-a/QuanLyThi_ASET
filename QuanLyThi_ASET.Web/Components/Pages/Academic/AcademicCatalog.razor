@@ -13,7 +13,7 @@
     <div>
         <h1 class="aset-page-title">Danh mục Năm học, Học kỳ &amp; Môn học</h1>
         <p class="aset-page-subtitle">
-            Cấu trúc Năm học → Học kỳ → Môn học (không quản lý tín chỉ/số tiết theo đặc tả; hỗ trợ tự sinh mã môn duy nhất FR-DATA-009)
+            Quản lý cấu trúc Năm học, Học kỳ và Danh mục Môn học thuộc các Khoa chuyên môn trong Học viện
         </p>
     </div>
 
@@ -142,7 +142,7 @@
             @if (_activeForm == "SUBJECT")
             {
                 <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã môn (để trống để tự sinh theo FR-DATA-009)</label>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã môn (để trống nếu muốn hệ thống tự sinh)</label>
                     <RadzenTextBox @bind-Value="_subCode" Style="width: 100%;" Placeholder="Ví dụ: ATPM-305 hoặc để trống" />
                 </div>
             }

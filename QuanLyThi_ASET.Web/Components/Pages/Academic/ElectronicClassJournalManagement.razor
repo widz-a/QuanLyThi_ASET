@@ -13,7 +13,7 @@
     <div>
         <h1 class="aset-page-title">Sổ đầu bài Điện tử &amp; Thực thi Giảng dạy</h1>
         <p class="aset-page-subtitle">
-            Ghi nhận buổi học thực tế tách biệt lịch dự kiến, điểm danh học viên, xác nhận hai cấp, kiểm soát mở lại theo phiên bản và cảnh báo giám sát (FR-LOG-001..013)
+            Ghi nhận buổi học thực tế, điểm danh học viên, xác nhận hai cấp của Giảng viên và Quản lý lớp, theo dõi cảnh báo tiến độ
         </p>
     </div>
 
@@ -53,28 +53,28 @@
     <div class="aset-kpi-grid" style="margin-bottom: 16px;">
         <div class="aset-card" style="cursor: pointer; border-left: 4px solid #C92A2A;"
              @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.MissingJournalForPastSchedule))">
-            <div class="aset-kpi-label">Quá ngày chưa lập sổ (FR-LOG-007)</div>
+            <div class="aset-kpi-label">Quá ngày chưa lập sổ</div>
             <div class="aset-kpi-value" style="color: #C92A2A;">@_monitoring.MissingJournalPastLessonsCount buổi</div>
             <div class="aset-kpi-note">Bấm để xem các buổi dự kiến thiếu sổ</div>
         </div>
 
         <div class="aset-card" style="cursor: pointer; border-left: 4px solid #E67700;"
              @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.UnconfirmedJournal))">
-            <div class="aset-kpi-label">Chưa xác nhận Giảng viên (FR-LOG-008)</div>
+            <div class="aset-kpi-label">Chưa xác nhận Giảng viên</div>
             <div class="aset-kpi-value" style="color: #E67700;">@_monitoring.UnconfirmedJournalsCount sổ</div>
             <div class="aset-kpi-note">Đang ở Bản nháp hoặc Đã mở lại</div>
         </div>
 
         <div class="aset-card" style="cursor: pointer; border-left: 4px solid #1971C2;"
              @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.ScheduleDiscrepancy))">
-            <div class="aset-kpi-label">Khác biệt lịch dự kiến (FR-LOG-009)</div>
+            <div class="aset-kpi-label">Khác biệt lịch dự kiến</div>
             <div class="aset-kpi-value" style="color: #1971C2;">@_monitoring.ScheduleDiscrepancyJournalsCount sổ</div>
             <div class="aset-kpi-note">Đổi ngày, tiết, phòng hoặc giảng viên</div>
         </div>
 
         <div class="aset-card" style="cursor: pointer; border-left: 4px solid #862E9C;"
              @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.ExcessivePeriodVariance))">
-            <div class="aset-kpi-label">Vượt ngưỡng số tiết (FR-LOG-010)</div>
+            <div class="aset-kpi-label">Vượt ngưỡng số tiết</div>
             <div class="aset-kpi-value" style="color: #862E9C;">@_monitoring.ExcessivePeriodVarianceJournalsCount sổ</div>
             <div class="aset-kpi-note">Buổi vượt tiết kèm giải trình</div>
         </div>
@@ -180,8 +180,8 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h2 style="margin: 0; font-size: 16px; color: var(--aset-navy-900);">
                 @(_editingJournalId.HasValue
-                    ? $"Chỉnh sửa Sổ đầu bài ({_editingStatusLabel} – Phiên bản v{_editingVersionNumber}): {_editorContext?.CourseOfferingCode}"
-                    : "Lập Sổ đầu bài Điện tử cho Buổi học Thực tế (FR-LOG-001..004, FR-TT-009..010)")
+                    ? $"Chỉnh sửa Sổ đầu bài ({_editingStatusLabel} – Lần lưu thứ {_editingVersionNumber}): {_editorContext?.CourseOfferingCode}"
+                    : "Lập Sổ đầu bài Điện tử cho Buổi học Thực tế")
             </h2>
             <RadzenButton Icon="close"
                           Size="ButtonSize.ExtraSmall"
@@ -191,7 +191,7 @@
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 12px;">
             <div>
-                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">1. Học phần (Course Offering) *</label>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">1. Lớp học phần *</label>
                 <RadzenDropDown TValue="Guid"
                                 Data="@_writableOfferings"
                                 TextProperty="Code"
@@ -581,7 +581,7 @@
                     <Template Context="j">
                         <strong>@j.CourseOfferingCode</strong>
                         <div style="font-size: 12.5px;">@j.SubjectName</div>
-                        <div style="font-size: 11.5px; color: #6C757D;">Lớp: <strong>@j.ClassCode</strong> (@j.ClassType)</div>
+                        <div style="font-size: 11.5px; color: #6C757D;">Lớp: <strong>@j.ClassCode</strong> (@j.ClassType.ToShortVietnamese())</div>
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Giảng viên &amp; Phòng" Width="190px">

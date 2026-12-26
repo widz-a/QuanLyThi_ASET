@@ -11,7 +11,7 @@
     <div>
         <h1 class="aset-page-title">Lịch sử hoạt động cá nhân</h1>
         <p class="aset-page-subtitle">
-            Tra cứu nhật ký thao tác của chính tài khoản bạn đang đăng nhập (FR-AUD-003)
+            Tra cứu nhật ký các thao tác đã thực hiện trên tài khoản bạn đang đăng nhập
         </p>
     </div>
 
@@ -58,16 +58,19 @@
                     PagingSummaryFormat="Trang {0}/{1} (Tổng {2} bản ghi)"
                     EmptyText="Chưa có nhật ký hoạt động cá nhân nào phù hợp.">
         <Columns>
-            <RadzenDataGridColumn TItem="AuditActivityItemDto" Title="Thời điểm (UTC+7)" Width="165px">
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Title="Thời điểm" Width="165px">
                 <Template Context="item">@BusinessTime.FormatDateTime(item.OccurredAt)</Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="Action" Title="Hành động" Width="250px">
-                <Template Context="item"><code>@item.Action</code></Template>
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Title="Thao tác thực hiện" Width="260px">
+                <Template Context="item">
+                    <span title="@item.Action" style="font-weight: 600;">@FormatActionLabel(item.Action)</span>
+                </Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="ObjectType" Title="Loại đối tượng" Width="150px" />
-            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="ObjectId" Title="Mã đối tượng" Width="170px" />
-            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="Reason" Title="Ghi chú / Lý do" />
-            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="IpAddress" Title="IP" Width="130px" />
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Title="Phân mục" Width="165px">
+                <Template Context="item">@FormatObjectTypeLabel(item.ObjectType)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="Reason" Title="Chi tiết / Ghi chú" />
+            <RadzenDataGridColumn TItem="AuditActivityItemDto" Property="IpAddress" Title="Địa chỉ IP" Width="130px" />
         </Columns>
     </RadzenDataGrid>
 </div>
@@ -140,4 +143,70 @@
 
         _isLoading = false;
     }
+
+    private static string FormatActionLabel(string action) => action switch
+    {
+        "USER_LOGIN_SUCCEEDED" => "Đăng nhập thành công",
+        "USER_LOGIN_FAILED" => "Đăng nhập sai mật khẩu",
+        "USER_LOGOUT" => "Đăng xuất khỏi hệ thống",
+        "USER_LOGOUT_ALL_DEVICES" => "Đăng xuất trên tất cả thiết bị",
+        "USER_REVOKE_OTHER_SESSIONS" => "Thu hồi phiên trên thiết bị khác",
+        "USER_REVOKE_SINGLE_SESSION" => "Thu hồi một phiên đăng nhập",
+        "USER_UPDATED_OWN_CONTACT" => "Cập nhật thông tin liên hệ cá nhân",
+        "USER_CHANGED_OWN_PASSWORD" => "Đổi mật khẩu cá nhân",
+        "USER_ACCOUNT_CREATED" => "Cấp tài khoản người dùng mới",
+        "USER_ROLES_AND_SCOPES_UPDATED" => "Cập nhật phân quyền tài khoản",
+        "USER_ACCOUNT_DISABLED" => "Khóa tài khoản người dùng",
+        "USER_ACCOUNT_ACTIVATED" => "Mở khóa tài khoản người dùng",
+        "USER_PASSWORD_RESET_BY_AUTHORITY" => "Đặt lại mật khẩu người dùng",
+        "ROLE_PERMISSIONS_UPDATED" => "Cập nhật quyền của vai trò",
+        "STUDENT_CREATED" => "Thêm hồ sơ học viên mới",
+        "STUDENT_UPDATED" => "Cập nhật hồ sơ học viên",
+        "STUDENT_STATUS_CHANGED" => "Đổi trạng thái học tập của học viên",
+        "STUDENT_PLATOON_TRANSFERRED" => "Chuyển lớp quản lý của học viên",
+        "LECTURER_CREATED" => "Thêm hồ sơ giảng viên",
+        "LECTURER_UPDATED" => "Cập nhật hồ sơ giảng viên",
+        "STAFF_PROFILE_CREATED" => "Thêm hồ sơ cán bộ",
+        "FACULTY_CREATED" => "Thêm Khoa mới",
+        "FACULTY_UPDATED" => "Cập nhật thông tin Khoa",
+        "CLASS_CREATED" => "Tạo Lớp học mới",
+        "CLASS_UPDATED" => "Cập nhật thông tin Lớp",
+        "HOMEROOM_TEACHER_ASSIGNED" => "Phân công cán bộ chủ nhiệm",
+        "HOMEROOM_ASSIGNMENT_ENDED" => "Kết thúc phân công chủ nhiệm",
+        "COURSE_OFFERING_OPENED" => "Mở lớp học phần mới",
+        "COURSE_OFFERING_STATUS_CHANGED" => "Chuyển trạng thái lớp học phần",
+        "COURSE_OFFERING_ROSTER_STUDENT_ADDED" => "Bổ sung học viên vào lớp học phần",
+        "COURSE_OFFERING_ROSTER_STUDENT_REMOVED" => "Rút học viên khỏi lớp học phần",
+        "SCHEDULED_LESSONS_CREATED" => "Xếp lịch giảng dạy dự kiến",
+        "SCHEDULED_LESSON_UPDATED" => "Điều chỉnh lịch giảng dạy",
+        "SCHEDULED_LESSON_CANCELLED" => "Báo nghỉ / Hủy buổi học",
+        "CLASS_JOURNAL_CREATED" => "Lập Sổ đầu bài điện tử",
+        "CLASS_JOURNAL_UPDATED" => "Cập nhật Sổ đầu bài điện tử",
+        "CLASS_JOURNAL_LECTURER_CONFIRMED" => "Giảng viên xác nhận Sổ đầu bài",
+        "CLASS_JOURNAL_CLASS_VERIFIED" => "Xác nhận kiểm tra Sổ đầu bài của lớp",
+        "CLASS_JOURNAL_REOPENED" => "Mở lại Sổ đầu bài để đính chính",
+        _ => action.Replace('_', ' ')
+    };
+
+    private static string FormatObjectTypeLabel(string objectType) => objectType switch
+    {
+        "Authentication" => "Đăng nhập & Bảo mật",
+        "UserAccount" => "Tài khoản người dùng",
+        "UserSession" => "Phiên đăng nhập",
+        "Role" => "Vai trò hệ thống",
+        "Student" => "Hồ sơ học viên",
+        "Lecturer" => "Hồ sơ giảng viên",
+        "Staff" => "Hồ sơ cán bộ",
+        "Faculty" => "Danh mục Khoa",
+        "SchoolClass" or "Class" => "Lớp học / Trung đội",
+        "HomeroomAssignment" => "Phân công chủ nhiệm",
+        "AcademicYear" => "Năm học",
+        "Semester" => "Học kỳ",
+        "Subject" => "Môn học",
+        "CourseOffering" => "Lớp học phần",
+        "ScheduledLesson" => "Thời khóa biểu",
+        "ElectronicClassJournal" => "Sổ đầu bài điện tử",
+        "AttendanceReport" => "Báo cáo chuyên cần",
+        _ => objectType
+    };
 }

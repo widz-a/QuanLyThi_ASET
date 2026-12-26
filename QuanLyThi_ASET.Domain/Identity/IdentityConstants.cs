@@ -72,8 +72,8 @@ public static class SystemRoles
         new(AcademicAffairs, "Phòng Quản lý đào tạo (QLĐT)", "Toàn bộ dữ liệu học thuật, kỳ thi, điểm CP và công bố điểm"),
         new(StudentAffairs, "Phòng Quản lý học viên (PQLHV)", "Hồ sơ học viên, lớp/trung đội và chủ nhiệm toàn trường"),
         new(Faculty, "Khoa / Trưởng khoa", "Giảng viên, môn/học phần và xác nhận điểm thành phần thuộc khoa"),
-        new(HomeroomTeacher, "Chủ nhiệm lớp/trung đội", "Các lớp PLATOON/CUSTOM được phân công"),
-        new(Lecturer, "Giảng viên", "Các học phần (Course Offering) được phân công giảng dạy"),
+        new(HomeroomTeacher, "Chủ nhiệm lớp/trung đội", "Các lớp quản lý và lớp chuyên đề được phân công"),
+        new(Lecturer, "Giảng viên", "Các lớp học phần được phân công giảng dạy"),
         new(Invigilator, "Cán bộ coi thi", "Ca thi và phòng thi được phân công"),
         new(Student, "Học viên", "Dữ liệu cá nhân, lịch thi, điểm, đăng ký thi lại/cải thiện và phúc khảo"),
         new(SystemAdmin, "Quản trị hệ thống (Admin)", "Quản trị tài khoản nhân sự, vai trò hệ thống và cấu hình kỹ thuật")
@@ -82,6 +82,36 @@ public static class SystemRoles
     public static string GetDisplayName(string roleCode)
         => Metadata.FirstOrDefault(x => string.Equals(x.Code, roleCode, StringComparison.OrdinalIgnoreCase))?.DisplayName
            ?? roleCode;
+}
+
+public static class IdentityEnumLabels
+{
+    public static string ToVietnamese(this AccountStatus status) => status switch
+    {
+        AccountStatus.Active => "Đang hoạt động",
+        AccountStatus.TemporarilyLocked => "Đang khóa tạm thời",
+        AccountStatus.Disabled => "Đã vô hiệu hóa",
+        _ => status.ToString()
+    };
+
+    public static string ToVietnamese(this AccountCategory category) => category switch
+    {
+        AccountCategory.Staff => "Cán bộ / Giảng viên",
+        AccountCategory.Student => "Học viên",
+        AccountCategory.Technical => "Quản trị kỹ thuật",
+        _ => category.ToString()
+    };
+
+    public static string ToVietnamese(this DataScopeType scopeType) => scopeType switch
+    {
+        DataScopeType.Institution => "Toàn Học viện",
+        DataScopeType.Faculty => "Theo Khoa chuyên môn",
+        DataScopeType.Class => "Theo Lớp / Trung đội",
+        DataScopeType.CourseOffering => "Theo Lớp học phần",
+        DataScopeType.SessionRoom => "Theo Ca / Phòng thi",
+        DataScopeType.Self => "Cá nhân",
+        _ => scopeType.ToString()
+    };
 }
 
 public sealed record PermissionDefinition(
@@ -469,9 +499,11 @@ public static class PermissionCatalog
             Guard.Ensure(
                 !perms.Contains(Grades.EnterFinalGrades)
                 && !perms.Contains(Grades.LockOrUnlockGradeSheet)
-                && !perms.Contains(ClassJournal.Reopen),
+                && !perms.Contains(ClassJournal.Reopen)
+                && !perms.Contains(TeachingSchedule.Manage)
+                && !perms.Contains(Examination.ManageExams),
                 "RBAC_LECTURER_NO_CP_ENTRY",
-                "Giảng viên chỉ nhập điểm thành phần và xác nhận buổi dạy, không được nhập điểm CP, khóa bảng điểm hoặc tự mở lại sổ đầu bài đã xác nhận.");
+                "Giảng viên chỉ nhập điểm thành phần và xác nhận buổi dạy, không được nhập điểm CP, khóa bảng điểm, quản lý lịch/kỳ thi hoặc tự mở lại sổ đầu bài đã xác nhận.");
         }
 
         if (string.Equals(roleCode, SystemRoles.HomeroomTeacher, StringComparison.OrdinalIgnoreCase)
@@ -482,18 +514,24 @@ public static class PermissionCatalog
                 && !perms.Contains(Grades.EnterFinalGrades)
                 && !perms.Contains(Grades.LockOrUnlockGradeSheet)
                 && !perms.Contains(ClassJournal.WriteAndConfirm)
-                && !perms.Contains(ClassJournal.Reopen),
+                && !perms.Contains(ClassJournal.Reopen)
+                && !perms.Contains(TeachingSchedule.Manage)
+                && !perms.Contains(Examination.ManageExams),
                 "RBAC_STUDENT_AFFAIRS_NO_GRADE_EDIT",
-                "PQLHV và Chủ nhiệm không có quyền trực tiếp nhập/khóa điểm, lập sổ đầu bài giảng viên hoặc tự mở lại sổ đầu bài đã xác nhận.");
+                "PQLHV và Chủ nhiệm không có quyền trực tiếp nhập/khóa điểm, lập sổ đầu bài giảng viên, quản lý lịch/kỳ thi hoặc tự mở lại sổ đầu bài đã xác nhận.");
         }
 
         if (string.Equals(roleCode, SystemRoles.Faculty, StringComparison.OrdinalIgnoreCase))
         {
             Guard.Ensure(
                 !perms.Contains(Grades.LockOrUnlockGradeSheet)
-                && !perms.Contains(Grades.EnterFinalGrades),
+                && !perms.Contains(Grades.EnterFinalGrades)
+                && !perms.Contains(TeachingSchedule.Manage)
+                && !perms.Contains(ClassJournal.WriteAndConfirm)
+                && !perms.Contains(ClassJournal.Reopen)
+                && !perms.Contains(Examination.ManageExams),
                 "RBAC_FACULTY_NO_SHEET_UNLOCK",
-                "Khoa chỉ xác nhận điểm thành phần, không tự mở khóa bảng điểm hoặc nhập điểm CP.");
+                "Khoa chỉ xác nhận điểm thành phần, không tự mở khóa bảng điểm, nhập điểm CP, quản lý lịch/kỳ thi hoặc lập/mở lại sổ đầu bài.");
         }
 
         if (string.Equals(roleCode, SystemRoles.Student, StringComparison.OrdinalIgnoreCase))

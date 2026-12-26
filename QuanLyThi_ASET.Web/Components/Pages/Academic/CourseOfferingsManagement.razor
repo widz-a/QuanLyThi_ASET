@@ -7,13 +7,13 @@
 @inject IAppDispatcher Dispatcher
 @inject NavigationManager Navigation
 
-<PageTitle>Học phần &amp; Snapshot Roster – QuanLyThi_ASET</PageTitle>
+<PageTitle>Lớp học phần &amp; Danh sách Học viên – QuanLyThi_ASET</PageTitle>
 
 <div class="aset-page-header">
     <div>
-        <h1 class="aset-page-title">Quản lý Học phần (Course Offerings) &amp; Snapshot Roster</h1>
+        <h1 class="aset-page-title">Quản lý Lớp học phần &amp; Danh sách Học viên</h1>
         <p class="aset-page-subtitle">
-            Mở học phần theo từng lớp (PLATOON/CUSTOM), phân công 1 giảng viên chính + nhiều hỗ trợ, chụp snapshot roster độc lập (FR-ACA-001..009)
+            Mở lớp học phần theo từng học kỳ, phân công giảng viên chính và giảng viên hỗ trợ, chốt danh sách học viên theo học phần
         </p>
     </div>
 
@@ -40,7 +40,7 @@
 {
     <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
         <h2 style="margin: 0 0 12px; font-size: 16.5px; color: var(--aset-navy-900);">
-            Quy trình Mở Học phần mới &amp; Rà soát Danh sách Học viên (Workflow 1)
+            Mở Lớp học phần mới &amp; Rà soát Danh sách Học viên
         </h2>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 14px;">
@@ -67,7 +67,7 @@
             </div>
 
             <div>
-                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">3. Lớp (PLATOON / CUSTOM) *</label>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">3. Lớp / Trung đội *</label>
                 <RadzenDropDown TValue="Guid"
                                 Data="@_classes"
                                 TextProperty="Name"
@@ -79,25 +79,27 @@
             </div>
 
             <div>
-                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">4. Giảng viên chính (đúng 1 người) *</label>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">4. Giảng viên chính (1 người) *</label>
                 <RadzenDropDown TValue="Guid"
-                                Data="@_lecturers"
-                                TextProperty="FullName"
-                                ValueProperty="LecturerId"
+                                Data="@LecturerDropdownOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
                                 @bind-Value="_newMainLecturerId"
                                 AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                 Style="width: 100%;" />
             </div>
 
             <div>
-                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">5. Các Giảng viên hỗ trợ (0..N)</label>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">5. Các Giảng viên hỗ trợ (nếu có)</label>
                 <RadzenDropDown TValue="IEnumerable<Guid>"
-                                Data="@_lecturers.Where(l => l.LecturerId != _newMainLecturerId)"
-                                TextProperty="FullName"
-                                ValueProperty="LecturerId"
+                                Data="@LecturerDropdownOptions.Where(l => l.Value != _newMainLecturerId)"
+                                TextProperty="Label"
+                                ValueProperty="Value"
                                 @bind-Value="_newSupportingLecturerIds"
                                 Multiple="true"
                                 AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                 Placeholder="Chọn giảng viên hỗ trợ..."
                                 Style="width: 100%;" />
             </div>
@@ -121,7 +123,7 @@
         <!-- Step 5-6: Roster Preview & Confirmation -->
         <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px; margin-bottom: 14px;">
             <div style="font-weight: 700; font-size: 14px; color: var(--aset-navy-900); margin-bottom: 8px;">
-                6. Rà soát Danh sách Học viên hiện hành của lớp (@_selectedPreviewStudentIds.Count / @_previewCandidates.Count học viên được chọn đưa vào Snapshot Roster)
+                6. Rà soát Danh sách Học viên hiện hành của lớp (@_selectedPreviewStudentIds.Count / @_previewCandidates.Count học viên được chọn đưa vào danh sách học phần)
             </div>
             <RadzenDataGrid Data="@_previewCandidates"
                             TItem="ClassRosterCandidateDto"
@@ -149,12 +151,12 @@
         </div>
 
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <RadzenButton Text="Xác nhận Roster & Mở Học phần (OPEN)"
+            <RadzenButton Text="Xác nhận Danh sách & Mở Học phần"
                           Icon="check_circle"
                           ButtonStyle="ButtonStyle.Primary"
                           Disabled="@_isBusy"
                           Click="@(() => SubmitOpenOfferingAsync(openImmediately: true))" />
-            <RadzenButton Text="Lưu Bản nháp (DRAFT)"
+            <RadzenButton Text="Lưu Bản nháp"
                           Icon="save"
                           ButtonStyle="ButtonStyle.Secondary"
                           Disabled="@_isBusy"
@@ -188,6 +190,8 @@
             <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trạng thái học phần</label>
             <RadzenDropDown TValue="CourseOfferingStatus?"
                             Data="@_statusFilterOptions"
+                            TextProperty="Label"
+                            ValueProperty="Value"
                             @bind-Value="_statusFilter"
                             AllowClear="true"
                             Placeholder="Tất cả trạng thái"
@@ -231,7 +235,7 @@
                     }
                 </Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="CourseOfferingListItemDto" Title="Roster" Width="115px" TextAlign="TextAlign.Center">
+            <RadzenDataGridColumn TItem="CourseOfferingListItemDto" Title="Quân số" Width="115px" TextAlign="TextAlign.Center">
                 <Template Context="o">
                     <strong>@o.ActiveStudentsCount</strong> HV
                     @if (o.IncompleteDebtStudentsCount > 0)
@@ -247,9 +251,9 @@
                     </span>
                 </Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="CourseOfferingListItemDto" Title="Chi tiết" Width="140px" TextAlign="TextAlign.Center">
+            <RadzenDataGridColumn TItem="CourseOfferingListItemDto" Title="Chi tiết" Width="145px" TextAlign="TextAlign.Center">
                 <Template Context="o">
-                    <RadzenButton Text="Roster & Quản lý"
+                    <RadzenButton Text="Chi tiết & Quân số"
                                   Icon="visibility"
                                   Size="ButtonSize.ExtraSmall"
                                   ButtonStyle="ButtonStyle.Secondary"
@@ -286,11 +290,13 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 18px;">
                 <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px;">
                     <div style="font-weight: 700; font-size: 13.5px; color: var(--aset-navy-900); margin-bottom: 8px;">
-                        Chuyển trạng thái vòng đời học phần (FR-ACA-008)
+                        Chuyển trạng thái tiến độ học phần
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <RadzenDropDown TValue="CourseOfferingStatus"
-                                        Data="@GetNextAllowedStatuses(_selectedDetail.Offering.Status)"
+                                        Data="@GetNextAllowedStatusOptions(_selectedDetail.Offering.Status)"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
                                         @bind-Value="_targetTransitionStatus"
                                         Style="width: 100%;" />
                         <RadzenTextBox @bind-Value="_transitionReason" Style="width: 100%;" Placeholder="Ghi chú / Lý do chuyển trạng thái *" />
@@ -306,24 +312,26 @@
                 {
                     <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px;">
                         <div style="font-weight: 700; font-size: 13.5px; color: var(--aset-navy-900); margin-bottom: 8px;">
-                            Cập nhật phân công Giảng viên (1 Chính + N Hỗ trợ)
+                            Cập nhật phân công Giảng viên (1 Chính + Hỗ trợ)
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 8px;">
                             <RadzenDropDown TValue="Guid"
-                                            Data="@_lecturers"
-                                            TextProperty="FullName"
-                                            ValueProperty="LecturerId"
+                                            Data="@LecturerDropdownOptions"
+                                            TextProperty="Label"
+                                            ValueProperty="Value"
                                             @bind-Value="_editMainLecturerId"
                                             AllowFiltering="true"
+                                            FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                             Placeholder="Giảng viên chính *"
                                             Style="width: 100%;" />
                             <RadzenDropDown TValue="IEnumerable<Guid>"
-                                            Data="@_lecturers.Where(l => l.LecturerId != _editMainLecturerId)"
-                                            TextProperty="FullName"
-                                            ValueProperty="LecturerId"
+                                            Data="@LecturerDropdownOptions.Where(l => l.Value != _editMainLecturerId)"
+                                            TextProperty="Label"
+                                            ValueProperty="Value"
                                             @bind-Value="_editSupportingLecturerIds"
                                             Multiple="true"
                                             AllowFiltering="true"
+                                            FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                             Placeholder="Các giảng viên hỗ trợ..."
                                             Style="width: 100%;" />
                             <RadzenTextBox @bind-Value="_editLecturerReason" Style="width: 100%;" Placeholder="Lý do điều chỉnh giảng viên *" />
@@ -373,26 +381,27 @@
         {
             <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px; margin-bottom: 14px;">
                 <div style="font-weight: 700; font-size: 13.5px; color: var(--aset-navy-900); margin-bottom: 8px;">
-                    Chỉnh sửa Snapshot Roster (QLĐT / PQLHV – mọi thao tác lưu người thực hiện, thời gian và lý do FR-ACA-005)
+                    Bổ sung hoặc điều chỉnh danh sách Học viên của học phần (lưu đầy đủ người thực hiện, thời gian và lý do)
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end;">
                     <div>
                         <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Chọn Học viên cần bổ sung / khôi phục</label>
                         <RadzenDropDown TValue="Guid"
-                                        Data="@_allStudentsLookup"
-                                        TextProperty="FullName"
-                                        ValueProperty="Id"
+                                        Data="@StudentDropdownOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
                                         @bind-Value="_rosterAddStudentId"
                                         AllowFiltering="true"
-                                        Placeholder="Tìm và chọn học viên..."
+                                        FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                        Placeholder="Gõ mã học viên hoặc họ tên..."
                                         Style="width: 100%;" />
                     </div>
                     <div>
-                        <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Lý do thêm / rút roster *</label>
-                        <RadzenTextBox @bind-Value="_rosterEditReason" Style="width: 100%;" Placeholder="Nhập lý do điều chỉnh roster..." />
+                        <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Lý do thêm / rút tên *</label>
+                        <RadzenTextBox @bind-Value="_rosterEditReason" Style="width: 100%;" Placeholder="Nhập lý do điều chỉnh danh sách..." />
                     </div>
                     <div>
-                        <RadzenButton Text="Bổ sung vào Roster"
+                        <RadzenButton Text="Bổ sung vào Học phần"
                                       Icon="person_add"
                                       ButtonStyle="ButtonStyle.Primary"
                                       Disabled="@_isBusy"
@@ -404,32 +413,32 @@
 
         <!-- Roster Snapshot DataGrid -->
         <h3 style="margin: 0 0 8px; font-size: 15px; color: var(--aset-navy-900);">
-            2. Danh sách Học viên Học phần – Snapshot Roster (@_selectedDetail.RosterEntries.Count(x => x.EnrollmentStatus == RosterEnrollmentStatus.Active) đang học / @_selectedDetail.RosterEntries.Count tổng)
+            2. Danh sách Học viên Học phần (@_selectedDetail.RosterEntries.Count(x => x.EnrollmentStatus == RosterEnrollmentStatus.Active) đang học / @_selectedDetail.RosterEntries.Count tổng)
         </h3>
         <RadzenDataGrid Data="@_selectedDetail.RosterEntries"
                         TItem="CourseOfferingRosterItemDto"
                         AllowPaging="true"
                         PageSize="15"
                         Style="margin-bottom: 18px;"
-                        EmptyText="Chưa có học viên nào trong snapshot roster của học phần này.">
+                        EmptyText="Chưa có học viên nào trong danh sách của học phần này.">
             <Columns>
                 <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Property="RosterOrderNumber" Title="STT" Width="65px" TextAlign="TextAlign.Center" />
                 <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Property="SnapshotStudentCode" Title="Mã HV" Width="115px">
                     <Template Context="r"><code>@r.SnapshotStudentCode</code></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Property="SnapshotStudentFullName" Title="Họ và tên (Snapshot)" Width="195px" />
-                <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Title="Lớp Snapshot → Hiện tại" Width="195px">
+                <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Property="SnapshotStudentFullName" Title="Họ và tên" Width="195px" />
+                <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Title="Lớp khi mở → Hiện tại" Width="195px">
                     <Template Context="r">
                         <code>@r.SnapshotClassCode</code>
                         @if (r.HasTransferredPlatoonSinceSnapshot)
                         {
-                            <span class="aset-badge aset-badge-warning" style="margin-left: 4px;" title="Chuyển lớp sau khi mở học phần không tự xóa khỏi roster (FR-ACA-006)">
+                            <span class="aset-badge aset-badge-warning" style="margin-left: 4px;" title="Chuyển lớp sau khi mở học phần không tự xóa khỏi danh sách học phần">
                                 Nay ở @r.CurrentPlatoonCode
                             </span>
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Title="Trạng thái Roster" Width="140px">
+                <RadzenDataGridColumn TItem="CourseOfferingRosterItemDto" Title="Tình trạng danh sách" Width="150px">
                     <Template Context="r">
                         @if (r.EnrollmentStatus == RosterEnrollmentStatus.Active)
                         {
@@ -489,7 +498,7 @@
         @if (_selectedDetail.RosterHistories.Count > 0)
         {
             <h3 style="margin: 0 0 8px; font-size: 15px; color: var(--aset-navy-900);">
-                3. Nhật ký Biến động Roster Học phần (@_selectedDetail.RosterHistories.Count bản ghi bất biến)
+                3. Nhật ký Điều chỉnh Danh sách Học viên (@_selectedDetail.RosterHistories.Count lần ghi nhận)
             </h3>
             <RadzenDataGrid Data="@_selectedDetail.RosterHistories"
                             TItem="CourseOfferingRosterHistoryItemDto"
@@ -512,8 +521,22 @@
 }
 
 @code {
-    private static readonly IReadOnlyList<CourseOfferingStatus?> _statusFilterOptions =
-        Enum.GetValues<CourseOfferingStatus>().Select(s => (CourseOfferingStatus?)s).ToList();
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private static readonly IReadOnlyList<SelectOption<CourseOfferingStatus?>> _statusFilterOptions =
+        Enum.GetValues<CourseOfferingStatus>()
+            .Select(s => new SelectOption<CourseOfferingStatus?>(s, s.ToVietnamese()))
+            .ToList();
+
+    private IReadOnlyList<SelectOption<Guid>> LecturerDropdownOptions =>
+        _lecturers
+            .Select(l => new SelectOption<Guid>(l.LecturerId, $"{l.StaffCode} – {l.FullName} ({l.FacultyCode})"))
+            .ToList();
+
+    private IReadOnlyList<SelectOption<Guid>> StudentDropdownOptions =>
+        _allStudentsLookup
+            .Select(s => new SelectOption<Guid>(s.Id, $"{s.StudentCode} – {s.FullName} (Lớp {s.CurrentPlatoonCode})"))
+            .ToList();
 
     private ActiveSessionValidationDto? _liveUser;
     private RadzenDataGrid<CourseOfferingListItemDto>? _offeringsGrid;
@@ -710,7 +733,7 @@
         if (outcome.IsSuccess)
         {
             _successMessage = openImmediately
-                ? "Đã mở Học phần thành công, chụp Snapshot Roster và đồng bộ quyền cho Giảng viên."
+                ? "Đã mở Học phần thành công, chốt danh sách học viên và đồng bộ quyền cho Giảng viên."
                 : "Đã lưu Bản nháp Học phần thành công.";
             _showOpenWizard = false;
             _newCode = null;
@@ -752,6 +775,11 @@
             _error = res.Error;
         }
     }
+
+    private static IReadOnlyList<SelectOption<CourseOfferingStatus>> GetNextAllowedStatusOptions(CourseOfferingStatus current) =>
+        GetNextAllowedStatuses(current)
+            .Select(s => new SelectOption<CourseOfferingStatus>(s, s.ToVietnamese()))
+            .ToList();
 
     private static IReadOnlyList<CourseOfferingStatus> GetNextAllowedStatuses(CourseOfferingStatus current) => current switch
     {
@@ -814,7 +842,7 @@
 
         if (outcome.IsSuccess)
         {
-            _successMessage = "Đã cập nhật phân công Giảng viên và đồng bộ Data Scope.";
+            _successMessage = "Đã cập nhật phân công Giảng viên cho học phần.";
             _editLecturerReason = string.Empty;
             await LoadDetailAsync(_selectedDetail.Offering.Id);
             await ReloadOfferingsFirstPageAsync();
@@ -845,7 +873,7 @@
 
         if (outcome.IsSuccess)
         {
-            _successMessage = "Đã bổ sung học viên vào Snapshot Roster và ghi nhận lịch sử.";
+            _successMessage = "Đã bổ sung học viên vào danh sách học phần và ghi nhận lịch sử.";
             _rosterEditReason = string.Empty;
             await LoadDetailAsync(_selectedDetail.Offering.Id);
             await ReloadOfferingsFirstPageAsync();
