@@ -127,7 +127,35 @@ public sealed class LecturerAccountLinkIntegrationTests(AccountAuthorizationFixt
         lecturer.UserId.Should().Be(account.Id);
     }
 
+    [Fact]
+    public async Task FacultyHead_Should_Not_Pull_Back_A_Transferred_Account_By_Saving_The_Profile_Again()
+    {
+        var account = await CreateLecturerAccountAsync(_ownFacultyId);
+        var lecturerId = await CreateLecturerAsync(_facultyHead, account.Id);
+        await fixture.SendAsync(fixture.SystemAdmin, new UpdateUserRolesAndScopesCommand(
+            account.Id, [SystemRoles.Lecturer], [Scope(DataScopeType.Faculty, _otherFacultyId)], "Chuyển khoa"));
+        var scopesAfterTransfer = await fixture.GetActiveScopesAsync(account.Id);
+
+        await UpdateLecturerAsync(_facultyHead, lecturerId, account.Id, fullName: "Nguyễn Văn Đã Sửa");
+
+        (await GetOwnFacultyLecturersAsync()).Should().ContainSingle().Which.FullName.Should().Be("Nguyễn Văn Đã Sửa");
+        (await fixture.GetActiveScopesAsync(account.Id)).Should().BeEquivalentTo(scopesAfterTransfer);
+    }
+
     // ----- ManageFaculties: unchanged -----
+
+    [Fact]
+    public async Task Moving_A_Profile_To_Another_Faculty_Should_Still_Move_Its_Linked_Account()
+    {
+        var account = await CreateLecturerAccountAsync(_otherFacultyId);
+        var lecturerId = await CreateLecturerAsync(fixture.AcademicAffairs, account.Id);
+        await ShouldBelongToOwnFacultyAsync(account);
+
+        await UpdateLecturerAsync(fixture.AcademicAffairs, lecturerId, account.Id, facultyId: _otherFacultyId);
+
+        (await fixture.GetActiveScopesAsync(account.Id)).Should().ContainSingle()
+            .Which.TargetEntityId.Should().Be(_otherFacultyId);
+    }
 
     [Theory]
     [InlineData(SystemRoles.AcademicAffairs)]
@@ -183,10 +211,11 @@ public sealed class LecturerAccountLinkIntegrationTests(AccountAuthorizationFixt
         AuthenticationOutcomeDto actor,
         Guid lecturerId,
         Guid? accountId,
-        string fullName = "Nguyễn Văn Giảng")
+        string fullName = "Nguyễn Văn Giảng",
+        Guid? facultyId = null)
         => fixture.SendAsync(actor, new UpdateLecturerCommand(
             lecturerId, fullName, Gender.Male, null, null, null,
-            _ownFacultyId, "Giảng viên", null, null, accountId, IsActive: true));
+            facultyId ?? _ownFacultyId, "Giảng viên", null, null, accountId, IsActive: true));
 
     private async Task<IReadOnlyList<LecturerItemDto>> GetOwnFacultyLecturersAsync()
         => (await fixture.SendAsync(_facultyHead, new GetLecturersPagedQuery { PageSize = 50 })).Items;

@@ -438,6 +438,9 @@ public sealed class PersonnelService(
             }
         }
 
+        // Saving an unchanged link again must not pull back an account that was moved to another Faculty since.
+        var accountNeedsFacultySync = command.UserId != staff.UserId || faculty.Id != lecturer.FacultyId;
+
         var before = new
         {
             staff.FullName,
@@ -475,7 +478,7 @@ public sealed class PersonnelService(
 
         await personnelDb.SaveChangesAsync(cancellationToken);
 
-        if (command.UserId.HasValue)
+        if (command.UserId.HasValue && accountNeedsFacultySync)
         {
             await SyncLecturerIdentityScopeAsync(command.UserId.Value, faculty, now, actor, cancellationToken);
         }
