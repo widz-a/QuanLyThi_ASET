@@ -72,6 +72,11 @@ Ký hiệu:
 | Audit Log toàn hệ thống | — | Theo quyền | Theo quyền | Theo quyền | — | Cá nhân | Cá nhân | Cá nhân | Xem |
 | Quản lý tài khoản nhân sự | — | Theo nhiệm vụ | Theo nhiệm vụ | Trong khoa | — | — | — | — | Quản lý kỹ thuật |
 | Tạo tài khoản học viên | — | Theo phân công | Toàn trường | — | Lớp giao | — | — | — | Không mặc định |
+| Đặt lại mật khẩu, khóa/mở tài khoản (*) | — | — | Học viên toàn trường | Giảng viên trong khoa | Học viên lớp giao | — | — | — | Nhân sự và kỹ thuật |
+| Đổi vai trò và phạm vi dữ liệu (*) | — | Vai trò Coi thi và ca/phòng thi | Vai trò Chủ nhiệm và lớp | Vai trò Giảng viên và khoa mình phụ trách | — | — | — | — | Mọi tài khoản nhân sự |
+| Liên kết tài khoản với hồ sơ giảng viên (*) | — | Toàn trường | — | Giảng viên trong khoa | — | — | — | — | Toàn trường |
+
+(*) Quy tắc chi tiết tại `DEC-ADR-019` trong `docs/DECISIONS.md` (chờ chủ repo xác nhận). "Giảng viên trong khoa" là tài khoản chỉ có vai trò `GIANG_VIEN` và chỉ thuộc các khoa mà người thao tác phụ trách.
 
 ## 4. Quyền nhạy cảm
 
@@ -91,5 +96,5 @@ Ký hiệu:
 - Quyền sửa điểm do giảng viên khác nhập trong cùng học phần.
 - Người có quyền điều chỉnh lịch, lập/xác nhận/mở lại sổ đầu bài.
 - Chi tiết quy trình mở lại/khởi tạo đợt xét lại sau khi biên bản tư cách đã được Chủ nhiệm phê duyệt.
-- Chi tiết phân quyền theo trưởng khoa, người quản lý đơn vị và quyền cấp/thu hồi cụ thể.
+- Chi tiết phân quyền theo trưởng khoa, người quản lý đơn vị và quyền cấp/thu hồi cụ thể (phần quản lý tài khoản: đã đề xuất tại `DEC-ADR-019`, chờ chủ repo xác nhận).
 - Các quyền này phải được hoàn thiện bằng permission catalog có mã quyền rõ ràng; không dùng kiểm tra role hard-coded rải rác trong UI.

@@ -2,7 +2,7 @@
 
 **Tên project:** `QuanLyThi_ASET`  
 **Tên trường:** Học viện Kỹ thuật và Công nghệ An ninh  
-- **Cập nhật gần nhất:** 22/12/2026 (Chốt phương án thiết kế Slice 3B – `DEC-ADR-018`)
+- **Cập nhật gần nhất:** 26/12/2026 (Đề xuất quy tắc quản lý tài khoản – `DEC-ADR-019`, chờ chủ repo xác nhận)
 
 > Mọi quyết định tuân thủ cấu trúc quy định tại `docs/08_OPEN_DECISIONS.md` Mục 3. Tuyệt đối không coi các mục ở Phần 2 (Đang chờ xác nhận) là yêu cầu nghiệp vụ đã chốt.
 
@@ -99,6 +99,41 @@
 
 ---
 
+## Phần 1b. Quyết định đề xuất – Chờ chủ repo xác nhận
+
+### DEC-ADR-019 – Thẩm quyền quản lý tài khoản, vai trò, phạm vi dữ liệu và liên kết hồ sơ giảng viên
+- **ID:** `DEC-ADR-019`
+- **Ngày:** 26/12/2026
+- **Bối cảnh:** `FR-IAM-004..006` và `docs/04_RBAC_PERMISSION_MATRIX.md` quy định quản lý tài khoản theo đơn vị nhưng chưa nêu chi tiết ai được làm thao tác nào trên loại tài khoản nào. Cần một bộ quy tắc thống nhất cho màn hình tài khoản và hồ sơ giảng viên.
+- **Quyết định:**
+  1. **Nguyên tắc chung:** Nhìn thấy tài khoản trong danh sách không đồng nghĩa với được quản lý tài khoản đó. Mọi thao tác được kiểm tra ở phía server theo cả Permission và Data Scope; quyền mặc định của từng vai trò không thay đổi.
+  2. **Đặt lại mật khẩu, khóa/mở tài khoản:**
+     - `ADMIN` (`ManageStaffAccounts`): tài khoản nhân sự và kỹ thuật; riêng tài khoản có vai trò `ADMIN` cần thêm quyền `ManageRolesAndPermissions`.
+     - `KHOA`: tài khoản chỉ có vai trò `GIANG_VIEN` và chỉ thuộc các khoa mình phụ trách.
+     - `PQLHV`: tài khoản học viên toàn trường. `CHU_NHIEM`: tài khoản học viên thuộc lớp được giao.
+     - Không ai tự khóa tài khoản của chính mình; hệ thống luôn giữ ít nhất một `ADMIN` đang hoạt động.
+  3. **Đổi vai trò và phạm vi dữ liệu:**
+     - `ADMIN`: mọi vai trò và phạm vi của tài khoản nhân sự; cấp/thu hồi vai trò `ADMIN` cần quyền `ManageRolesAndPermissions`.
+     - `PQLHV`: vai trò `CHU_NHIEM` và phạm vi Lớp của tài khoản có vai trò này.
+     - `QLDT`: vai trò `COI_THI`; phạm vi Ca/Phòng thi của tài khoản có vai trò này và không có vai trò `ADMIN`.
+     - `KHOA`: vai trò `GIANG_VIEN` và phạm vi Khoa, trong các khoa mình phụ trách.
+     - Người không có `ManageStaffAccounts` không tự đổi vai trò hoặc phạm vi của chính mình. Tài khoản học viên giữ duy nhất vai trò `HOC_VIEN`.
+  4. **Cấp tài khoản từ hồ sơ:** Hệ thống tự gán phạm vi theo phân công đã ghi nhận trên hồ sơ (học phần giảng dạy, lớp chủ nhiệm); người cấp chỉ được yêu cầu thêm phạm vi thuộc thẩm quyền của mình.
+  5. **Liên kết tài khoản với hồ sơ giảng viên:**
+     - `QLDT` và `ADMIN` (`ManageFaculties`): liên kết mọi tài khoản nhân sự.
+     - `KHOA`: chỉ liên kết tài khoản mình được quản lý theo mục 2.
+     - Phạm vi Khoa của tài khoản đi theo hồ sơ khi đổi liên kết hoặc khi hồ sơ chuyển khoa; cả hai trường hợp đều áp dụng thẩm quyền trên. Sửa thông tin khác của hồ sơ không làm thay đổi tài khoản.
+     - Hồ sơ của giảng viên kiêm vai trò khác do `QLDT` hoặc `ADMIN` chuyển khoa.
+- **Tác động:**
+  - SRS: cụ thể hóa `FR-IAM-004..006`, `FR-IAM-009`, `FR-DATA-004`; không đổi nội dung yêu cầu.
+  - Domain: `AccountDelegationPolicy`. Infrastructure: `IdentityAccountService`, `PersonnelService`.
+  - Schema: không đổi, không có migration mới.
+  - UI: `/quan-tri/tai-khoan` (biểu mẫu Phân quyền).
+  - Tests: 6 lớp Integration Test về tài khoản, phạm vi và hồ sơ (xem `docs/TEST_STATUS.md`).
+- **Người xác nhận:** Chờ chủ repo.
+
+---
+
 ## Phần 2. Các điểm nghiệp vụ còn mở – Chờ xác nhận trước Slice bị ảnh hưởng
 
 Các mục dưới đây **chưa được tự ý suy diễn thành luật cứng**; cần xác nhận của người dùng trước khi chốt logic của Slice tương ứng:
@@ -112,3 +147,4 @@ Các mục dưới đây **chưa được tự ý suy diễn thành luật cứn
 | **OD-005** | Cơ chế cập nhật phòng khi tự động loại thí sinh mất điều kiện sau khi công bố / bắt đầu thi (`FR-EX-020` / `8.52B`) | Slice 5 | Đề xuất loại tại chỗ (`in-place removal`): giảm sĩ số phòng, giữ nguyên phòng và SBD của thí sinh còn lại, bảo toàn dữ liệu điểm danh đã ghi. |
 | **OD-006** | Định tuyến Chủ nhiệm xác nhận danh sách dự thi / phúc khảo với lớp `CUSTOM` hoặc học viên đã chuyển `PLATOON` | Slice 5 & Slice 7 | Xác nhận theo lớp được phân công hợp lệ; cần chốt fallback về Chủ nhiệm `PLATOON` hiện hành hay `PQLHV` khi lớp `CUSTOM` không có chủ nhiệm riêng. |
 | **OD-007** | Kế thừa vai trò của Thi bổ sung (vắng thi chính thức vs. vắng thi lại) và danh mục quyết định xử lý vắng không lý do/vi phạm của QLĐT | Slice 6 | Lưu `OriginAttemptId` để phân biệt nguồn vắng; không tự gán `CP = 0`, đưa vào hàng đợi quyết định có lý do của `QLĐT`. |
+| **OD-008** | Phạm vi mặc định khi `ADMIN` lưu tài khoản nhân sự mà để trống phạm vi | Slice 1 | Giữ nguyên hành vi hiện tại của biểu mẫu: tự gán phạm vi `Toàn Học viện`. Chờ nhóm quyết định giữ mặc định này hay cho phép để trống. |
