@@ -70,10 +70,13 @@ internal sealed class AccountManagementPageDriver : IAsyncDisposable
     public Task SelectRolesAsync(params string[] roles)
         => RaiseAsync(Find<RadzenDropDown<IEnumerable<string>>>(_ => true).ValueChanged, roles);
 
-    public async Task PickNewScopeAsync(DataScopeType type, Guid targetId)
+    public async Task PickNewScopeAsync(DataScopeType type, Guid? targetId = null)
     {
         await RaiseAsync(Find<RadzenDropDown<DataScopeType>>(_ => true).ValueChanged, type);
-        await RaiseAsync(Find<RadzenDropDown<Guid?>>(_ => true).ValueChanged, targetId);
+        if (targetId.HasValue)
+        {
+            await RaiseAsync(Find<RadzenDropDown<Guid?>>(_ => true).ValueChanged, targetId);
+        }
     }
 
     public Task AddPickedScopeAsync()
@@ -81,6 +84,17 @@ internal sealed class AccountManagementPageDriver : IAsyncDisposable
 
     public Task RemoveScopeAsync(string scopeLabel)
         => _renderer.ClickButtonAfterTextAsync(buttonTitle: "Gỡ phạm vi này", text: scopeLabel);
+
+    /// <summary>Issues an account for an officer without a personnel record, touching only the required fields.</summary>
+    public async Task CreateManualStaffAccountAsync(string userName, string fullName, params string[] roles)
+    {
+        await ClickAsync(b => b.Text == "Cấp tài khoản mới");
+        await RaiseAsync(Find<RadzenDropDown<bool>>(_ => true).ValueChanged, false);
+        await TypeAsync("Nhập đầy đủ họ và tên...", fullName);
+        await TypeAsync("Chỉ dùng chữ không dấu, số, dấu . _ -", userName);
+        await SelectRolesAsync(roles);
+        await ClickAsync(b => b.Text == "Tạo tài khoản");
+    }
 
     public async Task SubmitAsync(string reason)
     {

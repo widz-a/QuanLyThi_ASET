@@ -393,7 +393,7 @@
                 @if (VisibleEditingScopes.Count == 0)
                 {
                     <div style="font-size: 13px; color: var(--aset-text-secondary); margin-bottom: 10px;">
-                        Chưa gắn đơn vị cụ thể (áp dụng mặc định theo vai trò). Bạn có thể chọn thêm Khoa, Lớp hoặc Học phần bên dưới.
+                        Chưa gắn phạm vi nào. Bạn có thể lưu khi để trống, hoặc chọn thêm phạm vi bên dưới.
                     </div>
                 }
                 else
@@ -1335,20 +1335,6 @@
             }
         }
 
-        if (scopes.Count == 0
-            || _newRoles.Any(r => r is SystemRoles.BoardOfDirectors or SystemRoles.AcademicAffairs or SystemRoles.StudentAffairs or SystemRoles.SystemAdmin))
-        {
-            if (_newRoles.Any(r => r is SystemRoles.BoardOfDirectors or SystemRoles.AcademicAffairs or SystemRoles.StudentAffairs or SystemRoles.SystemAdmin)
-                || scopes.Count == 0)
-            {
-                scopes.Add(new ScopeAssignmentSpec(
-                    DataScopeType.Institution,
-                    null,
-                    "INSTITUTION",
-                    "Toàn Học viện"));
-            }
-        }
-
         return scopes;
     }
 
@@ -1467,17 +1453,8 @@
                 AddScopeToEditingList();
             }
 
-            var scopesToSave = _editingScopes.ToList();
-
-            // Only a staff-account manager may grant this default; for anyone else it would reject the whole change
-            if (scopesToSave.Count == 0
-                && _liveUser?.Permissions.Contains(PermissionCatalog.Identity.ManageStaffAccounts) == true)
-            {
-                scopesToSave.Add(new ScopeAssignmentSpec(DataScopeType.Institution, null, "INSTITUTION", "Toàn Học viện"));
-            }
-
             outcome = await Dispatcher.SendAsync(
-                new UpdateUserRolesAndScopesCommand(targetAccount.Id, _editRoles.ToList(), scopesToSave, _actionReason));
+                new UpdateUserRolesAndScopesCommand(targetAccount.Id, _editRoles.ToList(), _editingScopes.ToList(), _actionReason));
         }
         else if (_activeActionMode == "RESET_PASSWORD")
         {

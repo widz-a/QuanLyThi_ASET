@@ -122,7 +122,7 @@ public sealed class AccountRoleScopeFormIntegrationTests(AccountAuthorizationFix
     }
 
     [Fact]
-    public async Task StaffAccountManager_Should_Still_Default_To_Institution_Scope()
+    public async Task StaffAccountManager_Should_Save_A_Staff_Account_Without_Scopes()
     {
         var officer = await fixture.CreateStaffAsync([SystemRoles.AcademicAffairs]);
 
@@ -131,7 +131,52 @@ public sealed class AccountRoleScopeFormIntegrationTests(AccountAuthorizationFix
         await page.SubmitAsync("Rà soát phạm vi");
 
         page.Error.Should().BeNull();
+        (await fixture.GetActiveScopesAsync(officer.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StaffAccountManager_Should_Remove_The_Last_Scope()
+    {
+        var officer = await fixture.CreateStaffAsync([SystemRoles.Invigilator], Scope(DataScopeType.Institution));
+
+        await using var page = await AccountManagementPageDriver.OpenAsync(fixture.Provider, fixture.SystemAdmin);
+        await page.OpenRolesFormAsync(officer.UserName);
+        await page.RemoveScopeAsync("Toàn Học viện");
+        await page.SubmitAsync("Thu hồi phạm vi");
+
+        page.Error.Should().BeNull();
+        (await fixture.GetActiveScopesAsync(officer.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StaffAccountManager_Should_Grant_Institution_Scope_When_Chosen()
+    {
+        var officer = await fixture.CreateStaffAsync([SystemRoles.AcademicAffairs]);
+
+        await using var page = await AccountManagementPageDriver.OpenAsync(fixture.Provider, fixture.SystemAdmin);
+        await page.OpenRolesFormAsync(officer.UserName);
+        await page.PickNewScopeAsync(DataScopeType.Institution);
+        await page.AddPickedScopeAsync();
+        await page.SubmitAsync("Giao phạm vi toàn trường");
+
+        page.Error.Should().BeNull();
         (await fixture.GetActiveScopesAsync(officer.Id)).Should().ContainSingle()
             .Which.ScopeType.Should().Be(DataScopeType.Institution);
+    }
+
+    [Theory]
+    [InlineData(SystemRoles.Invigilator)]
+    [InlineData(SystemRoles.AcademicAffairs)]
+    public async Task New_Staff_Account_Should_Not_Receive_A_Scope_Nobody_Chose(string role)
+    {
+        var userName = $"can_bo_{Guid.NewGuid():N}"[..20];
+
+        await using var page = await AccountManagementPageDriver.OpenAsync(fixture.Provider, fixture.SystemAdmin);
+        await page.CreateManualStaffAccountAsync(userName, "Cán bộ chưa giao phạm vi", role);
+
+        page.Error.Should().BeNull();
+        var accountId = await fixture.GetAccountIdAsync(userName);
+        (await fixture.GetRolesAsync(accountId)).Should().Equal(role);
+        (await fixture.GetActiveScopesAsync(accountId)).Should().BeEmpty();
     }
 }

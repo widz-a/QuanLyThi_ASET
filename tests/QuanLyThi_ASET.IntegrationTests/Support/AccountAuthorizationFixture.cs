@@ -151,6 +151,15 @@ public sealed class AccountAuthorizationFixture : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<IMediator>().Send(request);
     }
 
+    public async Task<Guid> GetAccountIdAsync(string userName)
+    {
+        await using var scope = Provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Users
+            .Where(u => u.UserName == userName)
+            .Select(u => u.Id)
+            .SingleAsync();
+    }
+
     public async Task<AccountStatus> GetStatusAsync(Guid userId)
     {
         await using var scope = Provider.CreateAsyncScope();
