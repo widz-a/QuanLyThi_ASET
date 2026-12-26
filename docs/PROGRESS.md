@@ -1,7 +1,7 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 26/12/2026 (Bổ sung quy tắc quản lý tài khoản cho Slice 1–2 – `DEC-ADR-019`, chờ chủ repo xác nhận)  
+**Cập nhật gần nhất:** 27/12/2026 (Quy tắc quản lý tài khoản cho Slice 1–2 đã được Nhóm trưởng phê duyệt – `DEC-ADR-019`)  
 **Slice hiện tại:** Hoàn thành **Slice 3C** – Sẵn sàng chuyển sang **Slice 3D (Xét duyệt Tư cách dự thi & Biên bản `ApprovalSnapshot` bất biến)**
 
 ---
@@ -17,7 +17,7 @@
 | **Slice 3A** | Quản lý thời khóa biểu/lịch giảng dạy, kiểm tra xung đột 4 chiều, tiến độ tiết kế hoạch và lịch sử thay đổi | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 90/90 tests xanh; Migration `AddTeachingScheduleAndChangeHistory` hoàn tất |
 | **Slice 3B** | Sổ đầu bài điện tử, xác nhận 2 tầng, giám sát 4 nhóm cảnh báo, mở lại có kiểm soát theo phiên bản & xuất Excel/PDF | **Hoàn thành (24/12/2026)** | Build 0 warnings/0 errors; 95/95 tests xanh; Migration `AddActualLessonsAndElectronicClassJournals` hoàn tất |
 | **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch), thống kê, cảnh báo & xuất Excel/PDF | **Hoàn thành (25/12/2026)** | Build 0 warnings/0 errors; **107/107 tests xanh**; Migration `AddStudentCourseAttendanceSummaries` hoàn tất |
-| **Bổ sung Slice 1–2** | Quy tắc quản lý tài khoản, vai trò, phạm vi dữ liệu, liên kết hồ sơ giảng viên và phạm vi xem hồ sơ học viên | **Hoàn thành mã nguồn (26/12/2026)**, chờ chủ repo xác nhận `DEC-ADR-019` | Build 0 warnings/0 errors; **194/194 tests xanh**; không có migration mới |
+| **Bổ sung Slice 1–2** | Quy tắc quản lý tài khoản, vai trò, phạm vi dữ liệu, liên kết hồ sơ giảng viên và phạm vi xem hồ sơ học viên | **Hoàn thành (26/12/2026)**, theo `DEC-ADR-019` | Build 0 warnings/0 errors; **198/198 tests xanh**; không có migration mới |
 | **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | Chờ triển khai | Bước tiếp theo |
 | **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chưa bắt đầu | — |
 | **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
@@ -134,9 +134,8 @@
 1. **Đã hoàn thành:**
    - Đặt lại mật khẩu, khóa/mở tài khoản, đổi vai trò và phạm vi dùng chung `AccountDelegationPolicy`, kiểm tra ở phía server.
    - Biểu mẫu Phân quyền giữ nguyên các phạm vi không được chỉnh sửa, cho phép thêm hoặc gỡ từng phạm vi.
+   - Tài khoản nhân sự được lưu khi chưa có phạm vi; biểu mẫu không tự gán phạm vi `Toàn Học viện`.
    - Cấp tài khoản từ hồ sơ tự gán phạm vi theo phân công đã ghi nhận.
    - Liên kết tài khoản và chuyển khoa của hồ sơ giảng viên áp dụng cùng thẩm quyền quản lý tài khoản.
    - Học viên xem hồ sơ của chính mình; Chủ nhiệm xem hồ sơ học viên các lớp được phân công.
-2. **Việc còn lại:**
-   - Chủ repo xác nhận `DEC-ADR-019`.
-   - Nhóm quyết định phạm vi mặc định khi `ADMIN` để trống phạm vi (`OD-008`).
+2. **Việc còn lại:** Không có. `DEC-ADR-019` (gồm `OD-008`) đã được Nhóm trưởng phê duyệt ngày 26/12/2026.
