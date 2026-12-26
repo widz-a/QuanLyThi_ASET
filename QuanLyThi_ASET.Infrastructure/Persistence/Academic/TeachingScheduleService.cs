@@ -433,17 +433,6 @@ public sealed class TeachingScheduleService(
             command.AssignmentOverrideReason,
             cancellationToken);
 
-        var now = clock.BusinessNow;
-        var actor = currentUser.UserName ?? "system";
-
-        var schedule = await GetOrCreateScheduleForOfferingAsync(offering, now, actor, cancellationToken);
-        schedule.EnsureEditable();
-
-        var initialSlotStatus = schedule.Status == TeachingScheduleStatus.Published
-            ? ScheduledLessonStatus.Scheduled
-            : ScheduledLessonStatus.Scheduled; // Active planned slots immediately participate in timetable & conflict checks
-
-        var normalizedRoom = ScheduledLesson.NormalizeLocationKey(command.RoomOrLocationName);
         var repeatCount = Math.Clamp(command.RepeatWeeksCount, 1, 25);
         var generatedDates = new List<DateOnly>(repeatCount);
 
@@ -466,6 +455,24 @@ public sealed class TeachingScheduleService(
                 break;
             }
 
+            generatedDates.Add(candidateDate);
+        }
+
+        await ScheduleDateLock.AcquireAsync(academicDb, generatedDates, cancellationToken);
+
+        var now = clock.BusinessNow;
+        var actor = currentUser.UserName ?? "system";
+        var schedule = await GetOrCreateScheduleForOfferingAsync(offering, now, actor, cancellationToken);
+        schedule.EnsureEditable();
+
+        var initialSlotStatus = schedule.Status == TeachingScheduleStatus.Published
+            ? ScheduledLessonStatus.Scheduled
+            : ScheduledLessonStatus.Scheduled; // Active planned slots immediately participate in timetable & conflict checks
+
+        var normalizedRoom = ScheduledLesson.NormalizeLocationKey(command.RoomOrLocationName);
+
+        foreach (var candidateDate in generatedDates)
+        {
             // Enforce FR-TT-005 conflict checks for every generated date BEFORE writing
             var conflicts = await DetectConflictsInternalAsync(
                 offering,
@@ -478,7 +485,6 @@ public sealed class TeachingScheduleService(
                 cancellationToken: cancellationToken);
 
             EnsureZeroConflicts(conflicts);
-            generatedDates.Add(candidateDate);
         }
 
         var (classCode, affectedCount, affectedJson) = await CaptureAffectedRosterSnapshotAsync(offering.Id, offering.ClassId, cancellationToken);
@@ -591,9 +597,22 @@ public sealed class TeachingScheduleService(
         UpdateScheduledLessonCommand command,
         CancellationToken cancellationToken = default)
     {
-        var lesson = await academicDb.ScheduledLessons
-            .FirstOrDefaultAsync(l => l.Id == command.ScheduledLessonId, cancellationToken)
+        var beforeWaiting = await academicDb.ScheduledLessons
+            .AsNoTracking()
+            .Where(l => l.Id == command.ScheduledLessonId)
+            .Select(l => new { l.LessonDate, l.RowVersion })
+            .FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundAppException("Không tìm thấy buổi học dự kiến cần điều chỉnh.");
+
+        await ScheduleDateLock.AcquireAsync(academicDb, [beforeWaiting.LessonDate, command.NewLessonDate], cancellationToken);
+
+        // Another officer may have changed this lesson while we waited for the day: never overwrite their change
+        var lesson = await academicDb.ScheduledLessons
+            .FirstOrDefaultAsync(l => l.Id == command.ScheduledLessonId, cancellationToken);
+        if (lesson is null || !lesson.RowVersion.SequenceEqual(beforeWaiting.RowVersion))
+        {
+            throw new ConcurrencyAppException("Buổi học này vừa được người khác thay đổi. Vui lòng tải lại lịch và thực hiện lại thao tác.");
+        }
 
         var offering = await academicDb.CourseOfferings
             .FirstAsync(o => o.Id == lesson.CourseOfferingId, cancellationToken);
@@ -835,6 +854,8 @@ public sealed class TeachingScheduleService(
             command.IsAuthorizedAssignmentOverride,
             command.AssignmentOverrideReason,
             cancellationToken);
+
+        await ScheduleDateLock.AcquireAsync(academicDb, [command.MakeUpDate], cancellationToken);
 
         var now = clock.BusinessNow;
         var actor = currentUser.UserName ?? "system";
