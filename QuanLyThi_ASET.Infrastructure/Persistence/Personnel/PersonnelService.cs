@@ -1364,7 +1364,9 @@ public sealed class PersonnelService(
             return query;
         }
 
-        var hasHomeroomScope = currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
+        // Students also hold ViewStudents and a Class scope, so only the CHU_NHIEM role opens a whole class.
+        var hasHomeroomScope = currentUser.Roles.Contains(SystemRoles.HomeroomTeacher)
+                               && currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
                                && scope.HomeroomClassIds.Count > 0;
 
         // Lecturer sees students enrolled in their assigned Course Offerings (04_RBAC_PERMISSION_MATRIX L45)
