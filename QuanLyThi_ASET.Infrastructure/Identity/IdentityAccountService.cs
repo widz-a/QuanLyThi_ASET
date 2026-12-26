@@ -926,6 +926,10 @@ public sealed class IdentityAccountService(
             .ToList();
 
         var effectiveScopes = command.Scopes.ToList();
+
+        // Scopes implied by assignments already recorded on the profile: granted with the account, but not requested
+        // by the actor, so they stay out of the authority check below.
+        var assignmentScopes = new List<ScopeAssignmentSpec>();
         var effectiveFullName = command.FullName?.Trim() ?? string.Empty;
         var effectiveEmail = string.IsNullOrWhiteSpace(command.Email) ? null : command.Email.Trim();
         var effectivePhone = string.IsNullOrWhiteSpace(command.PhoneNumber) ? null : command.PhoneNumber.Trim();
@@ -1067,7 +1071,7 @@ public sealed class IdentityAccountService(
                     {
                         if (!effectiveScopes.Any(s => s.ScopeType == DataScopeType.Class && s.TargetEntityId == cls.Id))
                         {
-                            effectiveScopes.Add(new ScopeAssignmentSpec(DataScopeType.Class, cls.Id, cls.Code, cls.Name));
+                            assignmentScopes.Add(new ScopeAssignmentSpec(DataScopeType.Class, cls.Id, cls.Code, cls.Name));
                         }
                     }
                 }
@@ -1088,7 +1092,7 @@ public sealed class IdentityAccountService(
                 {
                     if (!effectiveScopes.Any(s => s.ScopeType == DataScopeType.CourseOffering && s.TargetEntityId == co.Id))
                     {
-                        effectiveScopes.Add(new ScopeAssignmentSpec(
+                        assignmentScopes.Add(new ScopeAssignmentSpec(
                             DataScopeType.CourseOffering,
                             co.Id,
                             co.Code,
@@ -1109,6 +1113,7 @@ public sealed class IdentityAccountService(
             command.Category,
             distinctRoles,
             effectiveScopes);
+        effectiveScopes.AddRange(assignmentScopes);
 
         var normalizedUserName = NormalizeKey(command.UserName.Trim());
         var duplicateUser = await identityDb.Users
@@ -1225,6 +1230,12 @@ public sealed class IdentityAccountService(
         UpdateUserRolesAndScopesCommand command,
         CancellationToken cancellationToken = default)
     {
+        var selfId = RequireAuthenticatedUserId();
+        Guard.Ensure(
+            command.TargetUserId != selfId || currentUser.HasPermission(PermissionCatalog.Identity.ManageStaffAccounts),
+            "ACCOUNT_CANNOT_CHANGE_OWN_ROLES_OR_SCOPES",
+            "Bạn không thể tự thay đổi vai trò hoặc phạm vi dữ liệu của chính mình.");
+
         var actorScope = await dataScopeService.GetCurrentUserScopeAsync(cancellationToken);
         var user = await GetTargetUserWithinActorScopeAsync(command.TargetUserId, actorScope, cancellationToken);
 
@@ -1238,10 +1249,7 @@ public sealed class IdentityAccountService(
             .Where(s => s.UserId == user.Id && s.IsActive)
             .ToListAsync(cancellationToken);
 
-        var existingFacultyIds = existingScopes
-            .Where(s => s.ScopeType == DataScopeType.Faculty && s.TargetEntityId.HasValue)
-            .Select(s => s.TargetEntityId!.Value)
-            .ToHashSet();
+        var existingFacultyIds = GetScopeTargetIds(existingScopes, DataScopeType.Faculty);
 
         AccountDelegationPolicy.ValidateRoleModificationAuthority(
             currentUser.Permissions,
@@ -1250,6 +1258,26 @@ public sealed class IdentityAccountService(
             existingFacultyIds,
             existingRoleCodes,
             desiredRoleCodes);
+
+        // The difference checked by the policy is exactly the difference applied below
+        var scopesToRevoke = existingScopes
+            .Where(existing => !command.Scopes.Any(requested => IsSameScope(existing, requested)))
+            .ToList();
+        var scopesToGrant = command.Scopes
+            .Where(requested => !existingScopes.Any(existing => IsSameScope(existing, requested)))
+            .ToList();
+
+        AccountDelegationPolicy.ValidateScopeModificationAuthority(
+            currentUser.Permissions,
+            actorScope.FacultyIds,
+            user.Category,
+            existingFacultyIds,
+            existingRoleCodes,
+            desiredRoleCodes,
+            scopesToGrant,
+            scopesToRevoke
+                .Select(s => new ScopeAssignmentSpec(s.ScopeType, s.TargetEntityId, s.TargetCode, s.TargetDisplayName))
+                .ToList());
 
         // Protect the last active ADMIN from losing ADMIN role
         if (existingRoleCodes.Contains(SystemRoles.SystemAdmin) && !desiredRoleCodes.Contains(SystemRoles.SystemAdmin))
@@ -1282,36 +1310,21 @@ public sealed class IdentityAccountService(
         var actorName = currentUser.UserName ?? "system";
 
         // Preserve historical UserDataScopes by revoking superseded ones rather than deleting them
-        foreach (var oldScope in existingScopes)
+        foreach (var oldScope in scopesToRevoke)
         {
-            var stillPresent = command.Scopes.Any(ns =>
-                ns.ScopeType == oldScope.ScopeType
-                && ns.TargetEntityId == oldScope.TargetEntityId);
-
-            if (!stillPresent)
-            {
-                oldScope.Revoke(now, actorName, command.Reason);
-            }
+            oldScope.Revoke(now, actorName, command.Reason);
         }
 
-        foreach (var newScope in command.Scopes)
+        foreach (var newScope in scopesToGrant)
         {
-            var alreadyActive = existingScopes.Any(os =>
-                os.IsActive
-                && os.ScopeType == newScope.ScopeType
-                && os.TargetEntityId == newScope.TargetEntityId);
-
-            if (!alreadyActive)
-            {
-                identityDb.UserDataScopes.Add(UserDataScope.Grant(
-                    user.Id,
-                    newScope.ScopeType,
-                    newScope.TargetEntityId,
-                    newScope.TargetCode,
-                    newScope.TargetDisplayName,
-                    now,
-                    actorName));
-            }
+            identityDb.UserDataScopes.Add(UserDataScope.Grant(
+                user.Id,
+                newScope.ScopeType,
+                newScope.TargetEntityId,
+                newScope.TargetCode,
+                newScope.TargetDisplayName,
+                now,
+                actorName));
         }
 
         user.UpdatedAt = now;
@@ -1344,7 +1357,7 @@ public sealed class IdentityAccountService(
             "Bạn không thể tự vô hiệu hóa tài khoản đang đăng nhập của chính mình.");
 
         var actorScope = await dataScopeService.GetCurrentUserScopeAsync(cancellationToken);
-        var user = await GetTargetUserWithinActorScopeAsync(command.TargetUserId, actorScope, cancellationToken);
+        var user = await GetTargetUserUnderActorManagementAsync(command.TargetUserId, actorScope, cancellationToken);
 
         if (command.NewStatus == AccountStatus.Disabled)
         {
@@ -1402,7 +1415,7 @@ public sealed class IdentityAccountService(
         AccountDelegationPolicy.ValidatePasswordPolicy(command.NewPassword, "Mật khẩu đặt lại");
 
         var actorScope = await dataScopeService.GetCurrentUserScopeAsync(cancellationToken);
-        var user = await GetTargetUserWithinActorScopeAsync(command.TargetUserId, actorScope, cancellationToken);
+        var user = await GetTargetUserUnderActorManagementAsync(command.TargetUserId, actorScope, cancellationToken);
 
         var now = clock.BusinessNow;
         user.PasswordHash = passwordHasher.HashPassword(user, command.NewPassword);
@@ -1602,6 +1615,52 @@ public sealed class IdentityAccountService(
 
         return visibleUser;
     }
+
+    /// <summary>
+    /// Loads an account the actor may reset or enable/disable. List visibility alone is not enough:
+    /// AccountDelegationPolicy.CanManageAccount decides.
+    /// </summary>
+    private async Task<ApplicationUser> GetTargetUserUnderActorManagementAsync(
+        Guid targetUserId,
+        UserDataScopeContext actorScope,
+        CancellationToken cancellationToken)
+    {
+        var user = await GetTargetUserWithinActorScopeAsync(targetUserId, actorScope, cancellationToken);
+
+        var targetRoles = (await GetUserRoleCodesAsync(user.Id, cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var targetScopes = await identityDb.UserDataScopes
+            .AsNoTracking()
+            .Where(s => s.UserId == user.Id && s.IsActive)
+            .ToListAsync(cancellationToken);
+
+        var canManage = AccountDelegationPolicy.CanManageAccount(
+            currentUser.Permissions,
+            actorScope.FacultyIds,
+            actorScope.HomeroomClassIds,
+            actorScope.HasInstitutionWideStudentManage,
+            user.Category,
+            targetRoles,
+            GetScopeTargetIds(targetScopes, DataScopeType.Faculty),
+            GetScopeTargetIds(targetScopes, DataScopeType.Class));
+
+        if (!canManage)
+        {
+            throw new ForbiddenAccessException(
+                "Bạn không có thẩm quyền đặt lại mật khẩu hoặc khóa/mở tài khoản này.");
+        }
+
+        return user;
+    }
+
+    private static bool IsSameScope(UserDataScope existing, ScopeAssignmentSpec requested)
+        => existing.ScopeType == requested.ScopeType && existing.TargetEntityId == requested.TargetEntityId;
+
+    private static HashSet<Guid> GetScopeTargetIds(IEnumerable<UserDataScope> scopes, DataScopeType scopeType)
+        => scopes
+            .Where(s => s.ScopeType == scopeType && s.TargetEntityId.HasValue)
+            .Select(s => s.TargetEntityId!.Value)
+            .ToHashSet();
 
     private async Task EnsureNotRemovingLastActiveAdminAsync(Guid targetAdminUserId, CancellationToken cancellationToken)
     {

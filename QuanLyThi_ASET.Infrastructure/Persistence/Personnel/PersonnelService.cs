@@ -351,6 +351,7 @@ public sealed class PersonnelService(
         if (command.UserId.HasValue)
         {
             await EnsureUserAccountAvailableForStaffAsync(command.UserId.Value, excludeStaffId: null, cancellationToken);
+            await EnforceLecturerAccountLinkAuthorityAsync(command.UserId.Value, scope, cancellationToken);
         }
 
         var now = clock.BusinessNow;
@@ -429,6 +430,12 @@ public sealed class PersonnelService(
         if (command.UserId.HasValue)
         {
             await EnsureUserAccountAvailableForStaffAsync(command.UserId.Value, excludeStaffId: staff.Id, cancellationToken);
+
+            // An unchanged link is not checked again, so Khoa can still edit lecturers who also hold other roles.
+            if (command.UserId != staff.UserId)
+            {
+                await EnforceLecturerAccountLinkAuthorityAsync(command.UserId.Value, scope, cancellationToken);
+            }
         }
 
         var before = new
@@ -1268,6 +1275,56 @@ public sealed class PersonnelService(
             "Bạn chỉ được phép tạo hoặc cập nhật giảng viên thuộc đúng Khoa mình quản lý.");
     }
 
+    /// <summary>
+    /// Linking an account to a lecturer profile also moves it into the profile's Faculty (SyncLecturerIdentityScopeAsync),
+    /// so an actor without ManageFaculties may only link an account they already manage (AccountDelegationPolicy.CanManageAccount).
+    /// </summary>
+    private async Task EnforceLecturerAccountLinkAuthorityAsync(
+        Guid userId,
+        UserDataScopeContext actorScope,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.HasPermission(PermissionCatalog.Personnel.ManageFaculties))
+        {
+            return;
+        }
+
+        var targetCategory = await identityDb.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.Category)
+            .SingleAsync(cancellationToken);
+
+        var targetRoles = await (
+            from ur in identityDb.UserRoles.AsNoTracking()
+            join r in identityDb.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            where ur.UserId == userId
+            select r.Name!)
+            .ToListAsync(cancellationToken);
+
+        var targetScopes = await identityDb.UserDataScopes
+            .AsNoTracking()
+            .Where(s => s.UserId == userId && s.IsActive && s.TargetEntityId != null)
+            .Select(s => new { s.ScopeType, TargetId = s.TargetEntityId!.Value })
+            .ToListAsync(cancellationToken);
+
+        var canManage = AccountDelegationPolicy.CanManageAccount(
+            actorPermissions: currentUser.Permissions,
+            actorFacultyIds: actorScope.FacultyIds,
+            actorHomeroomClassIds: actorScope.HomeroomClassIds,
+            actorHasInstitutionStudentScope: actorScope.HasInstitutionWideStudentManage,
+            targetCategory: targetCategory,
+            targetRoles: targetRoles.ToHashSet(StringComparer.OrdinalIgnoreCase),
+            targetFacultyIds: targetScopes.Where(s => s.ScopeType == DataScopeType.Faculty).Select(s => s.TargetId).ToHashSet(),
+            targetClassIds: targetScopes.Where(s => s.ScopeType == DataScopeType.Class).Select(s => s.TargetId).ToHashSet());
+
+        if (!canManage)
+        {
+            throw new ForbiddenAccessException(
+                "Bạn chỉ được liên kết tài khoản mình có quyền quản lý (với Khoa: giảng viên của khoa mình, không kiêm vai trò khác).");
+        }
+    }
+
     private IQueryable<SchoolClass> ApplyClassReadScope(
         IQueryable<SchoolClass> query,
         UserDataScopeContext scope)
@@ -1307,7 +1364,9 @@ public sealed class PersonnelService(
             return query;
         }
 
-        var hasHomeroomScope = currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
+        // Students also hold ViewStudents and a Class scope, so only the CHU_NHIEM role opens a whole class.
+        var hasHomeroomScope = currentUser.Roles.Contains(SystemRoles.HomeroomTeacher)
+                               && currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
                                && scope.HomeroomClassIds.Count > 0;
 
         // Lecturer sees students enrolled in their assigned Course Offerings (04_RBAC_PERMISSION_MATRIX L45)

@@ -1467,9 +1467,14 @@
                 AddScopeToEditingList();
             }
 
-            var scopesToSave = _editingScopes.Count > 0
-                ? _editingScopes.ToList()
-                : [new ScopeAssignmentSpec(DataScopeType.Institution, null, "INSTITUTION", "Toàn Học viện")];
+            var scopesToSave = _editingScopes.ToList();
+
+            // Only a staff-account manager may grant this default; for anyone else it would reject the whole change
+            if (scopesToSave.Count == 0
+                && _liveUser?.Permissions.Contains(PermissionCatalog.Identity.ManageStaffAccounts) == true)
+            {
+                scopesToSave.Add(new ScopeAssignmentSpec(DataScopeType.Institution, null, "INSTITUTION", "Toàn Học viện"));
+            }
 
             outcome = await Dispatcher.SendAsync(
                 new UpdateUserRolesAndScopesCommand(targetAccount.Id, _editRoles.ToList(), scopesToSave, _actionReason));
