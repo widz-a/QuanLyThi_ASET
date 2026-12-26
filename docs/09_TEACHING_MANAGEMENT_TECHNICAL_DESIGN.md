@@ -454,6 +454,7 @@ flowchart TD
      - **Trùng Giảng viên:** Bất kỳ giảng viên nào (cả `Main` và `Supporting`) thuộc buổi đang lưu xuất hiện trong `ScheduledLessonLecturers` của một buổi hiệu lực khác có khung tiết giao nhau.
      - **Trùng Lớp và Học viên liên lớp (`PLATOON` ↔ `CUSTOM`):** Trùng trực tiếp `ClassId`, **hoặc** hai `CourseOffering` khác lớp (ví dụ 1 lớp `PLATOON` và 1 lớp `CUSTOM` ngoại ngữ) nhưng có giao tập học viên đang `Active` trong `CourseOfferingStudents`!
      - **Trùng Phòng học:** Trùng `NormalizedLocationKey` (khi buổi học có chỉ định mã phòng/địa điểm độc lập) trong cùng ngày và khung tiết giao nhau.
+   - **Nhiều người lưu cùng lúc:** Lệnh xếp, sửa và học bù khóa các ngày liên quan (`sp_getapplock`, chủ khóa là giao dịch) theo ngày tăng dần, trước mọi lệnh ghi, rồi mới kiểm tra trùng. Hai ngày khác nhau không phải chờ nhau. Mỗi lệnh chờ tối đa 10 giây; hết giờ thì báo ngày đang có người xếp. Lệnh sửa đọc lại buổi học sau khi có khóa; nếu buổi đó đã bị người khác đổi thì yêu cầu tải lại, không ghi đè.
 
 3. **Theo dõi số tiết và Ngưỡng số tiết hợp lý (`FR-TT-006`, `FR-TT-007`, `FR-LOG-010`):**
    - Tiến độ theo từng `CourseOffering`:

@@ -1,7 +1,7 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 27/12/2026 (Quy tắc quản lý tài khoản cho Slice 1–2 đã được Nhóm trưởng phê duyệt – `DEC-ADR-019`)  
+**Cập nhật gần nhất:** 27/12/2026 (Sửa lỗi xếp lịch đồng thời của Slice 3A)  
 **Slice hiện tại:** Hoàn thành **Slice 3C** – Sẵn sàng chuyển sang **Slice 3D (Xét duyệt Tư cách dự thi & Biên bản `ApprovalSnapshot` bất biến)**
 
 ---
@@ -18,6 +18,7 @@
 | **Slice 3B** | Sổ đầu bài điện tử, xác nhận 2 tầng, giám sát 4 nhóm cảnh báo, mở lại có kiểm soát theo phiên bản & xuất Excel/PDF | **Hoàn thành (24/12/2026)** | Build 0 warnings/0 errors; 95/95 tests xanh; Migration `AddActualLessonsAndElectronicClassJournals` hoàn tất |
 | **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch), thống kê, cảnh báo & xuất Excel/PDF | **Hoàn thành (25/12/2026)** | Build 0 warnings/0 errors; **107/107 tests xanh**; Migration `AddStudentCourseAttendanceSummaries` hoàn tất |
 | **Bổ sung Slice 1–2** | Quy tắc quản lý tài khoản, vai trò, phạm vi dữ liệu, liên kết hồ sơ giảng viên và phạm vi xem hồ sơ học viên | **Hoàn thành (26/12/2026)**, theo `DEC-ADR-019` | Build 0 warnings/0 errors; **198/198 tests xanh**; không có migration mới |
+| **Bổ sung Slice 3A** | Kiểm tra trùng lịch khi nhiều người lưu cùng lúc (`FR-TT-005`) | **Hoàn thành (27/12/2026)** | Build 0 warnings/0 errors; **209/209 tests xanh**; không có migration mới |
 | **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | Chờ triển khai | Bước tiếp theo |
 | **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chưa bắt đầu | — |
 | **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
