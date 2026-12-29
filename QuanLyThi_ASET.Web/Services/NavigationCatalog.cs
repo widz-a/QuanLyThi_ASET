@@ -64,6 +64,18 @@ public static class NavigationCatalog
                 ]),
 
             new(
+                Title: "Xét tư cách dự thi",
+                Href: "/hoc-thuat/xet-tu-cach-du-thi",
+                Icon: "assignment_turned_in",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Eligibility.View,
+                    PermissionCatalog.Eligibility.Manage,
+                    PermissionCatalog.Eligibility.Approve
+                ]),
+
+            new(
                 Title: "Lớp học phần & Danh sách HV",
                 Href: "/hoc-thuat/hoc-phan",
                 Icon: "menu_book",

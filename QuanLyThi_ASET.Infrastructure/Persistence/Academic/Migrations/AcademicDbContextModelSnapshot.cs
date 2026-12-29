@@ -239,6 +239,297 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Academic.Migrations
                     b.ToTable("ActualLessonLecturers", "Academic");
                 });
 
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ApprovalSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AcademicYearCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("AcademicYearName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("AdditionalRulesSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ApprovalRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ApprovedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ApprovedByFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("ApprovedByStaffId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApprovedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ClassCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("ClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ClassName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ClassType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("CourseOfferingCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("CourseOfferingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DocumentCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("EligibleCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FacultyCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("FacultyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("FullDocumentSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("HomeroomAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IncludeExcusedAbsencesInLimit")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("IneligibleCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("InstitutionName")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("IntegrityHashSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nchar(64)")
+                        .IsFixedLength();
+
+                    b.Property<decimal>("MaxAllowedAbsenceRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<decimal>("MinRequiredBp")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<int>("NeedsDataCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("PreparedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PreparedByFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("PreparedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SemesterCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("SemesterName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("SubjectCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("SubjectName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TotalStudentsCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalRecordId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ApprovalSnapshots_ApprovalRecordId");
+
+                    b.HasIndex("CourseOfferingId", "ApprovedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_ApprovalSnapshots_Course_ApprovedAt");
+
+                    b.HasIndex("CourseOfferingId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ApprovalSnapshots_Course_Version");
+
+                    b.ToTable("ApprovalSnapshots", "Academic");
+                });
+
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ApprovalSnapshotStudentItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApprovalSnapshotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AssessedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("AttendanceEligibilityResult")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal?>("AttendanceRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<int>("AttendedPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Classification")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<decimal?>("ComponentGradeBp")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<int>("ConfirmedSessionsCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CourseOfferingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("EvaluatedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExcusedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsAttendanceEligible")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsComponentGradeConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ReasonCodesJson")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReasonSummary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ReviewerComparisonNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RosterOrderNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SnapshotClassCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("SnapshotClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StudentCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("StudentFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StudentStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<int>("TotalAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalPlannedPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnexcusedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseOfferingId");
+
+                    b.HasIndex("ApprovalSnapshotId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ApprovalSnapshotStudentItems_Snapshot_Student");
+
+                    b.HasIndex("ApprovalSnapshotId", "Classification", "RosterOrderNumber")
+                        .HasDatabaseName("IX_ApprovalSnapshotStudentItems_Snapshot_Classification");
+
+                    b.ToTable("ApprovalSnapshotStudentItems", "Academic");
+                });
+
             modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.AttendanceRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -861,6 +1152,391 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Academic.Migrations
                     b.ToTable("ElectronicClassJournals", "Academic");
                 });
 
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ExamEligibilityApprovalRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ApprovedByFullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ApprovedByStaffId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("CourseOfferingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("EligibleCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("FacultyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IncludeExcusedAbsencesInRate")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("IneligibleCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("LastEvaluatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("MaxAllowedAbsenceRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<decimal>("MinRequiredBp")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<int>("NeedsDataCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("PreparedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PreparedByFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("PreparedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PreviousApprovalRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReevaluationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReturnReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReturnedByFullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ReturnedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SubmissionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SubmittedByFullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("SubmittedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("SupersededByApprovalRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("TotalStudentsCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("VerifiedHomeroomAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExamEligibilityApprovalRecords_Code")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("CourseOfferingId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExamEligibilityApprovalRecords_SingleOpenDraftOrPending")
+                        .HasFilter("[Status] IN ('Draft', 'PendingApproval', 'Returned') AND [IsDeleted] = 0");
+
+                    b.HasIndex("PreviousApprovalRecordId");
+
+                    b.HasIndex("ClassId", "Status")
+                        .HasDatabaseName("IX_ExamEligibilityApprovalRecords_Class_Status");
+
+                    b.HasIndex("CourseOfferingId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExamEligibilityApprovalRecords_Course_Version");
+
+                    b.HasIndex("SemesterId", "Status")
+                        .HasDatabaseName("IX_ExamEligibilityApprovalRecords_Semester_Status");
+
+                    b.ToTable("ExamEligibilityApprovalRecords", "Academic");
+                });
+
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ExamEligibilityAssessment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdditionalConditionsEvaluatedJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ApprovalRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool?>("AreAdditionalConditionsMet")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("AssessedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("AttendanceEligibilityResult")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal?>("AttendanceRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
+                    b.Property<int>("AttendedPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Classification")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<decimal?>("ComponentGradeBp")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<int>("ConfirmedJournalSessionsCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CourseOfferingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("EvaluatedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExcusedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("IsAttendanceEligible")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsBpEligible")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsComponentGradeConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsStudentStatusValid")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MissingScheduleJournalCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReasonCodesJson")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReasonDisplaySummary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ReviewerComparisonNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RosterOrderNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SnapshotClassCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("SnapshotClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SnapshotStudentCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("SnapshotStudentFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StudentStatusAtEvaluation")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<int>("TotalAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalPlannedPeriods")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnconfirmedJournalSessionsCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UnexcusedAbsentPeriods")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseOfferingId");
+
+                    b.HasIndex("ApprovalRecordId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExamEligibilityAssessments_Record_Student");
+
+                    b.HasIndex("ApprovalRecordId", "Classification", "RosterOrderNumber")
+                        .HasDatabaseName("IX_ExamEligibilityAssessments_Record_Classification");
+
+                    b.ToTable("ExamEligibilityAssessments", "Academic");
+                });
+
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ExamEligibilityWorkflowHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActionType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ActorFullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorUserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("ApprovalRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CourseOfferingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReasonOrNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalRecordId", "OccurredAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_ExamEligibilityWorkflowHistories_Record_OccurredAt");
+
+                    b.ToTable("ExamEligibilityWorkflowHistories", "Academic");
+                });
+
             modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ScheduleChangeHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1477,6 +2153,36 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Academic.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ApprovalSnapshot", b =>
+                {
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.ExamEligibilityApprovalRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.CourseOffering", null)
+                        .WithMany()
+                        .HasForeignKey("CourseOfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ApprovalSnapshotStudentItem", b =>
+                {
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.ApprovalSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalSnapshotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.CourseOffering", null)
+                        .WithMany()
+                        .HasForeignKey("CourseOfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.CourseOffering", b =>
                 {
                     b.HasOne("QuanLyThi_ASET.Domain.Academic.Semester", null)
@@ -1503,6 +2209,44 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Academic.Migrations
                     b.HasOne("QuanLyThi_ASET.Domain.Academic.CourseOffering", null)
                         .WithMany()
                         .HasForeignKey("CourseOfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ExamEligibilityApprovalRecord", b =>
+                {
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.CourseOffering", null)
+                        .WithMany()
+                        .HasForeignKey("CourseOfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.ExamEligibilityApprovalRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousApprovalRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ExamEligibilityAssessment", b =>
+                {
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.ExamEligibilityApprovalRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.CourseOffering", null)
+                        .WithMany()
+                        .HasForeignKey("CourseOfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QuanLyThi_ASET.Domain.Academic.ExamEligibilityWorkflowHistory", b =>
+                {
+                    b.HasOne("QuanLyThi_ASET.Domain.Academic.ExamEligibilityApprovalRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalRecordId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

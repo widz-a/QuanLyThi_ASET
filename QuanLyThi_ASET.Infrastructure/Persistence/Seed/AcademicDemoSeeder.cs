@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -39,6 +40,7 @@ public static class AcademicDemoSeeder
         {
             await SeedDevelopmentTeachingSchedulesAsync(academicDb, now, logger, cancellationToken);
             await SeedDevelopmentClassJournalsAsync(academicDb, now, logger, cancellationToken);
+            await SeedDevelopmentEligibilityReviewsAsync(academicDb, personnelDb, now, logger, cancellationToken);
             return;
         }
 
@@ -211,6 +213,7 @@ public static class AcademicDemoSeeder
 
         await SeedDevelopmentTeachingSchedulesAsync(academicDb, now, logger, cancellationToken);
         await SeedDevelopmentClassJournalsAsync(academicDb, now, logger, cancellationToken);
+        await SeedDevelopmentEligibilityReviewsAsync(academicDb, personnelDb, now, logger, cancellationToken);
     }
 
     private static async Task SeedSingleOfferingWithSnapshotAsync(
@@ -851,5 +854,389 @@ public static class AcademicDemoSeeder
 
         await academicDb.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Seeded Development-only Slice 3B Electronic Class Journals across PLATOON and CUSTOM Course Offerings.");
+    }
+
+    private static async Task SeedDevelopmentEligibilityReviewsAsync(
+        AcademicDbContext academicDb,
+        PersonnelDbContext personnelDb,
+        DateTimeOffset now,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        if (await academicDb.ExamEligibilityApprovalRecords.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var homeroomB1 = await (
+            from h in personnelDb.HomeroomAssignments.AsNoTracking()
+            join s in personnelDb.Staff.AsNoTracking() on h.StaffId equals s.Id
+            where h.ClassId == IdentityCatalogAndDemoSeeder.DemoPlatoonB1D48Id
+                  && h.EndAt == null
+                  && s.UserId != null
+            select new
+            {
+                AssignmentId = h.Id,
+                StaffId = s.Id,
+                UserId = s.UserId!.Value,
+                s.StaffCode,
+                s.FullName
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var homeroomB2Staff = await (
+            from h in personnelDb.HomeroomAssignments.AsNoTracking()
+            join s in personnelDb.Staff.AsNoTracking() on h.StaffId equals s.Id
+            where h.ClassId == IdentityCatalogAndDemoSeeder.DemoPlatoonB2D48Id
+                  && h.EndAt == null
+            select new
+            {
+                StaffId = s.Id,
+                s.UserId,
+                s.FullName
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (homeroomB1 is null)
+        {
+            return;
+        }
+
+        var targetIds = new[] { IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, DemoCourseOfferingDtsoB2Id };
+        var offerings = await (
+            from co in academicDb.CourseOfferings.AsNoTracking()
+            join sub in academicDb.Subjects.AsNoTracking() on co.SubjectId equals sub.Id
+            join sem in academicDb.Semesters.AsNoTracking() on co.SemesterId equals sem.Id
+            join yr in academicDb.AcademicYears.AsNoTracking() on sem.AcademicYearId equals yr.Id
+            where targetIds.Contains(co.Id)
+            select new
+            {
+                Offering = co,
+                Subject = sub,
+                Semester = sem,
+                Year = yr
+            })
+            .ToDictionaryAsync(x => x.Offering.Id, cancellationToken);
+
+        if (!offerings.TryGetValue(IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, out var atpmMeta)
+            || !offerings.TryGetValue(DemoCourseOfferingDtsoB2Id, out var dtsoMeta))
+        {
+            return;
+        }
+
+        var classesMap = await personnelDb.Classes
+            .AsNoTracking()
+            .Where(c => c.Id == atpmMeta.Offering.ClassId || c.Id == dtsoMeta.Offering.ClassId)
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+
+        var facultiesMap = await personnelDb.Faculties
+            .AsNoTracking()
+            .Where(f => f.Id == atpmMeta.Subject.FacultyId || f.Id == dtsoMeta.Subject.FacultyId)
+            .ToDictionaryAsync(f => f.Id, cancellationToken);
+
+        var policy = ExamEligibilityPolicyOptions.Default;
+
+        // 1. Approved v1 + Frozen ApprovalSnapshot for HP-ATPM-261-B1 (evaluated as of 20/12/2026 after Sessions 1 & 2 confirmed)
+        var atpmEvalTime = new DateTimeOffset(2026, 12, 20, 16, 0, 0, TimeSpan.FromHours(7));
+        var atpmEvalDate = DateOnly.FromDateTime(atpmEvalTime.DateTime);
+        var atpmRoster = await academicDb.CourseOfferingStudents
+            .AsNoTracking()
+            .Where(s => s.CourseOfferingId == atpmMeta.Offering.Id && s.EnrollmentStatus == RosterEnrollmentStatus.Active)
+            .OrderBy(s => s.RosterOrderNumber)
+            .ToListAsync(cancellationToken);
+
+        if (atpmRoster.Count > 0
+            && classesMap.TryGetValue(atpmMeta.Offering.ClassId, out var b1Class)
+            && facultiesMap.TryGetValue(atpmMeta.Subject.FacultyId, out var cnttFaculty))
+        {
+            var atpmStudentIds = atpmRoster.Select(r => r.StudentId).ToList();
+            var atpmStatuses = await personnelDb.Students
+                .AsNoTracking()
+                .Where(st => atpmStudentIds.Contains(st.Id))
+                .ToDictionaryAsync(st => st.Id, st => st.Status, cancellationToken);
+
+            var atpmSchedule = await academicDb.TeachingSchedules
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.CourseOfferingId == atpmMeta.Offering.Id, cancellationToken);
+            var atpmLessons = await academicDb.ScheduledLessons
+                .AsNoTracking()
+                .Where(l => l.CourseOfferingId == atpmMeta.Offering.Id)
+                .ToListAsync(cancellationToken);
+
+            int atpmPlannedPeriods = AttendanceEligibilityEvaluator.ResolvePlannedPeriodsFromSchedule(atpmSchedule, atpmLessons);
+
+            var atpmSessions = await (
+                from j in academicDb.ElectronicClassJournals.AsNoTracking()
+                join a in academicDb.ActualLessons.AsNoTracking() on j.ActualLessonId equals a.Id
+                where j.CourseOfferingId == atpmMeta.Offering.Id && a.ActualDate <= atpmEvalDate
+                select new
+                {
+                    JournalId = j.Id,
+                    a.ActualPeriodCount,
+                    IsConfirmed = j.Status == ClassJournalStatus.LecturerConfirmed || j.Status == ClassJournalStatus.ClassManagerVerified
+                })
+                .ToListAsync(cancellationToken);
+
+            var atpmJournalIds = atpmSessions.Select(x => x.JournalId).ToList();
+            var atpmAttRecords = await academicDb.AttendanceRecords
+                .AsNoTracking()
+                .Where(r => atpmJournalIds.Contains(r.ElectronicClassJournalId))
+                .ToListAsync(cancellationToken);
+            var attByStudent = atpmAttRecords.ToLookup(r => r.StudentId);
+            var sessionsById = atpmSessions.ToDictionary(x => x.JournalId);
+
+            var record1 = ExamEligibilityApprovalRecord.CreateInitialDraft(
+                atpmMeta.Offering.Code,
+                atpmMeta.Offering.Id,
+                atpmMeta.Year.Id,
+                atpmMeta.Semester.Id,
+                atpmMeta.Subject.Id,
+                atpmMeta.Subject.FacultyId,
+                atpmMeta.Offering.ClassId,
+                policy,
+                homeroomB1.UserId,
+                homeroomB1.FullName,
+                "chunhiem_b1",
+                atpmEvalTime);
+
+            decimal[] demoBp = [8.5m, 7.0m, 6.5m, 4.5m];
+            var assessments1 = new List<ExamEligibilityAssessment>(atpmRoster.Count);
+
+            for (int idx = 0; idx < atpmRoster.Count; idx++)
+            {
+                var st = atpmRoster[idx];
+                var entries = attByStudent[st.StudentId]
+                    .Where(r => sessionsById.ContainsKey(r.ElectronicClassJournalId))
+                    .Select(r =>
+                    {
+                        var sess = sessionsById[r.ElectronicClassJournalId];
+                        return new TeachingSessionStudentAttendanceEntry(
+                            SessionId: r.ElectronicClassJournalId,
+                            CourseOfferingId: atpmMeta.Offering.Id,
+                            StudentId: st.StudentId,
+                            SessionActualPeriods: sess.ActualPeriodCount,
+                            AttendedPeriods: r.AttendedPeriods,
+                            ExcusedAbsentPeriods: r.ExcusedAbsentPeriods,
+                            UnexcusedAbsentPeriods: r.UnexcusedAbsentPeriods,
+                            IsSessionConfirmed: sess.IsConfirmed);
+                    })
+                    .ToList();
+
+                var attSnap = AttendanceEligibilityEvaluator.EvaluateFromSessions(
+                    atpmMeta.Offering.Id,
+                    st.StudentId,
+                    atpmPlannedPeriods,
+                    entries,
+                    atpmEvalTime,
+                    policy.EffectiveAttendancePolicy);
+
+                var bpScore = demoBp[idx % demoBp.Length];
+                var evalInput = new StudentEligibilityEvaluationInput(
+                    CourseOfferingId: atpmMeta.Offering.Id,
+                    StudentId: st.StudentId,
+                    RosterOrderNumber: st.RosterOrderNumber,
+                    SnapshotStudentCode: st.SnapshotStudentCode,
+                    SnapshotStudentFullName: st.SnapshotStudentFullName,
+                    SnapshotClassId: st.SnapshotClassId,
+                    SnapshotClassCode: st.SnapshotClassCode,
+                    CurrentStudentStatus: atpmStatuses.GetValueOrDefault(st.StudentId, StudentStatus.Studying),
+                    AttendanceSnapshot: attSnap,
+                    MissingPastScheduleJournalCount: 0,
+                    ComponentGradeBp: bpScore,
+                    IsComponentGradeConfirmed: true);
+
+                var evalResult = ExamEligibilityEvaluator.EvaluateStudent(evalInput, policy);
+                assessments1.Add(ExamEligibilityAssessment.CreateFromEvaluation(
+                    record1.Id,
+                    evalInput,
+                    evalResult,
+                    bpScore < policy.MinRequiredBp
+                        ? "Đã đối chiếu bảng điểm bộ phận của Khoa CNTT: học viên chưa đạt điểm BP tối thiểu 5,0."
+                        : null));
+            }
+
+            record1.ApplyEvaluationSummary(assessments1, policy, atpmEvalTime, "chunhiem_b1");
+            var hist1Created = ExamEligibilityWorkflowHistory.Record(
+                record1.Id,
+                record1.CourseOfferingId,
+                record1.VersionNumber,
+                EligibilityWorkflowActionType.Created,
+                null,
+                EligibilityApprovalStatus.Draft,
+                homeroomB1.UserId,
+                "chunhiem_b1",
+                homeroomB1.FullName,
+                "Chủ nhiệm lớp tổng hợp biên bản xét tư cách dự thi đợt 1 từ dữ liệu chuyên cần và điểm bộ phận.",
+                atpmEvalTime);
+
+            academicDb.ExamEligibilityApprovalRecords.Add(record1);
+            academicDb.ExamEligibilityAssessments.AddRange(assessments1);
+            academicDb.ExamEligibilityWorkflowHistories.Add(hist1Created);
+
+            if (record1.NeedsDataCount == 0)
+            {
+                var hist1Approved = record1.ApproveByHomeroom(
+                    homeroomB1.UserId,
+                    homeroomB1.StaffId,
+                    "chunhiem_b1",
+                    homeroomB1.FullName,
+                    homeroomB1.AssignmentId,
+                    "Đã đối chiếu quân số, phép Quân y và điểm bộ phận Trung đội B1-D48. Nhất trí phê duyệt chốt danh sách dự thi chuyển Phòng QLĐT xếp lịch thi.",
+                    atpmEvalTime.AddMinutes(15));
+
+                var adminCtx1 = new ApprovalSnapshotAdministrativeContext(
+                    InstitutionName: "HỌC VIỆN KỸ THUẬT VÀ CÔNG NGHỆ AN NINH",
+                    AcademicYearCode: atpmMeta.Year.Code,
+                    AcademicYearName: atpmMeta.Year.Name,
+                    SemesterCode: atpmMeta.Semester.Code,
+                    SemesterName: atpmMeta.Semester.Name,
+                    FacultyCode: cnttFaculty.Code,
+                    FacultyName: cnttFaculty.Name,
+                    SubjectCode: atpmMeta.Subject.Code,
+                    SubjectName: atpmMeta.Subject.Name,
+                    CourseOfferingCode: atpmMeta.Offering.Code,
+                    ClassCode: b1Class.Code,
+                    ClassName: b1Class.Name,
+                    ClassType: b1Class.Type);
+
+                var snapshotPayloadJson = JsonSerializer.Serialize(new
+                {
+                    DocumentCode = record1.Code,
+                    ApprovalRecordId = record1.Id,
+                    record1.CourseOfferingId,
+                    record1.VersionNumber,
+                    Header = adminCtx1,
+                    Counts = new
+                    {
+                        record1.TotalStudentsCount,
+                        record1.EligibleCount,
+                        record1.IneligibleCount,
+                        record1.NeedsDataCount
+                    },
+                    ApprovedBy = homeroomB1.FullName,
+                    HomeroomAssignmentId = homeroomB1.AssignmentId,
+                    record1.ApprovedAt,
+                    Students = assessments1.Select(a => new
+                    {
+                        a.RosterOrderNumber,
+                        a.StudentId,
+                        StudentCode = a.SnapshotStudentCode,
+                        StudentFullName = a.SnapshotStudentFullName,
+                        Classification = a.Classification.ToString(),
+                        a.TotalPlannedPeriods,
+                        a.TotalAbsentPeriods,
+                        a.AttendanceRate,
+                        a.ComponentGradeBp,
+                        a.IsComponentGradeConfirmed,
+                        a.AssessedAt
+                    }).ToList()
+                });
+
+                var (snapshot1, snapshotItems1) = ApprovalSnapshot.FreezeApprovedRecord(
+                    record1,
+                    adminCtx1,
+                    assessments1,
+                    "[]",
+                    snapshotPayloadJson);
+
+                academicDb.ExamEligibilityWorkflowHistories.Add(hist1Approved);
+                academicDb.ApprovalSnapshots.Add(snapshot1);
+                academicDb.ApprovalSnapshotStudentItems.AddRange(snapshotItems1);
+            }
+        }
+
+        // 2. Draft v1 for HP-DTSO-261-B2 showcasing NeedsData (awaiting confirmed BP & class journals)
+        var dtsoRoster = await academicDb.CourseOfferingStudents
+            .AsNoTracking()
+            .Where(s => s.CourseOfferingId == dtsoMeta.Offering.Id && s.EnrollmentStatus == RosterEnrollmentStatus.Active)
+            .OrderBy(s => s.RosterOrderNumber)
+            .ToListAsync(cancellationToken);
+
+        if (dtsoRoster.Count > 0)
+        {
+            var dtsoStudentIds = dtsoRoster.Select(r => r.StudentId).ToList();
+            var dtsoStatuses = await personnelDb.Students
+                .AsNoTracking()
+                .Where(st => dtsoStudentIds.Contains(st.Id))
+                .ToDictionaryAsync(st => st.Id, st => st.Status, cancellationToken);
+
+            var dtsoSchedule = await academicDb.TeachingSchedules
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.CourseOfferingId == dtsoMeta.Offering.Id, cancellationToken);
+            var dtsoLessons = await academicDb.ScheduledLessons
+                .AsNoTracking()
+                .Where(l => l.CourseOfferingId == dtsoMeta.Offering.Id)
+                .ToListAsync(cancellationToken);
+
+            int dtsoPlannedPeriods = AttendanceEligibilityEvaluator.ResolvePlannedPeriodsFromSchedule(dtsoSchedule, dtsoLessons);
+            int missingDtsoJournals = dtsoLessons.Count(l =>
+                l.Status == ScheduledLessonStatus.Scheduled && l.LessonDate < DateOnly.FromDateTime(now.DateTime));
+
+            var b2PreparerUserId = homeroomB2Staff?.UserId ?? homeroomB1.UserId;
+            var b2PreparerName = homeroomB2Staff?.FullName ?? "Chủ nhiệm Trung đội B2-D48";
+
+            var record2 = ExamEligibilityApprovalRecord.CreateInitialDraft(
+                dtsoMeta.Offering.Code,
+                dtsoMeta.Offering.Id,
+                dtsoMeta.Year.Id,
+                dtsoMeta.Semester.Id,
+                dtsoMeta.Subject.Id,
+                dtsoMeta.Subject.FacultyId,
+                dtsoMeta.Offering.ClassId,
+                policy,
+                b2PreparerUserId,
+                b2PreparerName,
+                "chunhiem_b2",
+                now);
+
+            var assessments2 = dtsoRoster.Select(st =>
+            {
+                var attSnap = AttendanceEligibilityEvaluator.EvaluateFromSessions(
+                    dtsoMeta.Offering.Id,
+                    st.StudentId,
+                    dtsoPlannedPeriods,
+                    [],
+                    now,
+                    policy.EffectiveAttendancePolicy);
+
+                var evalInput = new StudentEligibilityEvaluationInput(
+                    CourseOfferingId: dtsoMeta.Offering.Id,
+                    StudentId: st.StudentId,
+                    RosterOrderNumber: st.RosterOrderNumber,
+                    SnapshotStudentCode: st.SnapshotStudentCode,
+                    SnapshotStudentFullName: st.SnapshotStudentFullName,
+                    SnapshotClassId: st.SnapshotClassId,
+                    SnapshotClassCode: st.SnapshotClassCode,
+                    CurrentStudentStatus: dtsoStatuses.GetValueOrDefault(st.StudentId, StudentStatus.Studying),
+                    AttendanceSnapshot: attSnap,
+                    MissingPastScheduleJournalCount: missingDtsoJournals,
+                    ComponentGradeBp: null,
+                    IsComponentGradeConfirmed: false);
+
+                var evalResult = ExamEligibilityEvaluator.EvaluateStudent(evalInput, policy);
+                return ExamEligibilityAssessment.CreateFromEvaluation(record2.Id, evalInput, evalResult);
+            }).ToList();
+
+            record2.ApplyEvaluationSummary(assessments2, policy, now, "chunhiem_b2");
+            var hist2Created = ExamEligibilityWorkflowHistory.Record(
+                record2.Id,
+                record2.CourseOfferingId,
+                record2.VersionNumber,
+                EligibilityWorkflowActionType.Created,
+                null,
+                EligibilityApprovalStatus.Draft,
+                b2PreparerUserId,
+                "chunhiem_b2",
+                b2PreparerName,
+                "Chủ nhiệm lớp lập biên bản nháp chờ Khoa xác nhận điểm bộ phận và hoàn tất Sổ đầu bài.",
+                now);
+
+            academicDb.ExamEligibilityApprovalRecords.Add(record2);
+            academicDb.ExamEligibilityAssessments.AddRange(assessments2);
+            academicDb.ExamEligibilityWorkflowHistories.Add(hist2Created);
+        }
+
+        await academicDb.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Seeded Development-only Slice 3D Exam Eligibility Approval Records & immutable ApprovalSnapshot.");
     }
 }

@@ -42,6 +42,39 @@ public sealed class AcademicDbContext(
     // Slice 3C: Student Course Attendance Summaries (Read/Projection Entity derived from confirmed Class Journals)
     public DbSet<StudentCourseAttendanceSummary> StudentCourseAttendanceSummaries => Set<StudentCourseAttendanceSummary>();
 
+    // Slice 3D: Exam Eligibility Approval Records, Assessments, Workflow Histories & Immutable ApprovalSnapshots
+    public DbSet<ExamEligibilityApprovalRecord> ExamEligibilityApprovalRecords => Set<ExamEligibilityApprovalRecord>();
+    public DbSet<ExamEligibilityAssessment> ExamEligibilityAssessments => Set<ExamEligibilityAssessment>();
+    public DbSet<ExamEligibilityWorkflowHistory> ExamEligibilityWorkflowHistories => Set<ExamEligibilityWorkflowHistory>();
+    public DbSet<ApprovalSnapshot> ApprovalSnapshots => Set<ApprovalSnapshot>();
+    public DbSet<ApprovalSnapshotStudentItem> ApprovalSnapshotStudentItems => Set<ApprovalSnapshotStudentItem>();
+
+    public override int SaveChanges()
+    {
+        EnforceImmutableApprovalSnapshots();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        EnforceImmutableApprovalSnapshots();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void EnforceImmutableApprovalSnapshots()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Entity is ApprovalSnapshot or ApprovalSnapshotStudentItem
+                && entry.State is EntityState.Modified or EntityState.Deleted)
+            {
+                throw new DomainException(
+                    "APPROVAL_SNAPSHOT_IMMUTABLE",
+                    "ApprovalSnapshot đã được Chủ nhiệm lớp phê duyệt là hồ sơ đóng băng bất biến (Write-Once), tuyệt đối không được phép sửa đổi hoặc xóa (FR-ELG-008, FR-ELG-009).");
+            }
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -584,6 +617,226 @@ public sealed class AcademicDbContext(
 
             b.HasIndex(x => new { x.StudentId, x.EnrollmentStatus })
                 .HasDatabaseName("IX_StudentCourseAttendanceSummaries_Student_Enrollment");
+        });
+
+        // =====================================================================
+        // SLICE 3D: EXAM ELIGIBILITY REVIEWS & IMMUTABLE APPROVAL SNAPSHOTS ([Academic])
+        // =====================================================================
+
+        modelBuilder.Entity<ExamEligibilityApprovalRecord>(b =>
+        {
+            b.ToTable("ExamEligibilityApprovalRecords");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+            b.Ignore(x => x.IsEditableDraftOrReturned);
+            b.Ignore(x => x.IsImmutableApprovedOrSuperseded);
+
+            b.Property(x => x.Code).HasMaxLength(100).IsRequired();
+            b.Property(x => x.ReevaluationReason).HasMaxLength(500);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(24).IsRequired();
+
+            b.Property(x => x.MaxAllowedAbsenceRate).HasPrecision(6, 4);
+            b.Property(x => x.MinRequiredBp).HasPrecision(4, 2);
+
+            b.Property(x => x.PreparedByFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SubmittedByFullName).HasMaxLength(200);
+            b.Property(x => x.SubmissionNote).HasMaxLength(500);
+            b.Property(x => x.ReturnedByFullName).HasMaxLength(200);
+            b.Property(x => x.ReturnReason).HasMaxLength(500);
+            b.Property(x => x.ApprovedByFullName).HasMaxLength(200);
+            b.Property(x => x.ApprovalNotes).HasMaxLength(500);
+
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.DeletedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+
+            b.HasQueryFilter(x => !x.IsDeleted);
+
+            b.HasIndex(x => x.Code)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_ExamEligibilityApprovalRecords_Code");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.VersionNumber })
+                .IsUnique()
+                .HasDatabaseName("UX_ExamEligibilityApprovalRecords_Course_Version");
+
+            // Prevents 2 concurrent active Draft / PendingApproval / Returned reviews for the same CourseOffering
+            b.HasIndex(x => x.CourseOfferingId)
+                .IsUnique()
+                .HasFilter("[Status] IN ('Draft', 'PendingApproval', 'Returned') AND [IsDeleted] = 0")
+                .HasDatabaseName("UX_ExamEligibilityApprovalRecords_SingleOpenDraftOrPending");
+
+            b.HasIndex(x => new { x.ClassId, x.Status })
+                .HasDatabaseName("IX_ExamEligibilityApprovalRecords_Class_Status");
+
+            b.HasIndex(x => new { x.SemesterId, x.Status })
+                .HasDatabaseName("IX_ExamEligibilityApprovalRecords_Semester_Status");
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<ExamEligibilityApprovalRecord>()
+                .WithMany()
+                .HasForeignKey(x => x.PreviousApprovalRecordId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ExamEligibilityAssessment>(b =>
+        {
+            b.ToTable("ExamEligibilityAssessments");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.SnapshotStudentCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.SnapshotStudentFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SnapshotClassCode).HasMaxLength(40).IsRequired();
+
+            b.Property(x => x.Classification).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.StudentStatusAtEvaluation).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.AttendanceRate).HasPrecision(6, 4);
+            b.Property(x => x.AttendanceEligibilityResult).HasConversion<string>().HasMaxLength(40).IsRequired();
+            b.Property(x => x.ComponentGradeBp).HasPrecision(4, 2);
+
+            b.Property(x => x.ReasonCodesJson).HasMaxLength(500).IsRequired();
+            b.Property(x => x.ReasonDisplaySummary).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.ReviewerComparisonNote).HasMaxLength(500);
+
+            b.HasIndex(x => new { x.ApprovalRecordId, x.StudentId })
+                .IsUnique()
+                .HasDatabaseName("UX_ExamEligibilityAssessments_Record_Student");
+
+            b.HasIndex(x => new { x.ApprovalRecordId, x.Classification, x.RosterOrderNumber })
+                .HasDatabaseName("IX_ExamEligibilityAssessments_Record_Classification");
+
+            b.HasOne<ExamEligibilityApprovalRecord>()
+                .WithMany()
+                .HasForeignKey(x => x.ApprovalRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ExamEligibilityWorkflowHistory>(b =>
+        {
+            b.ToTable("ExamEligibilityWorkflowHistories");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.ActionType).HasConversion<string>().HasMaxLength(32).IsRequired();
+            b.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(24);
+            b.Property(x => x.ToStatus).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.ActorUserName).HasMaxLength(256).IsRequired();
+            b.Property(x => x.ActorFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.ReasonOrNote).HasMaxLength(500);
+
+            b.HasIndex(x => new { x.ApprovalRecordId, x.OccurredAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_ExamEligibilityWorkflowHistories_Record_OccurredAt");
+
+            b.HasOne<ExamEligibilityApprovalRecord>()
+                .WithMany()
+                .HasForeignKey(x => x.ApprovalRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ApprovalSnapshot>(b =>
+        {
+            b.ToTable("ApprovalSnapshots");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.DocumentCode).HasMaxLength(100).IsRequired();
+            b.Property(x => x.InstitutionName).HasMaxLength(250).IsRequired();
+            b.Property(x => x.AcademicYearCode).HasMaxLength(32).IsRequired();
+            b.Property(x => x.AcademicYearName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.SemesterCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.SemesterName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.FacultyCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.FacultyName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SubjectCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.SubjectName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.CourseOfferingCode).HasMaxLength(80).IsRequired();
+            b.Property(x => x.ClassCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.ClassName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.ClassType).HasConversion<string>().HasMaxLength(24).IsRequired();
+
+            b.Property(x => x.MaxAllowedAbsenceRate).HasPrecision(6, 4);
+            b.Property(x => x.MinRequiredBp).HasPrecision(4, 2);
+            b.Property(x => x.AdditionalRulesSnapshotJson).IsRequired();
+
+            b.Property(x => x.PreparedByFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.ApprovedByFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.ApprovalNotes).HasMaxLength(500);
+            b.Property(x => x.FullDocumentSnapshotJson).IsRequired();
+            b.Property(x => x.IntegrityHashSha256).HasMaxLength(64).IsFixedLength().IsRequired();
+
+            b.HasIndex(x => x.ApprovalRecordId)
+                .IsUnique()
+                .HasDatabaseName("UX_ApprovalSnapshots_ApprovalRecordId");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.VersionNumber })
+                .IsUnique()
+                .HasDatabaseName("UX_ApprovalSnapshots_Course_Version");
+
+            b.HasIndex(x => new { x.CourseOfferingId, x.ApprovedAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_ApprovalSnapshots_Course_ApprovedAt");
+
+            b.HasOne<ExamEligibilityApprovalRecord>()
+                .WithMany()
+                .HasForeignKey(x => x.ApprovalRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ApprovalSnapshotStudentItem>(b =>
+        {
+            b.ToTable("ApprovalSnapshotStudentItems");
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.StudentCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.StudentFullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SnapshotClassCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.Classification).HasConversion<string>().HasMaxLength(24).IsRequired();
+            b.Property(x => x.StudentStatus).HasConversion<string>().HasMaxLength(24).IsRequired();
+
+            b.Property(x => x.ComponentGradeBp).HasPrecision(4, 2);
+            b.Property(x => x.AttendanceRate).HasPrecision(6, 4);
+            b.Property(x => x.AttendanceEligibilityResult).HasConversion<string>().HasMaxLength(40).IsRequired();
+
+            b.Property(x => x.ReasonCodesJson).HasMaxLength(500).IsRequired();
+            b.Property(x => x.ReasonSummary).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.ReviewerComparisonNote).HasMaxLength(500);
+
+            b.HasIndex(x => new { x.ApprovalSnapshotId, x.StudentId })
+                .IsUnique()
+                .HasDatabaseName("UX_ApprovalSnapshotStudentItems_Snapshot_Student");
+
+            b.HasIndex(x => new { x.ApprovalSnapshotId, x.Classification, x.RosterOrderNumber })
+                .HasDatabaseName("IX_ApprovalSnapshotStudentItems_Snapshot_Classification");
+
+            b.HasOne<ApprovalSnapshot>()
+                .WithMany()
+                .HasForeignKey(x => x.ApprovalSnapshotId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne<CourseOffering>()
+                .WithMany()
+                .HasForeignKey(x => x.CourseOfferingId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

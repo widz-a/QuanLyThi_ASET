@@ -1,8 +1,8 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 27/12/2026 (Sửa lỗi xếp lịch đồng thời của Slice 3A)  
-**Slice hiện tại:** Hoàn thành **Slice 3C** – Sẵn sàng chuyển sang **Slice 3D (Xét duyệt Tư cách dự thi & Biên bản `ApprovalSnapshot` bất biến)**
+**Cập nhật gần nhất:** 29/12/2026 (Gộp **Slice 3D** với phần bổ sung Slice 1–2 và Slice 3A)  
+**Slice hiện tại:** Hoàn thành **Slice 3D** – Sẵn sàng chuyển sang **Slice 4 (Điểm thành phần `KTTX/TH/GHP`, Xác nhận Khoa & Yêu cầu sửa điểm)**
 
 ---
 
@@ -19,8 +19,8 @@
 | **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch), thống kê, cảnh báo & xuất Excel/PDF | **Hoàn thành (25/12/2026)** | Build 0 warnings/0 errors; **107/107 tests xanh**; Migration `AddStudentCourseAttendanceSummaries` hoàn tất |
 | **Bổ sung Slice 1–2** | Quy tắc quản lý tài khoản, vai trò, phạm vi dữ liệu, liên kết hồ sơ giảng viên và phạm vi xem hồ sơ học viên | **Hoàn thành (26/12/2026)**, theo `DEC-ADR-019` | Build 0 warnings/0 errors; **198/198 tests xanh**; không có migration mới |
 | **Bổ sung Slice 3A** | Kiểm tra trùng lịch khi nhiều người lưu cùng lúc (`FR-TT-005`) | **Hoàn thành (27/12/2026)** | Build 0 warnings/0 errors; **209/209 tests xanh**; không có migration mới |
-| **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | Chờ triển khai | Bước tiếp theo |
-| **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chưa bắt đầu | — |
+| **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | **Hoàn thành (29/12/2026)** | Build 0 warnings/0 errors; **132/132 tests xanh**; Migration `AddExamEligibilityReviewsAndImmutableSnapshots` hoàn tất |
+| **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chờ triển khai | Bước tiếp theo |
 | **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
 | **Slice 6** | Điểm danh ca thi, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chưa bắt đầu | — |
 | **Slice 7** | Phúc khảo `CP`, duyệt/khóa/công bố và mở khóa bảng điểm | Chưa bắt đầu | — |
@@ -140,3 +140,35 @@
    - Liên kết tài khoản và chuyển khoa của hồ sơ giảng viên áp dụng cùng thẩm quyền quản lý tài khoản.
    - Học viên xem hồ sơ của chính mình; Chủ nhiệm xem hồ sơ học viên các lớp được phân công.
 2. **Việc còn lại:** Không có. `DEC-ADR-019` (gồm `OD-008`) đã được Nhóm trưởng phê duyệt ngày 26/12/2026.
+
+---
+
+## 9. Chi tiết hạng mục đã hoàn thành ở Slice 3D
+
+1. **Mở rộng Schema `[Academic]` hoàn toàn bổ sung (`20261229050838_AddExamEligibilityReviewsAndImmutableSnapshots`):**
+   - Bổ sung 5 bảng mới vào `[Academic]`: `ExamEligibilityApprovalRecords`, `ExamEligibilityAssessments`, `ExamEligibilityWorkflowHistories`, `ApprovalSnapshots`, `ApprovalSnapshotStudentItems` (giữ nguyên 100% các bảng của Slice 3, 3A, 3B và 3C).
+   - Cài đặt Filtered Unique Index `UX_ExamEligibilityApprovalRecords_SingleOpenDraftOrPending` đảm bảo tại một thời điểm mỗi `CourseOffering` chỉ có tối đa 1 biên bản đang mở (`Draft` / `PendingApproval` / `Returned`), cùng các khóa duy nhất `UX_ExamEligibilityApprovalRecords_Course_Version`, `UX_ApprovalSnapshots_ApprovalRecordId` và `UX_ApprovalSnapshots_Course_Version`.
+   - Khóa bất biến cứng `ApprovalSnapshots` và `ApprovalSnapshotStudentItems` ở cả 2 lớp: (1) Domain write-once không có bất kỳ public setter hay hàm sửa/xóa nào (được kiểm chứng tự động bằng Reflection Unit Test), và (2) `AcademicDbContext.EnforceImmutableApprovalSnapshots()` chặn mọi `EntityState.Modified` / `EntityState.Deleted` với mã lỗi `APPROVAL_SNAPSHOT_IMMUTABLE`.
+2. **Động cơ Phân loại 3 Nhóm (`Eligible` / `Ineligible` / `NeedsData`) Không Cho Phép Vượt Rào Thủ Công (`FR-ELG-001..004`, `FR-EX-016`):**
+   - Tập trung hóa toàn bộ quy tắc tại `ExamEligibilityEvaluator` kết hợp ủy quyền 100% phép tính chuyên cần cho `AttendanceEligibilityEvaluator` (0 trùng lặp logic tính tỷ lệ vắng `20%`).
+   - Đọc điểm bộ phận (`BP`) qua cổng `IComponentGradeReadProvider` (`DEC-ADR-016 PROP-1.3`): khi học phần chưa có điểm `BP` hoặc điểm `BP` chưa được Khoa xác nhận thì học viên (nếu chưa vi phạm điều kiện cứng khác) bắt buộc phân loại vào **`NeedsData` (Chờ bổ sung dữ liệu)**, tuyệt đối không âm thầm coi là `Ineligible` hay `Eligible` (`FR-ELG-003`).
+   - Kiểm tra đồng thời trạng thái học tập (`Studying`), tính đầy đủ của Sổ đầu bài đã xác nhận (cảnh báo sổ nháp/mở lại hoặc buổi lịch đã qua chưa lập sổ -> `NeedsData`), thiếu tổng tiết kế hoạch (`TotalPlannedPeriods <= 0` -> `NeedsData`), và danh sách điều kiện bổ sung cấu hình hóa `Eligibility.DefaultRules`.
+   - Ghi chú đối chiếu (`ReviewerComparisonNote`) chỉ lưu văn bản giải trình trong giai đoạn `Draft`/`Returned`, hoàn toàn không làm thay đổi kết luận `Classification` (`FR-EX-016`).
+3. **Luồng Chủ nhiệm lớp Phê duyệt Cuối cùng, Bản chốt `ApprovalSnapshot` & Đánh phiên bản Xét lại (`FR-ELG-004..011`, `FR-EX-015`):**
+   - Thực thi chặt điều kiện tiên quyết `NeedsDataCount == 0` trước khi Chủ nhiệm lớp phê duyệt cuối cùng (`ELIGIBILITY_APPROVAL_BLOCKED_NEEDS_DATA`); nếu còn thiếu dữ liệu nguồn, Chủ nhiệm lớp trả lại kèm lý do bắt buộc (`Returned`).
+   - Xác thực thẩm quyền Chủ nhiệm lớp đa lớp ở tầng máy chủ (`FR-ELG-006`): người duyệt phải có quyền `Academic.Eligibility.Approve`, có `ClassId` trong `DataScope.HomeroomClassIds` **và** đang giữ bản ghi `[Personnel].[HomeroomAssignments]` còn hiệu lực (`EndAt == null`) trên đúng lớp của Học phần (hỗ trợ đồng nhất cả lớp `PLATOON` và lớp `CUSTOM`).
+   - Ngay khi phê duyệt, đóng băng nguyên tử `ApprovalSnapshot` + `ApprovalSnapshotStudentItems` kèm mã kiểm chứng toàn vẹn `IntegrityHashSha256` (`SHA-256`), đẩy sự kiện bền vững `OutboxMessage` (`EXAM_ELIGIBILITY_APPROVED_BY_HOMEROOM`) và ghi `AuditLog`.
+   - Mọi thay đổi dữ liệu nguồn sau khi duyệt (mở lại Sổ đầu bài, đổi trạng thái học viên...) không làm biến đổi biên bản và `ApprovalSnapshot` đã chốt (`FR-ELG-009`). Khi cần xét lại, `QLĐT` khởi tạo phiên bản mới (`VersionNumber + 1`) liên kết `PreviousApprovalRecordId` kèm lý do bắt buộc; khi bản mới được Chủ nhiệm duyệt, bản cũ chuyển sang `Superseded` nhưng vẫn giữ nguyên vẹn `ApprovalSnapshot` lịch sử, đồng thời `IEligibilityApprovedCandidateProvider` tự động cung cấp danh sách thí sinh `Eligible` từ bản `Approved` mới nhất cho Slice 5 (`FR-ELG-010`).
+4. **Phân quyền RBAC (49 quyền), Xuất Excel/PDF & Giao diện Tiếng Việt `/hoc-thuat/xet-tu-cach-du-thi`:**
+   - Bổ sung 3 mã quyền mới (`Academic.Eligibility.View`, `Academic.Eligibility.Manage`, `Academic.Eligibility.Approve`, nâng tổng danh mục lên **49 quyền**): **`CHU_NHIEM`** đảm nhiệm trọn vẹn khâu xét và duyệt tư cách dự thi trong đúng phạm vi lớp đang giữ phân công Chủ nhiệm còn hiệu lực (`HomeroomAssignments` với `EndAt == null`, cả `PLATOON` và `CUSTOM`), bao gồm chủ động lập biên bản, tổng hợp lại dữ liệu, ghi chú đối chiếu, lập phiên bản xét lại và **phê duyệt chốt 1 bước** (`ApprovalSnapshot`) ngay khi đủ dữ liệu nguồn; **`QLDT`** chỉ giữ quyền xem/theo dõi (`View`) toàn Học viện (tách biệt nhiệm vụ, không lập hay phê duyệt tư cách dự thi) và tiếp nhận danh sách thí sinh đã chốt qua `IEligibilityApprovedCandidateProvider` ở Slice 5 để tạo phòng thi, ấn định lịch thi.
+   - Xuất biên bản xét tư cách dự thi ra **Excel (`.xlsx`)** và **PDF (`%PDF-1.4`)** trực tiếp từ `ApprovalSnapshot` đã đóng băng khi biên bản đã được phê duyệt (`FR-ELG-007`).
+   - Xây dựng giao diện tiếng Việt dễ sử dụng tại `/hoc-thuat/xet-tu-cach-du-thi` (kèm cảnh báo nổi bật nếu lớp chưa được phân công Chủ nhiệm đương nhiệm).
+
+---
+
+## 10. Hướng dẫn Demo & Kiểm tra Slice 3D
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`132/132 Passed`**).
+2. Chạy `dotnet run --project QuanLyThi_ASET.Web` và truy cập `/hoc-thuat/xet-tu-cach-du-thi`:
+   - Đăng nhập `qldt_demo` (`Aset@2026`) → xem 5 thẻ chỉ số tổng quan, mở chi tiết biên bản đã chốt `BBTC-HP-ATPM-261-B1-V1`, bấm **"Xem bản chốt đã phê duyệt"** để kiểm tra chữ ký Chủ nhiệm lớp + mã kiểm chứng toàn vẹn `SHA-256`, bấm **"Xuất Excel (.xlsx)"** / **"Xuất PDF"**, hoặc thử bấm **"Lập phiên bản xét lại mới"** để thấy hệ thống sinh `Phiên bản 2` trong khi giữ nguyên bản chốt `Phiên bản 1`.
+   - Mở biên bản nháp `BBTC-HP-DTSO-261-B2-V1` → thêm ghi chú đối chiếu, bấm **"Gửi Chủ nhiệm lớp phê duyệt"**.
+   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → kiểm chứng phạm vi chỉ hiển thị biên bản của Trung đội `B1-D48`, rà soát/trả lại yêu cầu bổ sung khi còn học viên thiếu dữ liệu hoặc phê duyệt chính thức khi đủ dữ liệu nguồn.
