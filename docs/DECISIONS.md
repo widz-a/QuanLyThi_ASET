@@ -2,7 +2,7 @@
 
 **Tên project:** `QuanLyThi_ASET`  
 **Tên trường:** Học viện Kỹ thuật và Công nghệ An ninh  
-- **Cập nhật gần nhất:** 22/12/2026 (Chốt phương án thiết kế Slice 3B – `DEC-ADR-018`)
+- **Cập nhật gần nhất:** 29/12/2026 (Chốt quy tắc nghiệp vụ Slice 3D & Slice 4 – `DEC-ADR-019`)
 
 > Mọi quyết định tuân thủ cấu trúc quy định tại `docs/08_OPEN_DECISIONS.md` Mục 3. Tuyệt đối không coi các mục ở Phần 2 (Đang chờ xác nhận) là yêu cầu nghiệp vụ đã chốt.
 
@@ -97,6 +97,18 @@
 - **Tác động:** `docs/09_SLICE_3B_TECHNICAL_DESIGN.md`, `docs/04_RBAC_PERMISSION_MATRIX.md`, và làm căn cứ chuẩn khi triển khai `Slice 3B`.
 - **Người xác nhận:** Người dùng (Chốt phương án ngày 22/12/2026).
 
+### DEC-ADR-019 – Chốt Thẩm quyền Chủ nhiệm Duyệt Tư cách thi 1 Bước (Slice 3D) & Quy tắc Điểm thành phần `OD-003` (Slice 4)
+- **ID:** `DEC-ADR-019`
+- **Ngày:** 29/12/2026
+- **Bối cảnh:** Hoàn thiện phân tách trách nhiệm giữa Chủ nhiệm lớp và Phòng QLĐT ở `Slice 3D`, đồng thời chốt dứt điểm 3 điểm mở thuộc `OD-003` trước khi triển khai `Slice 4 – Quản lý Điểm thành phần (KTTX/TH/GHP), Xác nhận Khoa & Yêu cầu sửa điểm`.
+- **Quyết định:**
+  1. **Thẩm quyền Xét & Duyệt Tư cách dự thi 1 bước (Slice 3D):** Chủ nhiệm lớp (`CHU_NHIEM`) đang giữ phân công `HomeroomAssignments` còn hiệu lực đảm nhiệm trọn vẹn việc lập, tổng hợp, ghi chú đối chiếu, xét lại và phê duyệt chốt 1 bước (`ApprovalSnapshot`) trong phạm vi lớp phụ trách (`PLATOON` & `CUSTOM`); Phòng QLĐT (`QLDT`) chỉ giữ quyền theo dõi (`Academic.Eligibility.View`) và tiếp nhận danh sách đã chốt qua `IEligibilityApprovedCandidateProvider` để tạo phòng thi, ấn định lịch thi ở Slice 5.
+  2. **Bậc điểm nhập các cột thành phần `KTTX`, `TH`, `GHP` (`OD-003` – Phương án 1B):** Mọi điểm thành phần nhập tay hoặc nhập từ tệp Excel (`.xlsx`) bắt buộc thuộc thang `[0,0 .. 10,0]` và **phải đúng bội số của `0,5`** (`0,0`; `0,5`; `1,0`; ... `10,0`); từ chối rõ ràng các giá trị lẻ khác bậc `0,5` thay vì âm thầm tự làm tròn điểm nhập thô. Điểm `BP` sau công thức trung bình tiếp tục làm tròn bậc `0,5` theo `FR-GR-009..010`.
+  3. **Quyền ngang nhau giữa Giảng viên chính và Giảng viên hỗ trợ (`OD-003` – Phương án 2B, `FR-GR-002`):** Cả Giảng viên chính (`Main`) và Giảng viên hỗ trợ (`Supporting`) đang được phân công hiệu lực trên `CourseOffering` đều có quyền ngang nhau trong việc nhập/sửa điểm `KTTX / TH / GHP`, nhập Excel, bấm **Gửi Khoa xác nhận** và tạo **Phiếu yêu cầu sửa điểm** sau xác nhận (lưu vết đầy đủ người thực hiện trên từng dòng lịch sử `GradeChangeHistories` và `AuditLogs`).
+  4. **Mốc Học viên nhìn thấy điểm thành phần cá nhân (`OD-003` – Phương án 3A, `FR-GR-022`):** Học viên chỉ nhìn thấy điểm thành phần (`KTTX`, `TH`, `GHP`, `BP`) của chính mình từ khi bảng điểm đạt mốc **Khoa đã xác nhận (`FacultyConfirmed`)** (không hiển thị khi đang ở `Draft`, `SubmittedToFaculty` hoặc `FacultyReturned`).
+- **Tác động:** `docs/DECISIONS.md`, `Domain/Grade`, `Application/Features/Grade`, `Infrastructure/Persistence/Grade`, `Web/Components/Pages/Grade`, và Unit/Integration Tests của `Slice 4`.
+- **Người xác nhận:** Người dùng (Chốt phương án ngày 29/12/2026).
+
 ---
 
 ## Phần 2. Các điểm nghiệp vụ còn mở – Chờ xác nhận trước Slice bị ảnh hưởng
@@ -107,7 +119,7 @@ Các mục dưới đây **chưa được tự ý suy diễn thành luật cứn
 |---|---|---|---|
 | **OD-001** | Quyền chi tiết của `QLĐT` tạo tài khoản học viên (`INC-04`) và quyền `BGĐ`/`Admin` xem `Audit Log toàn hệ thống` | Slice 1 & Slice 8 | Least Privilege: mặc định chỉ `PQLHV` (toàn trường) và `Chủ nhiệm` (lớp giao) tạo tài khoản HV; `Admin` không có quyền nghiệp vụ mặc định; mọi user có `Audit.Self.View`. |
 | **OD-002** | Quyền của `Khoa` đối với danh mục Môn học & Mở `Course Offering` (`INC-02`) | Slice 3 | Bám sát `FR-ACA-001`: chỉ `QLĐT` tạo môn học và mở `Course Offering`; `Khoa` xem môn/học phần thuộc khoa và quản lý giảng viên thuộc khoa. |
-| **OD-003** | Cờ môn học `Có Thực hành (TH)`, thời điểm HV thấy điểm thành phần (`FR-GR-022`), bậc nhập điểm lẻ và quyền sửa điểm giữa GV chính/hỗ trợ | Slice 3 & Slice 4 | Đặt mặc định `HasPractice` ở `Subject` (cho phép hiển thị rõ trên `CourseOffering`); thiếu điểm giữ `NULL` (không gán `0`); chờ chốt mốc hiển thị điểm thành phần cho HV. |
+| **OD-003** | Cờ môn học `Có Thực hành (TH)`, thời điểm HV thấy điểm thành phần (`FR-GR-022`), bậc nhập điểm lẻ và quyền sửa điểm giữa GV chính/hỗ trợ | Slice 3 & Slice 4 | **Đã chốt tại `DEC-ADR-019` (29/12/2026):** Nhập `KTTX/TH/GHP` theo đúng bội số `0,5` (`1B`); GV chính & GV hỗ trợ có quyền nhập, gửi Khoa và yêu cầu sửa điểm ngang nhau (`2B`); HV chỉ xem điểm thành phần cá nhân từ khi Khoa đã xác nhận `FacultyConfirmed` (`3A`); thiếu điểm giữ `NULL` (không gán `0`). |
 | **OD-004** | Áp dụng quy tắc "Không trộn lớp trong phòng" (`FR-EX-008`) cho các kỳ Thi lại / Cải thiện / Bổ sung | Slice 5 & Slice 6 | Không tự ý bỏ kiểm tra trộn lớp cho đến khi người dùng xác nhận chế độ gom phòng của kỳ thi lại. |
 | **OD-005** | Cơ chế cập nhật phòng khi tự động loại thí sinh mất điều kiện sau khi công bố / bắt đầu thi (`FR-EX-020` / `8.52B`) | Slice 5 | Đề xuất loại tại chỗ (`in-place removal`): giảm sĩ số phòng, giữ nguyên phòng và SBD của thí sinh còn lại, bảo toàn dữ liệu điểm danh đã ghi. |
 | **OD-006** | Định tuyến Chủ nhiệm xác nhận danh sách dự thi / phúc khảo với lớp `CUSTOM` hoặc học viên đã chuyển `PLATOON` | Slice 5 & Slice 7 | Xác nhận theo lớp được phân công hợp lệ; cần chốt fallback về Chủ nhiệm `PLATOON` hiện hành hay `PQLHV` khi lớp `CUSTOM` không có chủ nhiệm riêng. |
