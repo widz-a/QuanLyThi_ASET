@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuanLyThi_ASET.Application.Abstractions;
 using QuanLyThi_ASET.Application.Features.Academic;
 using QuanLyThi_ASET.Application.Features.Audit;
+using QuanLyThi_ASET.Application.Features.Grade;
 using QuanLyThi_ASET.Application.Features.Identity;
 using QuanLyThi_ASET.Application.Features.Personnel;
 using QuanLyThi_ASET.Application.Features.System;
@@ -96,7 +97,8 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceService>(sp => sp.GetRequiredService<AttendanceService>());
         services.AddScoped<IAttendanceSummarySynchronizer>(sp => sp.GetRequiredService<AttendanceService>());
         services.AddScoped<IClassJournalService, ClassJournalService>();
-        services.TryAddScoped<IComponentGradeReadProvider, PreGradeModuleComponentGradeReadProvider>();
+        services.AddScoped<IComponentGradeService, ComponentGradeService>();
+        services.TryAddScoped<IComponentGradeReadProvider, GradeModuleComponentGradeReadProvider>();
         services.AddScoped<ExamEligibilityService>();
         services.AddScoped<IExamEligibilityService>(sp => sp.GetRequiredService<ExamEligibilityService>());
         services.AddScoped<IEligibilityApprovedCandidateProvider>(sp => sp.GetRequiredService<ExamEligibilityService>());

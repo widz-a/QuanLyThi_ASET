@@ -35,6 +35,53 @@ public sealed class GradeCalculatorTests
             .Where(e => e.ErrorCode == "GRADE_OUT_OF_RANGE");
     }
 
+    [Theory]
+    [InlineData(0.0, true)]
+    [InlineData(0.5, true)]
+    [InlineData(6.50, true)]
+    [InlineData(10.0, true)]
+    [InlineData(7.25, false)]
+    [InlineData(7.3, false)]
+    [InlineData(8.1, false)]
+    public void IsHalfStepMultiple_Should_Accept_Only_Exact_Multiples_Of_Zero_Point_Five(decimal input, bool expected)
+    {
+        GradeCalculator.IsHalfStepMultiple(input).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(7.3)]
+    [InlineData(8.25)]
+    [InlineData(4.75)]
+    public void ValidateHalfStepScore_Should_Reject_Non_HalfStep_Inputs_Without_Silent_Rounding(decimal invalidHalfStep)
+    {
+        // DEC-ADR-019 #2 (1B): Explicitly reject non-0.5 inputs instead of silently rounding raw lecturer inputs
+        var act = () => GradeCalculator.ValidateHalfStepScore(invalidHalfStep, "Điểm KTTX");
+
+        act.Should().Throw<DomainException>()
+            .Where(e => e.ErrorCode == "GRADE_NOT_HALF_STEP");
+    }
+
+    [Fact]
+    public void TryCalculateComponentAverage_Should_Return_Null_When_Required_Component_Missing_Never_Zero()
+    {
+        GradeCalculator.TryCalculateComponentAverage(8.0m, null, 8.5m, hasPractice: true).Should().BeNull();
+        GradeCalculator.TryCalculateComponentAverage(null, 8.0m, 8.5m, hasPractice: true).Should().BeNull();
+        GradeCalculator.TryCalculateComponentAverage(8.0m, null, null, hasPractice: false).Should().BeNull();
+    }
+
+    [Fact]
+    public void TryCalculateComponentAverage_WithoutPractice_When_PracticeScore_Provided_Should_Throw()
+    {
+        var act = () => GradeCalculator.TryCalculateComponentAverage(
+            regularScore: 7.5m,
+            practiceScore: 8.0m,
+            midtermScore: 7.0m,
+            hasPractice: false);
+
+        act.Should().Throw<DomainException>()
+            .Where(e => e.ErrorCode == "GRADE_PRACTICE_NOT_APPLICABLE");
+    }
+
     [Fact]
     public void CalculateComponentAverage_WithPractice_Should_Use_Four_Part_Weighted_Formula()
     {

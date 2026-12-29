@@ -19,6 +19,13 @@
     </div>
 
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        @if (_canViewComponentGrades)
+        {
+            <RadzenButton Text="Xem Điểm thành phần (BP)"
+                          Icon="grading"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => Navigation.NavigateTo("/diem/diem-thanh-phan"))" />
+        }
         @if (_canViewAttendance)
         {
             <RadzenButton Text="Xem Chuyên cần nguồn"
@@ -872,6 +879,7 @@
 
     private ActiveSessionValidationDto? _liveUser;
     private bool _canManageEligibility;
+    private bool _canViewComponentGrades;
     private bool _canViewAttendance;
     private bool _canViewClassJournals;
 
@@ -956,6 +964,7 @@
         }
 
         _canManageEligibility = _liveUser.Permissions.Contains(PermissionCatalog.Eligibility.Manage);
+        _canViewComponentGrades = _liveUser.Permissions.Contains(PermissionCatalog.Grades.ViewGrades);
         _canViewAttendance = _liveUser.Permissions.Contains(PermissionCatalog.Attendance.View);
         _canViewClassJournals = _liveUser.Permissions.Contains(PermissionCatalog.ClassJournal.View);
 

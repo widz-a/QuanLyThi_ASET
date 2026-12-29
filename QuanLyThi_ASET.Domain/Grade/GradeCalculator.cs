@@ -31,6 +31,71 @@ public static class GradeCalculator
     }
 
     /// <summary>
+    /// Checks whether a score is an exact multiple of 0.5 (e.g. 0.0, 0.5, 1.0 ... 10.0) (DEC-ADR-019 #2 - 1B).
+    /// </summary>
+    public static bool IsHalfStepMultiple(decimal score)
+    {
+        var doubled = score * 2m;
+        return doubled == decimal.Truncate(doubled);
+    }
+
+    /// <summary>
+    /// Validates that an entered component score lies in [0.0, 10.0] AND is an exact multiple of 0.5 (DEC-ADR-019 #2 - 1B).
+    /// Rejects non-0.5 increments explicitly rather than silently rounding raw lecturer inputs.
+    /// </summary>
+    public static decimal ValidateHalfStepScore(decimal score, string componentName = "Điểm thành phần")
+    {
+        ValidateRange(score, componentName);
+        Guard.Ensure(
+            IsHalfStepMultiple(score),
+            "GRADE_NOT_HALF_STEP",
+            $"{componentName} chỉ được nhập theo bậc 0,5 trong thang điểm từ 0,0 đến 10,0 (ví dụ: 0,0; 0,5; 1,0 ... 10,0).");
+
+        return Math.Round(score, 1, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
+    /// Safely computes rounded BP when all required component scores are present; returns null when any required score is missing
+    /// (missing scores MUST NEVER default to 0 per SRS Section 4 #8 and OD-003 / DEC-ADR-019).
+    /// </summary>
+    public static decimal? TryCalculateComponentAverage(
+        decimal? regularScore,
+        decimal? practiceScore,
+        decimal? midtermScore,
+        bool hasPractice)
+    {
+        if (!hasPractice)
+        {
+            Guard.Ensure(
+                !practiceScore.HasValue,
+                "GRADE_PRACTICE_NOT_APPLICABLE",
+                "Học phần không có Thực hành (TH) nên không được nhập cột điểm Thực hành.");
+        }
+
+        if (regularScore.HasValue)
+        {
+            ValidateHalfStepScore(regularScore.Value, "Điểm KTTX");
+        }
+
+        if (practiceScore.HasValue)
+        {
+            ValidateHalfStepScore(practiceScore.Value, "Điểm TH");
+        }
+
+        if (midtermScore.HasValue)
+        {
+            ValidateHalfStepScore(midtermScore.Value, "Điểm GHP");
+        }
+
+        if (!regularScore.HasValue || !midtermScore.HasValue || (hasPractice && !practiceScore.HasValue))
+        {
+            return null;
+        }
+
+        return CalculateComponentAverage(regularScore.Value, practiceScore, midtermScore.Value, hasPractice);
+    }
+
+    /// <summary>
     /// Rounds a raw score on [0, 10] to the nearest 0.5 step according to FR-GR-009:
     /// [x.00, x.25) -> x.0; [x.25, x.75) -> x.5; [x.75, x+1.00) -> x+1.0.
     /// </summary>

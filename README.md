@@ -57,8 +57,9 @@ dotnet ef database update --context NotificationDbContext --project QuanLyThi_AS
 dotnet ef database update --context IdentityDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context PersonnelDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context AcademicDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
+dotnet ef database update --context GradeDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 ```
-*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 49 quyền + 8 cấu hình `BusinessConfigurations`, đồng bộ hồ sơ chuyên cần và chỉ tạo dữ liệu mẫu [9 tài khoản, 3 Khoa, 4 Lớp, 4 Giảng viên, 8 Học viên, 2 Năm học, 3 Học kỳ, 4 Môn học, 3 Học phần kèm Snapshot Roster, 3 Thời khóa biểu học phần, dữ liệu mẫu Sổ đầu bài điện tử / Tổng hợp Chuyên cần và Biên bản Xét tư cách dự thi kèm `ApprovalSnapshot` bất biến] khi chạy ở môi trường `Development`).*
+*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 49 quyền + 8 cấu hình `BusinessConfigurations`, đồng bộ hồ sơ chuyên cần và chỉ tạo dữ liệu mẫu [9 tài khoản, 3 Khoa, 4 Lớp, 4 Giảng viên, 8 Học viên, 2 Năm học, 3 Học kỳ, 4 Môn học, 3 Học phần kèm Snapshot Roster, 3 Thời khóa biểu học phần, dữ liệu mẫu Sổ đầu bài điện tử / Tổng hợp Chuyên cần, Bảng điểm thành phần `KTTX/TH/GHP -> BP` và Biên bản Xét tư cách dự thi kèm `ApprovalSnapshot` bất biến] khi chạy ở môi trường `Development`).*
 
 ### Chạy ứng dụng và Kiểm thử
 ```powershell
@@ -70,6 +71,7 @@ dotnet run --project QuanLyThi_ASET.Web
 ```
 - Đăng nhập (Static SSR): `/dang-nhap` (Mật khẩu mẫu ở `Development`: `Aset@2026` cho `admin`, `bgd_demo`, `qldt_demo`, `pqlhv_demo`, `khoa_cntt`, `chunhiem_b1`, `giangvien_01`, `coithi_01`, `hocvien_01`)
 - Khởi tạo Admin lần đầu (chỉ mở khi chưa có `ADMIN`): `/khoi-tao-admin`
+- Quản lý Điểm thành phần (`KTTX, TH, GHP -> BP`), Xác nhận Khoa, Phiếu sửa điểm & Tra cứu HV: `/diem/diem-thanh-phan`
 - Xét duyệt Tư cách Dự thi, Chủ nhiệm phê duyệt chốt danh sách & Xuất Excel/PDF: `/hoc-thuat/xet-tu-cach-du-thi`
 - Hồ sơ Chuyên cần Học viên, Cảnh báo Ngưỡng 20%, Thống kê & Xuất Excel/PDF: `/hoc-thuat/chuyen-can`
 - Sổ đầu bài điện tử, Điểm danh buổi học, Giám sát & Xuất Excel/PDF: `/hoc-thuat/so-dau-bai`
