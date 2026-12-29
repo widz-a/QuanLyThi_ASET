@@ -99,6 +99,19 @@ public static class NavigationCatalog
                 ]),
 
             new(
+                Title: "Điểm thành phần (KTTX, TH, GHP)",
+                Href: "/diem/diem-thanh-phan",
+                Icon: "grading",
+                GroupName: "QUẢN LÝ ĐIỂM & PHÚC KHẢO",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Grades.ViewGrades,
+                    PermissionCatalog.Grades.EnterComponentGrades,
+                    PermissionCatalog.Grades.ConfirmComponentGrades,
+                    PermissionCatalog.Grades.LockOrUnlockGradeSheet
+                ]),
+
+            new(
                 Title: "Hồ sơ & Trạng thái Học viên",
                 Href: "/nhan-su/hoc-vien",
                 Icon: "school",

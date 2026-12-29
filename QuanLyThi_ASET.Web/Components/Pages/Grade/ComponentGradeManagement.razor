@@ -1,0 +1,2226 @@
+@page "/diem/diem-thanh-phan"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Academic
+@using QuanLyThi_ASET.Application.Features.Grade
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Điểm thành phần (KTTX, TH, GHP) – QuanLyThi_ASET</PageTitle>
+
+@if (_overview?.IsStudentSelfView == true)
+{
+    <!-- =========================================================================
+         CHẾ ĐỘ TRA CỨU CÁ NHÂN DÀNH CHO HỌC VIÊN (FR-GR-022, DEC-ADR-019 #4)
+         ========================================================================= -->
+    <div class="aset-page-header">
+        <div>
+            <h1 class="aset-page-title">Tra cứu Điểm thành phần Cá nhân</h1>
+            <p class="aset-page-subtitle">
+                Hiển thị điểm kiểm tra thường xuyên (KTTX), thực hành (TH), giữa học phần (GHP) và điểm bộ phận (BP) của các học phần đã được Khoa chuyên môn xác nhận chính thức
+            </p>
+        </div>
+    </div>
+
+    <ErrorBanner Error="@_error" />
+
+    <div class="aset-kpi-grid" style="margin-bottom: 16px;">
+        <div class="aset-card" style="border-left: 4px solid var(--aset-navy-700);">
+            <div class="aset-kpi-label">Học phần đã có điểm xác nhận</div>
+            <div class="aset-kpi-value">@_overview.FacultyConfirmedSheetsCount học phần</div>
+            <div class="aset-kpi-note">Chỉ hiển thị điểm đã được Khoa xác nhận</div>
+        </div>
+        <div class="aset-card" style="border-left: 4px solid #2B8A3E;">
+            <div class="aset-kpi-label">Đủ điều kiện điểm bộ phận (BP &ge; 5,0)</div>
+            <div class="aset-kpi-value" style="color: #2B8A3E;">@_overview.ConfirmedEligibleBpStudentsCount học phần</div>
+            <div class="aset-kpi-note">Đạt yêu cầu về điểm để xét tư cách dự thi</div>
+        </div>
+        <div class="aset-card" style="border-left: 4px solid #C92A2A;">
+            <div class="aset-kpi-label">Chưa đạt điểm bộ phận (BP &lt; 5,0)</div>
+            <div class="aset-kpi-value" style="color: #C92A2A;">@_overview.ConfirmedIneligibleBpStudentsCount học phần</div>
+            <div class="aset-kpi-note">Không đủ điều kiện dự thi kết thúc học phần</div>
+        </div>
+    </div>
+
+    <div class="aset-card" style="margin-bottom: 16px; background: #F8FAFC; border-left: 4px solid #1971C2; font-size: 13px; color: #334155;">
+        <strong>Hướng dẫn đối chiếu điểm thành phần:</strong>
+        Điểm bộ phận (BP) được làm tròn đến bậc <strong>0,5</strong>. Học phần có thực hành tính theo công thức
+        <strong>BP = (KTTX + TH + 2&times;GHP) / 4</strong>; học phần không có thực hành tính theo công thức
+        <strong>BP = (KTTX + 2&times;GHP) / 3</strong>. Nếu phát hiện sai sót điểm thành phần, học viên vui lòng liên hệ trực tiếp
+        <strong>Giảng viên giảng dạy học phần</strong> để gửi phiếu đề nghị chỉnh sửa điểm.
+    </div>
+
+    <div class="aset-card">
+        @if (_semesterOptions.Count > 0)
+        {
+            <div style="max-width: 340px; margin-bottom: 14px;">
+                <label class="aset-form-label">Lọc theo Học kỳ</label>
+                <RadzenDropDown @bind-Value="_semesterFilter"
+                                Data="@_semesterOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                AllowClear="true"
+                                Placeholder="Tất cả học kỳ"
+                                Change="@(_ => OnSemesterFilterChangedAsync())"
+                                Style="width: 100%;" />
+            </div>
+        }
+
+        <RadzenDataGrid Data="@_studentSelfGrades"
+                        TItem="StudentSelfComponentGradeItemDto"
+                        IsLoading="@_isLoading"
+                        AllowSorting="true"
+                        EmptyText="Hiện chưa có bảng điểm thành phần nào của bạn được Khoa chuyên môn xác nhận trong học kỳ đang chọn.">
+            <Columns>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="Học kỳ" Width="150px">
+                    <Template Context="g">
+                        <div style="font-weight: 600;">@g.SemesterCode</div>
+                        <div style="font-size: 12px; color: #64748B;">@g.SemesterName</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="Môn học / Lớp học phần" MinWidth="240px">
+                    <Template Context="g">
+                        <div style="font-weight: 600; color: var(--aset-navy-900);">@g.SubjectCode – @g.SubjectName</div>
+                        <div style="font-size: 12px; color: #475569;">Lớp HP: @g.CourseOfferingCode • Lớp: @g.ClassCode • @g.FacultyName</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="KTTX" Width="85px" TextAlign="TextAlign.Center">
+                    <Template Context="g">
+                        <strong>@FormatScore(g.RegularScore)</strong>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="Thực hành (TH)" Width="125px" TextAlign="TextAlign.Center">
+                    <Template Context="g">
+                        @if (g.HasPractice)
+                        {
+                            <strong>@FormatScore(g.PracticeScore)</strong>
+                        }
+                        else
+                        {
+                            <span style="font-size: 12px; color: #94A3B8;">Không áp dụng</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="Giữa HP (GHP)" Width="120px" TextAlign="TextAlign.Center">
+                    <Template Context="g">
+                        <strong>@FormatScore(g.MidtermScore)</strong>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="Điểm bộ phận (BP)" Width="140px" TextAlign="TextAlign.Center">
+                    <Template Context="g">
+                        <span style="font-size: 15px; font-weight: 700; color: @(g.IsBpEligible == true ? "#2B8A3E" : "#C92A2A");">
+                            @FormatScore(g.RoundedBp)
+                        </span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="Điều kiện điểm dự thi" Width="175px">
+                    <Template Context="g">
+                        @if (g.IsBpEligible == true)
+                        {
+                            <span class="aset-badge aset-badge-success">Đạt BP (&ge; 5,0)</span>
+                        }
+                        else if (g.IsBpEligible == false)
+                        {
+                            <span class="aset-badge aset-badge-danger">Chưa đạt BP (&lt; 5,0)</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Title="Ngày Khoa xác nhận" Width="150px">
+                    <Template Context="g">
+                        <span style="font-size: 12.5px;">@(g.FacultyConfirmedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfComponentGradeItemDto" Property="EntryNote" Title="Ghi chú" MinWidth="150px" />
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+else
+{
+    <!-- =========================================================================
+         CHẾ ĐỘ QUẢN LÝ & PHÊ DUYỆT BẢNG ĐIỂM THÀNH PHẦN (CÁN BỘ, GIẢNG VIÊN, KHOA, QLĐT)
+         ========================================================================= -->
+    <div class="aset-page-header">
+        <div>
+            <h1 class="aset-page-title">Quản lý Điểm thành phần Học phần (KTTX, TH, GHP &rarr; BP)</h1>
+            <p class="aset-page-subtitle">
+                Giảng viên nhập điểm theo bậc 0,5 hoặc nhập từ tệp Excel mẫu; Khoa chuyên môn kiểm tra, xác nhận điểm bộ phận (BP) làm căn cứ xét tư cách dự thi; hỗ trợ quy trình 3 bên mở khóa sửa điểm có chọn lọc sau xác nhận
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            @if (_canViewEligibility)
+            {
+                <RadzenButton Text="Chuyển sang Xét tư cách dự thi"
+                              Icon="assignment_turned_in"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click="@(() => Navigation.NavigateTo("/hoc-thuat/xet-tu-cach-du-thi"))" />
+            }
+        </div>
+    </div>
+
+    <ErrorBanner Error="@_error" />
+
+    @if (!string.IsNullOrWhiteSpace(_successMessage))
+    {
+        <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+            @_successMessage
+        </div>
+    }
+
+    <!-- 1. Thẻ chỉ số tổng quan (KPI) -->
+    @if (_overview is not null)
+    {
+        <div class="aset-kpi-grid" style="margin-bottom: 16px;">
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid var(--aset-navy-700);"
+                 @onclick="@(() => QuickFilterSheetsAsync(null, false))">
+                <div class="aset-kpi-label">Tổng số bảng điểm</div>
+                <div class="aset-kpi-value">@_overview.TotalSheetsOrOfferingsCount bảng điểm</div>
+                <div class="aset-kpi-note">Bấm để xem toàn bộ bảng điểm trong phạm vi</div>
+            </div>
+
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid #E67700;"
+                 @onclick="@(() => QuickFilterSheetsAsync(ComponentGradeSheetStatus.Draft, false))">
+                <div class="aset-kpi-label">Đang nhập / Trả lại / Mở sửa</div>
+                <div class="aset-kpi-value" style="color: #E67700;">@_overview.DraftOrReturnedSheetsCount bảng điểm</div>
+                <div class="aset-kpi-note">Bảng điểm đang mở cho Giảng viên cập nhật</div>
+            </div>
+
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid #1971C2;"
+                 @onclick="@(() => QuickFilterSheetsAsync(ComponentGradeSheetStatus.SubmittedToFaculty, false))">
+                <div class="aset-kpi-label">Chờ Khoa xác nhận</div>
+                <div class="aset-kpi-value" style="color: #1971C2;">@_overview.PendingFacultyConfirmCount bảng điểm</div>
+                <div class="aset-kpi-note">Giảng viên đã gửi, chờ Khoa phê duyệt</div>
+            </div>
+
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid #2B8A3E;"
+                 @onclick="@(() => QuickFilterSheetsAsync(ComponentGradeSheetStatus.FacultyConfirmed, false))">
+                <div class="aset-kpi-label">Khoa đã xác nhận chính thức</div>
+                <div class="aset-kpi-value" style="color: #2B8A3E;">@_overview.FacultyConfirmedSheetsCount bảng điểm</div>
+                <div class="aset-kpi-note">
+                    Đạt BP &ge; 5,0: @_overview.ConfirmedEligibleBpStudentsCount • Chưa đạt: @_overview.ConfirmedIneligibleBpStudentsCount
+                </div>
+            </div>
+
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid #7048E8;"
+                 @onclick="@SwitchToCorrectionRequestsTabAsync">
+                <div class="aset-kpi-label">Phiếu sửa điểm đang xử lý</div>
+                <div class="aset-kpi-value" style="color: #7048E8;">@_overview.OpenCorrectionRequestsCount phiếu</div>
+                <div class="aset-kpi-note">
+                    Chờ Phòng QLĐT mở khóa: <strong>@_overview.PendingQldtReopenRequestsCount</strong> phiếu
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- 2. Thanh mở nhanh Bảng điểm dành cho Giảng viên được phân công (Main & Supporting đều có quyền ngang nhau - DEC-ADR-019 #3) -->
+    @if (_canEnterGrades)
+    {
+        <div class="aset-card" style="margin-bottom: 16px; border-left: 4px solid var(--aset-navy-700); background: #F8FAFC;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 320px;">
+                    <label class="aset-form-label" style="font-weight: 600; color: var(--aset-navy-900);">
+                        Nhập hoặc Cập nhật Điểm thành phần cho Lớp học phần được phân công giảng dạy
+                    </label>
+                    <RadzenDropDown @bind-Value="_selectedOfferingForOpenId"
+                                    Data="@_assignedOfferingOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    AllowClear="true"
+                                    AllowFiltering="true"
+                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                    Placeholder="-- Chọn lớp học phần đồng chí phụ trách (Giảng viên chính hoặc Giảng viên hỗ trợ) --"
+                                    Style="width: 100%;" />
+                </div>
+
+                <div>
+                    <RadzenButton Text="Mở / Nhập bảng điểm thành phần"
+                                  Icon="edit_note"
+                                  ButtonStyle="ButtonStyle.Primary"
+                                  Disabled="@(_isBusy || !_selectedOfferingForOpenId.HasValue)"
+                                  Click="@EnsureOrOpenSelectedOfferingSheetAsync" />
+                </div>
+            </div>
+            @if (_assignedOfferingOptions.Count == 0)
+            {
+                <div style="font-size: 12.5px; color: #D9480F; margin-top: 6px;">
+                    Hiện chưa có lớp học phần đang mở được phân công cho tài khoản giảng viên của đồng chí trong học kỳ đang chọn.
+                </div>
+            }
+            else
+            {
+                <div style="font-size: 12px; color: #475569; margin-top: 6px;">
+                    Cả Giảng viên chính và Giảng viên hỗ trợ của lớp học phần đều có quyền nhập điểm, nhập từ Excel, gửi Khoa xác nhận và gửi phiếu đề nghị sửa điểm kèm nhật ký kiểm toán đầy đủ.
+                </div>
+            }
+        </div>
+    }
+
+    <!-- 3. Chuyển tab: Danh sách Bảng điểm vs. Hàng đợi Phiếu yêu cầu sửa điểm sau xác nhận -->
+    <div style="display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;">
+        <RadzenButton Text="Danh sách Bảng điểm thành phần"
+                      Icon="table_view"
+                      ButtonStyle="@(_activeMainTab == 1 ? ButtonStyle.Primary : ButtonStyle.Light)"
+                      Click="@(() => SwitchMainTabAsync(1))" />
+
+        <RadzenButton Text="@($"Phiếu yêu cầu sửa điểm sau xác nhận ({_overview?.OpenCorrectionRequestsCount ?? 0} đang mở)")"
+                      Icon="lock_reset"
+                      ButtonStyle="@(_activeMainTab == 2 ? ButtonStyle.Primary : ButtonStyle.Light)"
+                      Click="@(() => SwitchMainTabAsync(2))" />
+    </div>
+
+    @if (_activeMainTab == 1)
+    {
+        <!-- TAB 1: DANH SÁCH BẢNG ĐIỂM THÀNH PHẦN -->
+        <div class="aset-card" style="margin-bottom: 18px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 14px; align-items: end;">
+                @if (_semesterOptions.Count > 0)
+                {
+                    <div>
+                        <label class="aset-form-label">Học kỳ</label>
+                        <RadzenDropDown @bind-Value="_semesterFilter"
+                                        Data="@_semesterOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
+                                        AllowClear="true"
+                                        Placeholder="Tất cả học kỳ"
+                                        Change="@(_ => OnSemesterFilterChangedAsync())"
+                                        Style="width: 100%;" />
+                    </div>
+                }
+
+                @if (_facultyOptions.Count > 0)
+                {
+                    <div>
+                        <label class="aset-form-label">Khoa chuyên môn</label>
+                        <RadzenDropDown @bind-Value="_facultyFilter"
+                                        Data="@_facultyOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
+                                        AllowClear="true"
+                                        Placeholder="Tất cả các Khoa"
+                                        Change="@(_ => ReloadAllAsync())"
+                                        Style="width: 100%;" />
+                    </div>
+                }
+
+                <div>
+                    <label class="aset-form-label">Trạng thái bảng điểm</label>
+                    <RadzenDropDown @bind-Value="_sheetStatusFilter"
+                                    Data="@_sheetStatusOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    AllowClear="true"
+                                    Placeholder="Tất cả trạng thái"
+                                    Change="@(_ => FetchSheetsPageAsync(1, _pageSize))"
+                                    Style="width: 100%;" />
+                </div>
+
+                <div>
+                    <label class="aset-form-label">Tìm kiếm nhanh</label>
+                    <RadzenTextBox @bind-Value="_searchTerm"
+                                   Placeholder="Mã bảng điểm, môn học, lớp..."
+                                   Style="width: 100%;" />
+                </div>
+
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <RadzenCheckBox @bind-Value="_onlyOpenCorrectionSheets"
+                                    Name="onlyOpenCorr"
+                                    TValue="bool"
+                                    Change="@(_ => FetchSheetsPageAsync(1, _pageSize))" />
+                    <label for="onlyOpenCorr" style="font-size: 13px; cursor: pointer;">Có phiếu sửa điểm</label>
+
+                    <RadzenButton Text="Tìm"
+                                  Icon="search"
+                                  ButtonStyle="ButtonStyle.Secondary"
+                                  Size="ButtonSize.Small"
+                                  Click="@(() => FetchSheetsPageAsync(1, _pageSize))" />
+
+                    <RadzenButton Text="Đặt lại"
+                                  Icon="restart_alt"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Size="ButtonSize.Small"
+                                  Click="@ResetFiltersAsync" />
+                </div>
+            </div>
+
+            <RadzenDataGrid Data="@_sheets"
+                            TItem="ComponentGradeSheetListItemDto"
+                            Count="@_totalSheets"
+                            LoadData="@OnSheetsGridLoadDataAsync"
+                            IsLoading="@_isLoading"
+                            AllowPaging="true"
+                            PageSize="@_pageSize"
+                            PagerHorizontalAlign="HorizontalAlign.Right"
+                            ShowPagingSummary="true"
+                            PagingSummaryFormat="Trang {0}/{1} ({2} bảng điểm)"
+                            EmptyText="Chưa có bảng điểm thành phần nào phù hợp với điều kiện lọc hiện tại.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ComponentGradeSheetListItemDto" Title="Bảng điểm &amp; Môn học" MinWidth="245px">
+                        <Template Context="s">
+                            <div style="font-weight: 700; color: var(--aset-navy-900);">@s.SubjectCode – @s.SubjectName</div>
+                            <div style="font-size: 12px; color: #475569;">
+                                Mã BĐ: <strong>@s.Code</strong> • Lớp HP: @s.CourseOfferingCode • @s.SemesterCode
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="ComponentGradeSheetListItemDto" Title="Lớp &amp; Khoa" Width="175px">
+                        <Template Context="s">
+                            <div style="font-weight: 600;">@s.ClassCode (@s.ClassType.ToVietnamese())</div>
+                            <div style="font-size: 12px; color: #64748B;">@s.FacultyName</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="ComponentGradeSheetListItemDto" Title="Giảng viên &amp; Công thức" Width="210px">
+                        <Template Context="s">
+                            <div style="font-size: 12.5px;">@s.AssignedLecturersSummary</div>
+                            <div style="font-size: 11.5px; color: #0B7285; margin-top: 2px;">
+                                @(s.HasPractice ? "Có Thực hành (KTTX, TH, GHP)" : "Không Thực hành (KTTX, GHP)")
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="ComponentGradeSheetListItemDto" Title="Tiến độ &amp; Kết quả BP" Width="175px">
+                        <Template Context="s">
+                            <div style="font-size: 12.5px; font-weight: 600;">
+                                Đã tính BP: @s.CompletedBpCount / @s.TotalStudentsCount HV
+                            </div>
+                            <div style="font-size: 12px; margin-top: 2px;">
+                                <span style="color: #2B8A3E; font-weight: 600;">Đạt: @s.EligibleBpCount</span>
+                                •
+                                <span style="color: #C92A2A; font-weight: 600;">K.Đạt: @s.IneligibleBpCount</span>
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="ComponentGradeSheetListItemDto" Title="Trạng thái phê duyệt" Width="205px">
+                        <Template Context="s">
+                            <div>
+                                <span class="aset-badge @GetSheetStatusBadgeClass(s.ComponentStatus)">
+                                    @s.ComponentStatus.ToVietnamese()
+                                </span>
+                            </div>
+                            @if (s.ConfirmationVersion > 0)
+                            {
+                                <div style="font-size: 11.5px; color: #475569; margin-top: 3px;">
+                                    Xác nhận lần @s.ConfirmationVersion @(s.FacultyConfirmedAt.HasValue ? $"({s.FacultyConfirmedAt.Value.ToLocalTime():dd/MM/yyyy})" : "")
+                                </div>
+                            }
+                            @if (s.HasOpenCorrectionRequest && s.OpenCorrectionStatus.HasValue)
+                            {
+                                <div style="font-size: 11.5px; color: #7048E8; font-weight: 600; margin-top: 2px;">
+                                    Phiếu sửa: @s.OpenCorrectionStatus.Value.ToVietnamese()
+                                </div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="ComponentGradeSheetListItemDto" Title="Thao tác" Width="210px" TextAlign="TextAlign.Right">
+                        <Template Context="s">
+                            <div style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+                                <RadzenButton Text="@(s.CanCurrentUserEdit ? "Nhập / Sửa" : (s.CanCurrentUserConfirmFaculty ? "Kiểm tra & Duyệt" : "Xem chi tiết"))"
+                                              Icon="@(s.CanCurrentUserEdit ? "edit" : "visibility")"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="@(s.CanCurrentUserEdit || s.CanCurrentUserConfirmFaculty ? ButtonStyle.Primary : ButtonStyle.Secondary)"
+                                              Click="@(() => OpenSheetDetailAsync(s.Id))" />
+
+                                <RadzenButton Icon="table_view"
+                                              Title="Xuất tệp Excel (.xlsx)"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportSheetAsync(s.Id, ComponentGradeExportFormat.ExcelXlsx))" />
+
+                                <RadzenButton Icon="picture_as_pdf"
+                                              Title="Xuất tệp PDF"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportSheetAsync(s.Id, ComponentGradeExportFormat.Pdf))" />
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+    }
+    else
+    {
+        <!-- TAB 2: HÀNG ĐỢI PHIẾU YÊU CẦU SỬA ĐIỂM SAU XÁC NHẬN (3 BÊN: GIẢNG VIÊN -> KHOA -> PHÒNG QLĐT) -->
+        <div class="aset-card" style="margin-bottom: 18px;">
+            <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px;">
+                <div style="min-width: 260px;">
+                    <label class="aset-form-label">Trạng thái phiếu yêu cầu sửa điểm</label>
+                    <RadzenDropDown @bind-Value="_correctionStatusFilter"
+                                    Data="@_correctionStatusOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    AllowClear="true"
+                                    Placeholder="Tất cả trạng thái phiếu"
+                                    Change="@(_ => FetchCorrectionRequestsPageAsync(1, _pageSize))"
+                                    Style="width: 100%;" />
+                </div>
+
+                <div style="min-width: 260px; flex: 1;">
+                    <label class="aset-form-label">Tìm kiếm phiếu sửa điểm</label>
+                    <RadzenTextBox @bind-Value="_correctionSearchTerm"
+                                   Placeholder="Mã phiếu, môn học, giảng viên yêu cầu..."
+                                   Style="width: 100%;" />
+                </div>
+
+                <RadzenButton Text="Lọc danh sách phiếu"
+                              Icon="search"
+                              ButtonStyle="ButtonStyle.Secondary"
+                              Click="@(() => FetchCorrectionRequestsPageAsync(1, _pageSize))" />
+            </div>
+
+            @if (_correctionRequests.Count == 0)
+            {
+                <div style="padding: 24px; text-align: center; color: #64748B; font-size: 13.5px;">
+                    Không có phiếu yêu cầu sửa điểm sau xác nhận nào trong bộ lọc hiện tại.
+                </div>
+            }
+            else
+            {
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    @foreach (var req in _correctionRequests)
+                    {
+                        <div style="border: 1px solid #CBD5E1; border-radius: 8px; padding: 14px; background: #FFFFFF;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+                                <div>
+                                    <div style="font-weight: 700; font-size: 14.5px; color: var(--aset-navy-900);">
+                                        Phiếu @req.Code — @req.SubjectCode – @req.SubjectName (Lớp @req.ClassCode • @req.FacultyName)
+                                    </div>
+                                    <div style="font-size: 12.5px; color: #475569; margin-top: 2px;">
+                                        Người lập phiếu: <strong>@req.RequestedByFullName</strong> (@req.RequestedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+                                        • Lý do đề nghị: <strong>@req.RequestReason</strong>
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; gap: 8px; align-items: center;">
+                                    <span class="aset-badge @GetCorrectionStatusBadgeClass(req.Status)">
+                                        @req.Status.ToVietnamese()
+                                    </span>
+                                    <RadzenButton Text="Mở bảng điểm gốc"
+                                                  Icon="open_in_new"
+                                                  Size="ButtonSize.Small"
+                                                  ButtonStyle="ButtonStyle.Light"
+                                                  Click="@(() => OpenSheetFromRequestAsync(req.GradeSheetId))" />
+                                </div>
+                            </div>
+
+                            <!-- Danh sách học viên đề nghị mở khóa sửa điểm -->
+                            <div style="overflow-x: auto; margin-top: 8px; margin-bottom: 8px;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+                                    <thead>
+                                        <tr style="background: #F1F5F9; text-align: left;">
+                                            <th style="padding: 6px 8px; border: 1px solid #E2E8F0;">Mã HV</th>
+                                            <th style="padding: 6px 8px; border: 1px solid #E2E8F0;">Họ và tên học viên</th>
+                                            <th style="padding: 6px 8px; border: 1px solid #E2E8F0;">Điểm đã xác nhận hiện tại</th>
+                                            <th style="padding: 6px 8px; border: 1px solid #E2E8F0;">Điểm dự kiến đề xuất sửa</th>
+                                            <th style="padding: 6px 8px; border: 1px solid #E2E8F0;">Ghi chú dòng</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in req.Items)
+                                        {
+                                            <tr>
+                                                <td style="padding: 6px 8px; border: 1px solid #E2E8F0; font-weight: 600;">@item.StudentCode</td>
+                                                <td style="padding: 6px 8px; border: 1px solid #E2E8F0;">@item.StudentFullName</td>
+                                                <td style="padding: 6px 8px; border: 1px solid #E2E8F0;">
+                                                    KTTX: <strong>@FormatScore(item.CurrentRegularScore)</strong>
+                                                    @if (req.HasPractice)
+                                                    {
+                                                        <span> • TH: <strong>@FormatScore(item.CurrentPracticeScore)</strong></span>
+                                                    }
+                                                    <span> • GHP: <strong>@FormatScore(item.CurrentMidtermScore)</strong></span>
+                                                    <span> &rarr; BP: <strong>@FormatScore(item.CurrentRoundedBp)</strong></span>
+                                                </td>
+                                                <td style="padding: 6px 8px; border: 1px solid #E2E8F0; color: #1971C2;">
+                                                    KTTX: <strong>@FormatScore(item.ProposedRegularScore ?? item.CurrentRegularScore)</strong>
+                                                    @if (req.HasPractice)
+                                                    {
+                                                        <span> • TH: <strong>@FormatScore(item.ProposedPracticeScore ?? item.CurrentPracticeScore)</strong></span>
+                                                    }
+                                                    <span> • GHP: <strong>@FormatScore(item.ProposedMidtermScore ?? item.CurrentMidtermScore)</strong></span>
+                                                </td>
+                                                <td style="padding: 6px 8px; border: 1px solid #E2E8F0;">@(item.ItemReason ?? "—")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(req.FacultyReviewedByFullName))
+                            {
+                                <div style="font-size: 12px; color: #334155; margin-top: 4px;">
+                                    • <strong>Ý kiến Khoa:</strong> @req.FacultyReviewedByFullName (@req.FacultyReviewedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")) — @(req.FacultyReviewNote ?? "Đồng ý chuyển Phòng QLĐT")
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(req.QldtProcessedByFullName))
+                            {
+                                <div style="font-size: 12px; color: #334155; margin-top: 4px;">
+                                    • <strong>Quyết định Phòng QLĐT:</strong> @req.QldtProcessedByFullName (@req.QldtProcessedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")) — @req.QldtDecisionNote
+                                </div>
+                            }
+
+                            @if (req.CanCurrentUserReviewByFaculty || req.CanCurrentUserProcessByQldt)
+                            {
+                                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #CBD5E1; display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
+                                    <div style="flex: 1; min-width: 260px;">
+                                        <label class="aset-form-label">
+                                            @(req.CanCurrentUserProcessByQldt
+                                                ? "Lý do quyết định mở khóa / từ chối của Phòng QLĐT (bắt buộc)"
+                                                : "Ý kiến xem xét của Khoa (bắt buộc nếu từ chối)")
+                                        </label>
+                                        <RadzenTextBox Value="@GetRequestDecisionInput(req.Id)"
+                                                       ValueChanged="@(v => SetRequestDecisionInput(req.Id, v))"
+                                                       Placeholder="Nhập rõ lý do hoặc ý kiến phê duyệt..."
+                                                       Style="width: 100%;" />
+                                    </div>
+
+                                    @if (req.CanCurrentUserReviewByFaculty)
+                                    {
+                                        <RadzenButton Text="Khoa đồng ý chuyển Phòng QLĐT"
+                                                      Icon="check_circle"
+                                                      Size="ButtonSize.Small"
+                                                      ButtonStyle="ButtonStyle.Success"
+                                                      Disabled="@_isBusy"
+                                                      Click="@(() => ReviewCorrectionByFacultyAsync(req.Id, req.GradeSheetId, true))" />
+                                        <RadzenButton Text="Khoa từ chối phiếu"
+                                                      Icon="cancel"
+                                                      Size="ButtonSize.Small"
+                                                      ButtonStyle="ButtonStyle.Danger"
+                                                      Disabled="@_isBusy"
+                                                      Click="@(() => ReviewCorrectionByFacultyAsync(req.Id, req.GradeSheetId, false))" />
+                                    }
+
+                                    @if (req.CanCurrentUserProcessByQldt)
+                                    {
+                                        <RadzenButton Text="@($"Phòng QLĐT mở khóa {req.Items.Count} học viên trong phiếu")"
+                                                      Icon="lock_open"
+                                                      Size="ButtonSize.Small"
+                                                      ButtonStyle="ButtonStyle.Primary"
+                                                      Disabled="@_isBusy"
+                                                      Click="@(() => ProcessCorrectionByQldtAsync(req.Id, req.GradeSheetId, true))" />
+                                        <RadzenButton Text="Từ chối mở khóa"
+                                                      Icon="block"
+                                                      Size="ButtonSize.Small"
+                                                      ButtonStyle="ButtonStyle.Danger"
+                                                      Disabled="@_isBusy"
+                                                      Click="@(() => ProcessCorrectionByQldtAsync(req.Id, req.GradeSheetId, false))" />
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <!-- =========================================================================
+         4. KHÔNG GIAN LÀM VIỆC CHI TIẾT BẢNG ĐIỂM THÀNH PHẦN (_selectedDetail)
+         ========================================================================= -->
+    @if (_selectedDetail is not null)
+    {
+        <div class="aset-card" style="border: 2px solid var(--aset-navy-700); margin-bottom: 24px;">
+            <!-- Header hành chính bảng điểm -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid #E2E8F0; margin-bottom: 14px;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <h2 style="margin: 0; font-size: 18px; color: var(--aset-navy-900);">
+                            @_selectedDetail.SubjectCode – @_selectedDetail.SubjectName
+                        </h2>
+                        <span class="aset-badge @GetSheetStatusBadgeClass(_selectedDetail.ComponentStatus)">
+                            @_selectedDetail.ComponentStatus.ToVietnamese()
+                        </span>
+                        @if (_selectedDetail.ConfirmationVersion > 0)
+                        {
+                            <span class="aset-badge aset-badge-neutral">Phiên bản xác nhận #@_selectedDetail.ConfirmationVersion</span>
+                        }
+                    </div>
+                    <div style="font-size: 13px; color: #334155; margin-top: 6px;">
+                        Mã bảng điểm: <strong>@_selectedDetail.Code</strong>
+                        • Lớp học phần: <strong>@_selectedDetail.CourseOfferingCode</strong>
+                        • Lớp: <strong>@_selectedDetail.ClassCode – @_selectedDetail.ClassName (@_selectedDetail.ClassType.ToVietnamese())</strong>
+                        • Khoa: <strong>@_selectedDetail.FacultyName</strong>
+                        • Học kỳ: <strong>@_selectedDetail.SemesterCode (@_selectedDetail.AcademicYearName)</strong>
+                    </div>
+                    <div style="font-size: 12.5px; color: #475569; margin-top: 4px;">
+                        Giảng viên chính: <strong>@_selectedDetail.MainLecturerName</strong>
+                        @if (_selectedDetail.SupportingLecturerNames.Count > 0)
+                        {
+                            <span> • Giảng viên hỗ trợ: <strong>@string.Join(", ", _selectedDetail.SupportingLecturerNames)</strong></span>
+                        }
+                        • Công thức tính BP:
+                        <strong style="color: #0B7285;">
+                            @(_selectedDetail.HasPractice
+                                ? "Có Thực hành: BP = Làm tròn bậc 0,5 của (KTTX + TH + 2×GHP) / 4"
+                                : "Không Thực hành: BP = Làm tròn bậc 0,5 của (KTTX + 2×GHP) / 3")
+                        </strong>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <RadzenButton Text="Xuất Excel (.xlsx)"
+                                  Icon="table_view"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Disabled="@_isBusy"
+                                  Click="@(() => ExportSheetAsync(_selectedDetail.Id, ComponentGradeExportFormat.ExcelXlsx))" />
+                    <RadzenButton Text="Xuất PDF"
+                                  Icon="picture_as_pdf"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Disabled="@_isBusy"
+                                  Click="@(() => ExportSheetAsync(_selectedDetail.Id, ComponentGradeExportFormat.Pdf))" />
+                    <RadzenButton Text="Đóng"
+                                  Icon="close"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Click="@CloseDetailWorkspace" />
+                </div>
+            </div>
+
+            <!-- Cảnh báo khi Khoa trả lại hoặc khi Phòng QLĐT mở khóa có chọn lọc -->
+            @if (_selectedDetail.ComponentStatus == ComponentGradeSheetStatus.FacultyReturned && !string.IsNullOrWhiteSpace(_selectedDetail.ReturnReason))
+            {
+                <div style="background: #FFF4E6; border: 1px solid #FFD8A8; border-left: 4px solid #E67700; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: #7C2D12;">
+                    <strong>Khoa yêu cầu chỉnh sửa lại (@_selectedDetail.LastReturnedByFullName – @_selectedDetail.LastReturnedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")):</strong>
+                    @_selectedDetail.ReturnReason
+                </div>
+            }
+
+            @if (_selectedDetail.ComponentStatus == ComponentGradeSheetStatus.PartiallyReopenedForCorrection)
+            {
+                <div style="background: #E7F5FF; border: 1px solid #A5D8FF; border-left: 4px solid #1971C2; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: #1864AB;">
+                    <strong>Chế độ mở khóa sửa điểm có chọn lọc theo phiếu đã duyệt:</strong>
+                    Chỉ những học viên có tên trong phiếu yêu cầu sửa điểm được mở ô nhập để Giảng viên điều chỉnh; tất cả học viên còn lại vẫn giữ nguyên trạng thái đã được Khoa xác nhận và không bị ảnh hưởng. Sau khi lưu điểm mới, Giảng viên bấm gửi lại để Khoa xác nhận hoàn tất.
+                </div>
+            }
+
+            @if (_selectedDetail.ComponentStatus == ComponentGradeSheetStatus.FacultyConfirmed && _selectedDetail.FacultyConfirmedAt.HasValue)
+            {
+                <div style="background: #EBFBEE; border: 1px solid #B2F2BB; border-left: 4px solid #2B8A3E; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: #1B4332; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <div>
+                        <strong>Bảng điểm đã được Khoa xác nhận chính thức:</strong>
+                        Người xác nhận: <strong>@_selectedDetail.FacultyConfirmedByFullName</strong> lúc @_selectedDetail.FacultyConfirmedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm").
+                        Điểm BP của @_selectedDetail.CompletedBpCount học viên đã được đồng bộ trực tiếp sang phân hệ Xét tư cách dự thi và cổng tra cứu cá nhân Học viên.
+                        @if (!string.IsNullOrWhiteSpace(_selectedDetail.FacultyConfirmationNote))
+                        {
+                            <span> • Ý kiến Khoa: <em>@_selectedDetail.FacultyConfirmationNote</em></span>
+                        }
+                    </div>
+
+                    @if (_selectedDetail.CanCurrentUserRequestCorrection)
+                    {
+                        <RadzenButton Text="@(_showCorrectionBuilder ? "Ẩn biểu mẫu lập phiếu sửa điểm" : "Lập phiếu yêu cầu sửa điểm")"
+                                      Icon="lock_reset"
+                                      Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Warning"
+                                      Click="@ToggleCorrectionBuilder" />
+                    }
+                </div>
+            }
+
+            <!-- Biểu mẫu Giảng viên lập phiếu yêu cầu sửa điểm sau khi Khoa đã xác nhận (FR-GR-005, DEC-ADR-020 #1) -->
+            @if (_showCorrectionBuilder && _selectedDetail.CanCurrentUserRequestCorrection)
+            {
+                <div style="background: #FFF9DB; border: 1px solid #FFE066; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+                    <h3 style="margin: 0 0 8px 0; font-size: 15px; color: #5C3C00;">
+                        Lập Phiếu Yêu cầu Mở khóa Sửa điểm Thành phần (Quy trình kiểm soát 3 bên: Giảng viên &rarr; Khoa &rarr; Phòng QLĐT)
+                    </h3>
+                    <div style="font-size: 12.5px; color: #664D03; margin-bottom: 10px;">
+                        Tích chọn đúng những học viên cần sửa điểm, nhập điểm đề xuất theo bậc 0,5 và nêu rõ lý do. Khi Phòng QLĐT duyệt mở khóa, chỉ các học viên được tích chọn dưới đây mới mở khóa để sửa điểm.
+                    </div>
+
+                    <div style="margin-bottom: 10px;">
+                        <label class="aset-form-label" style="font-weight: 600;">Lý do yêu cầu sửa điểm (bắt buộc)</label>
+                        <RadzenTextBox @bind-Value="_newCorrectionReason"
+                                       Placeholder="Ví dụ: Cập nhật lại điểm bài kiểm tra giữa học phần chấm phúc tra tại bộ môn..."
+                                       Style="width: 100%;" />
+                    </div>
+
+                    <div style="max-height: 280px; overflow-y: auto; border: 1px solid #E2E8F0; background: #FFFFFF; border-radius: 6px; margin-bottom: 10px;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+                            <thead>
+                                <tr style="background: #F1F5F9; position: sticky; top: 0;">
+                                    <th style="padding: 6px 8px; border-bottom: 1px solid #CBD5E1; width: 65px; text-align: center;">Chọn</th>
+                                    <th style="padding: 6px 8px; border-bottom: 1px solid #CBD5E1;">Mã HV &amp; Họ tên</th>
+                                    <th style="padding: 6px 8px; border-bottom: 1px solid #CBD5E1;">Điểm hiện tại</th>
+                                    <th style="padding: 6px 8px; border-bottom: 1px solid #CBD5E1; width: 110px;">KTTX đề xuất</th>
+                                    @if (_selectedDetail.HasPractice)
+                                    {
+                                        <th style="padding: 6px 8px; border-bottom: 1px solid #CBD5E1; width: 110px;">TH đề xuất</th>
+                                    }
+                                    <th style="padding: 6px 8px; border-bottom: 1px solid #CBD5E1; width: 110px;">GHP đề xuất</th>
+                                    <th style="padding: 6px 8px; border-bottom: 1px solid #CBD5E1;">Ghi chú riêng</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var draft in _correctionBuilderItems)
+                                {
+                                    <tr style="background: @(draft.IsSelected ? "#EFF6FF" : "#FFFFFF");">
+                                        <td style="padding: 6px 8px; border-bottom: 1px solid #F1F5F9; text-align: center;">
+                                            <RadzenCheckBox @bind-Value="draft.IsSelected" TValue="bool" />
+                                        </td>
+                                        <td style="padding: 6px 8px; border-bottom: 1px solid #F1F5F9;">
+                                            <strong>@draft.StudentCode</strong> – @draft.StudentFullName
+                                        </td>
+                                        <td style="padding: 6px 8px; border-bottom: 1px solid #F1F5F9; color: #475569;">
+                                            KTTX: @FormatScore(draft.CurrentKttx)
+                                            @if (_selectedDetail.HasPractice)
+                                            {
+                                                <span> • TH: @FormatScore(draft.CurrentTh)</span>
+                                            }
+                                            <span> • GHP: @FormatScore(draft.CurrentGhp) (BP: <strong>@FormatScore(draft.CurrentBp)</strong>)</span>
+                                        </td>
+                                        <td style="padding: 6px 8px; border-bottom: 1px solid #F1F5F9;">
+                                            <RadzenNumeric TValue="decimal?" @bind-Value="draft.ProposedKttx" Min="0" Max="10" Step="0.5" Format="0.0" ShowUpDown="false" Disabled="@(!draft.IsSelected)" Style="width: 90px;" />
+                                        </td>
+                                        @if (_selectedDetail.HasPractice)
+                                        {
+                                            <td style="padding: 6px 8px; border-bottom: 1px solid #F1F5F9;">
+                                                <RadzenNumeric TValue="decimal?" @bind-Value="draft.ProposedTh" Min="0" Max="10" Step="0.5" Format="0.0" ShowUpDown="false" Disabled="@(!draft.IsSelected)" Style="width: 90px;" />
+                                            </td>
+                                        }
+                                        <td style="padding: 6px 8px; border-bottom: 1px solid #F1F5F9;">
+                                            <RadzenNumeric TValue="decimal?" @bind-Value="draft.ProposedGhp" Min="0" Max="10" Step="0.5" Format="0.0" ShowUpDown="false" Disabled="@(!draft.IsSelected)" Style="width: 90px;" />
+                                        </td>
+                                        <td style="padding: 6px 8px; border-bottom: 1px solid #F1F5F9;">
+                                            <RadzenTextBox @bind-Value="draft.ItemReason" Disabled="@(!draft.IsSelected)" Placeholder="Chi tiết..." Style="width: 100%;" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                        <RadzenButton Text="Hủy"
+                                      ButtonStyle="ButtonStyle.Light"
+                                      Size="ButtonSize.Small"
+                                      Click="@ToggleCorrectionBuilder" />
+                        <RadzenButton Text="@($"Gửi phiếu yêu cầu sửa điểm ({_correctionBuilderItems.Count(x => x.IsSelected)} học viên)")"
+                                      Icon="send"
+                                      ButtonStyle="ButtonStyle.Primary"
+                                      Size="ButtonSize.Small"
+                                      Disabled="@(_isBusy || !_correctionBuilderItems.Any(x => x.IsSelected))"
+                                      Click="@SubmitNewCorrectionRequestAsync" />
+                    </div>
+                </div>
+            }
+
+            <!-- Thanh công cụ Nhập điểm trực tiếp & Tải mẫu / Nhập Excel cho Giảng viên -->
+            @if (_selectedDetail.CanCurrentUserEditScores)
+            {
+                <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 260px;">
+                            <label class="aset-form-label">
+                                Lý do / Ghi chú đợt cập nhật điểm (ghi vào lịch sử thay đổi điểm)
+                            </label>
+                            <RadzenTextBox @bind-Value="_saveChangeReasonInput"
+                                           Placeholder="Ví dụ: Nhập điểm thành phần đợt 1 / Điều chỉnh điểm theo phiếu đã mở khóa..."
+                                           Style="width: 100%;" />
+                        </div>
+
+                        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                            <RadzenButton Text="Tải tệp mẫu Excel (.xlsx)"
+                                          Icon="download"
+                                          Size="ButtonSize.Small"
+                                          ButtonStyle="ButtonStyle.Light"
+                                          Disabled="@_isBusy"
+                                          Click="@(() => DownloadExcelTemplateAsync(_selectedDetail.Id))" />
+
+                            <label style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 4px; background: #E7F5FF; color: #1864AB; border: 1px solid #74C0FC; font-size: 13px; font-weight: 600; cursor: pointer;">
+                                <span class="rz-button-icon-left rzi">upload_file</span>
+                                <span>Nhập điểm từ Excel (.xlsx)</span>
+                                <InputFile OnChange="@OnExcelFileSelectedAsync" accept=".xlsx" style="display: none;" />
+                            </label>
+
+                            <RadzenButton Text="@(DirtyEditRowsCount > 0 ? $"Lưu bảng điểm ({DirtyEditRowsCount} dòng thay đổi)" : "Lưu bảng điểm")"
+                                          Icon="save"
+                                          Size="ButtonSize.Small"
+                                          ButtonStyle="ButtonStyle.Primary"
+                                          Disabled="@_isBusy"
+                                          Click="@SaveScoreEditsAsync" />
+                        </div>
+                    </div>
+
+                    <div style="font-size: 12px; color: #475569; margin-top: 8px;">
+                        <strong>Quy tắc nhập điểm:</strong> Tất cả cột điểm thành phần chỉ nhận giá trị từ <strong>0,0 đến 10,0</strong> và phải chia hết cho <strong>0,5</strong>
+                        (0,0; 0,5; 1,0 ... 10,0). Học viên chưa có điểm hãy để trống ô (hệ thống giữ nguyên trạng thái chưa có điểm, tuyệt đối không tự điền 0).
+                    </div>
+                </div>
+            }
+
+            <!-- Bộ lọc nhanh danh sách học viên trong bảng điểm -->
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <RadzenTextBox @bind-Value="_detailStudentSearch"
+                                   Placeholder="Tìm mã học viên, họ tên, lớp..."
+                                   Style="width: 250px;" />
+
+                    <RadzenDropDown @bind-Value="_detailRowFilterMode"
+                                    Data="@_detailRowFilterOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    Style="width: 240px;" />
+                </div>
+
+                <div style="font-size: 13px; color: #334155;">
+                    Tổng quân số: <strong>@_selectedDetail.TotalStudentsCount</strong> HV •
+                    Đã đủ điểm BP: <strong>@PreviewCompletedBpCount / @_selectedDetail.TotalStudentsCount</strong> •
+                    <span style="color: #2B8A3E; font-weight: 600;">Đạt BP (&ge; 5,0): @PreviewEligibleBpCount</span> •
+                    <span style="color: #C92A2A; font-weight: 600;">Chưa đạt (&lt; 5,0): @PreviewIneligibleBpCount</span>
+                </div>
+            </div>
+
+            <!-- Bảng điểm học viên (Hỗ trợ nhập trực tiếp hoặc chỉ đọc theo đúng thẩm quyền từng dòng) -->
+            <RadzenDataGrid Data="@FilteredDetailRows"
+                            TItem="EditableGradeEntryRowModel"
+                            AllowSorting="true"
+                            EmptyText="Không có học viên nào khớp với điều kiện tìm kiếm.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="EditableGradeEntryRowModel" Property="RosterOrderNumber" Title="STT" Width="62px" TextAlign="TextAlign.Center" />
+
+                    <RadzenDataGridColumn TItem="EditableGradeEntryRowModel" Title="Học viên" MinWidth="220px">
+                        <Template Context="r">
+                            <div style="font-weight: 700; color: var(--aset-navy-900);">@r.StudentCode – @r.StudentFullName</div>
+                            <div style="font-size: 12px; color: #64748B;">
+                                Lớp: @r.SnapshotClassCode
+                                @if (!r.IsActiveInRoster)
+                                {
+                                    <span class="aset-badge aset-badge-neutral" style="margin-left: 6px;">Đã rút khỏi lớp HP</span>
+                                }
+                                else if (r.IsUnlockedForCorrection)
+                                {
+                                    <span class="aset-badge aset-badge-info" style="margin-left: 6px;">Mở khóa sửa theo phiếu</span>
+                                }
+                                else if (_selectedDetail.ComponentStatus == ComponentGradeSheetStatus.PartiallyReopenedForCorrection && r.IsFacultyConfirmed)
+                                {
+                                    <span class="aset-badge aset-badge-neutral" style="margin-left: 6px;">Giữ nguyên xác nhận Khoa</span>
+                                }
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="EditableGradeEntryRowModel" Title="Điểm KTTX" Width="125px" TextAlign="TextAlign.Center">
+                        <Template Context="r">
+                            @if (r.CanEditRow)
+                            {
+                                <RadzenNumeric TValue="decimal?"
+                                               @bind-Value="r.RegularScore"
+                                               Min="0"
+                                               Max="10"
+                                               Step="0.5"
+                                               Format="0.0"
+                                               ShowUpDown="false"
+                                               Placeholder="—"
+                                               Style="width: 92px; text-align: center;" />
+                                @if (r.RegularScore.HasValue && !IsValidHalfStep(r.RegularScore.Value))
+                                {
+                                    <div style="color: #C92A2A; font-size: 11px;">Chỉ bậc 0,5</div>
+                                }
+                            }
+                            else
+                            {
+                                <strong>@FormatScore(r.RegularScore)</strong>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    @if (_selectedDetail.HasPractice)
+                    {
+                        <RadzenDataGridColumn TItem="EditableGradeEntryRowModel" Title="Thực hành (TH)" Width="130px" TextAlign="TextAlign.Center">
+                            <Template Context="r">
+                                @if (r.CanEditRow)
+                                {
+                                    <RadzenNumeric TValue="decimal?"
+                                                   @bind-Value="r.PracticeScore"
+                                                   Min="0"
+                                                   Max="10"
+                                                   Step="0.5"
+                                                   Format="0.0"
+                                                   ShowUpDown="false"
+                                                   Placeholder="—"
+                                                   Style="width: 92px; text-align: center;" />
+                                    @if (r.PracticeScore.HasValue && !IsValidHalfStep(r.PracticeScore.Value))
+                                    {
+                                        <div style="color: #C92A2A; font-size: 11px;">Chỉ bậc 0,5</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <strong>@FormatScore(r.PracticeScore)</strong>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    }
+
+                    <RadzenDataGridColumn TItem="EditableGradeEntryRowModel" Title="Giữa HP (GHP)" Width="130px" TextAlign="TextAlign.Center">
+                        <Template Context="r">
+                            @if (r.CanEditRow)
+                            {
+                                <RadzenNumeric TValue="decimal?"
+                                               @bind-Value="r.MidtermScore"
+                                               Min="0"
+                                               Max="10"
+                                               Step="0.5"
+                                               Format="0.0"
+                                               ShowUpDown="false"
+                                               Placeholder="—"
+                                               Style="width: 92px; text-align: center;" />
+                                @if (r.MidtermScore.HasValue && !IsValidHalfStep(r.MidtermScore.Value))
+                                {
+                                    <div style="color: #C92A2A; font-size: 11px;">Chỉ bậc 0,5</div>
+                                }
+                            }
+                            else
+                            {
+                                <strong>@FormatScore(r.MidtermScore)</strong>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="EditableGradeEntryRowModel" Title="Điểm BP (Tự tính)" Width="145px" TextAlign="TextAlign.Center">
+                        <Template Context="r">
+                            @{
+                                var previewBp = r.ComputePreviewBp(_selectedDetail.HasPractice);
+                            }
+                            @if (previewBp.HasValue)
+                            {
+                                <span style="font-size: 14.5px; font-weight: 700; color: @(previewBp.Value >= 5.0m ? "#2B8A3E" : "#C92A2A");">
+                                    @FormatScore(previewBp)
+                                </span>
+                                <div style="font-size: 11px; color: @(previewBp.Value >= 5.0m ? "#2B8A3E" : "#C92A2A");">
+                                    @(previewBp.Value >= 5.0m ? "Đạt (>= 5,0)" : "Chưa đạt (< 5,0)")
+                                </div>
+                            }
+                            else
+                            {
+                                <span style="font-size: 12px; color: #94A3B8;">Chưa đủ cột điểm</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+
+                    <RadzenDataGridColumn TItem="EditableGradeEntryRowModel" Title="Ghi chú &amp; Cập nhật cuối" MinWidth="210px">
+                        <Template Context="r">
+                            @if (r.CanEditRow)
+                            {
+                                <RadzenTextBox @bind-Value="r.EntryNote"
+                                               Placeholder="Ghi chú (nếu có)..."
+                                               Style="width: 100%;" />
+                            }
+                            else if (!string.IsNullOrWhiteSpace(r.EntryNote))
+                            {
+                                <div style="font-size: 12.5px;">@r.EntryNote</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(r.LastEnteredByFullName))
+                            {
+                                <div style="font-size: 11px; color: #64748B; margin-top: 2px;">
+                                    @r.LastEnteredByFullName (@r.LastEnteredAt?.ToLocalTime().ToString("dd/MM HH:mm"))
+                                </div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+
+            <!-- Khu vực Giảng viên gửi bảng điểm lên Khoa kiểm tra & xác nhận -->
+            @if (_selectedDetail.CanCurrentUserSubmitToFaculty || _selectedDetail.CanCurrentUserEditScores)
+            {
+                <div style="margin-top: 16px; padding: 14px; border-radius: 8px; background: #F1F5F9; border: 1px solid #CBD5E1;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 280px;">
+                            <div style="font-weight: 700; color: var(--aset-navy-900); margin-bottom: 4px;">
+                                Gửi Bảng điểm thành phần lên Khoa chuyên môn kiểm tra &amp; xác nhận
+                            </div>
+                            @if (IncompleteActiveStudentsCount > 0)
+                            {
+                                <div style="font-size: 12.5px; color: #C92A2A; margin-bottom: 6px;">
+                                    Hiện còn <strong>@IncompleteActiveStudentsCount / @_selectedDetail.TotalStudentsCount</strong> học viên chưa nhập đủ các cột điểm bắt buộc. Vui lòng nhập đủ điểm trước khi gửi Khoa xác nhận.
+                                </div>
+                            }
+                            else
+                            {
+                                <div style="font-size: 12.5px; color: #2B8A3E; margin-bottom: 6px;">
+                                    Tất cả học viên đang theo học đã có đủ điểm thành phần và tính xong BP. Sẵn sàng gửi Khoa xác nhận!
+                                </div>
+                            }
+                            <RadzenTextBox @bind-Value="_submissionNoteInput"
+                                           Placeholder="Ghi chú gửi Khoa chuyên môn (không bắt buộc)..."
+                                           Style="width: 100%;" />
+                        </div>
+
+                        <div>
+                            <RadzenButton Text="Lưu &amp; Gửi Khoa xác nhận"
+                                          Icon="send"
+                                          ButtonStyle="ButtonStyle.Success"
+                                          Disabled="@(_isBusy || IncompleteActiveStudentsCount > 0)"
+                                          Click="@SaveAndSubmitToFacultyAsync" />
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Khu vực Khoa chuyên môn Xác nhận hoặc Trả lại bảng điểm -->
+            @if (_selectedDetail.CanCurrentUserConfirmOrReturnFaculty)
+            {
+                <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px;">
+                    <div style="padding: 14px; border-radius: 8px; background: #EBFBEE; border: 1px solid #8CE99A;">
+                        <div style="font-weight: 700; color: #1B4332; margin-bottom: 6px;">
+                            Phê duyệt Xác nhận Chính thức của Khoa chuyên môn
+                        </div>
+                        <div style="font-size: 12.5px; color: #2D6A4F; margin-bottom: 8px;">
+                            Sau khi Khoa xác nhận, bảng điểm sẽ được khóa chỉnh sửa tự do; điểm bộ phận (BP) được chuyển chính thức sang Xét tư cách dự thi và hiển thị cho từng Học viên tra cứu.
+                        </div>
+                        <RadzenTextBox @bind-Value="_facultyConfirmNoteInput"
+                                       Placeholder="Ý kiến xác nhận của Khoa (không bắt buộc)..."
+                                       Style="width: 100%; margin-bottom: 10px;" />
+                        <RadzenButton Text="Khoa xác nhận chính thức bảng điểm"
+                                      Icon="verified"
+                                      ButtonStyle="ButtonStyle.Success"
+                                      Disabled="@_isBusy"
+                                      Click="@ConfirmByFacultyAsync" />
+                    </div>
+
+                    <div style="padding: 14px; border-radius: 8px; background: #FFF5F5; border: 1px solid #FFA8A8;">
+                        <div style="font-weight: 700; color: #7F1D1D; margin-bottom: 6px;">
+                            Trả lại Bảng điểm để Giảng viên kiểm tra, chỉnh sửa
+                        </div>
+                        <div style="font-size: 12.5px; color: #991B1B; margin-bottom: 8px;">
+                            Nếu phát hiện nghi vấn hoặc sai lệch điểm thành phần, Khoa nhập rõ lý do dưới đây để trả lại cho Giảng viên rà soát.
+                        </div>
+                        <RadzenTextBox @bind-Value="_facultyReturnReasonInput"
+                                       Placeholder="Nhập rõ lý do trả lại cho Giảng viên (bắt buộc)..."
+                                       Style="width: 100%; margin-bottom: 10px;" />
+                        <RadzenButton Text="Trả lại Giảng viên chỉnh sửa"
+                                      Icon="assignment_return"
+                                      ButtonStyle="ButtonStyle.Danger"
+                                      Disabled="@_isBusy"
+                                      Click="@ReturnByFacultyAsync" />
+                    </div>
+                </div>
+            }
+
+            <!-- Danh sách Phiếu yêu cầu sửa điểm gắn với bảng điểm này -->
+            @if (_selectedDetail.CorrectionRequests.Count > 0)
+            {
+                <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
+                    <h3 style="font-size: 15px; color: var(--aset-navy-900); margin: 0 0 10px 0;">
+                        Hồ sơ Phiếu yêu cầu sửa điểm sau xác nhận của bảng điểm này (@_selectedDetail.CorrectionRequests.Count phiếu)
+                    </h3>
+
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        @foreach (var req in _selectedDetail.CorrectionRequests)
+                        {
+                            <div style="border: 1px solid #CBD5E1; border-radius: 6px; padding: 12px; background: #F8FAFC;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                    <div style="font-weight: 700; font-size: 13.5px;">
+                                        @req.Code • Người gửi: @req.RequestedByFullName (@req.RequestedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")) • @req.Items.Count học viên
+                                    </div>
+                                    <span class="aset-badge @GetCorrectionStatusBadgeClass(req.Status)">@req.Status.ToVietnamese()</span>
+                                </div>
+                                <div style="font-size: 12.5px; color: #334155; margin-top: 4px;">
+                                    Lý do yêu cầu: <strong>@req.RequestReason</strong>
+                                    • Học viên trong phiếu: <strong>@string.Join(", ", req.Items.Select(i => $"{i.StudentCode} ({i.StudentFullName})"))</strong>
+                                </div>
+
+                                @if (req.CanCurrentUserReviewByFaculty || req.CanCurrentUserProcessByQldt)
+                                {
+                                    <div style="margin-top: 8px; display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+                                        <div style="flex: 1; min-width: 240px;">
+                                            <RadzenTextBox Value="@GetRequestDecisionInput(req.Id)"
+                                                           ValueChanged="@(v => SetRequestDecisionInput(req.Id, v))"
+                                                           Placeholder="@(req.CanCurrentUserProcessByQldt ? "Nhập lý do mở khóa / từ chối của Phòng QLĐT (bắt buộc)..." : "Nhập ý kiến xem xét của Khoa...")"
+                                                           Style="width: 100%;" />
+                                        </div>
+
+                                        @if (req.CanCurrentUserReviewByFaculty)
+                                        {
+                                            <RadzenButton Text="Khoa đồng ý chuyển QLĐT"
+                                                          Icon="check_circle"
+                                                          Size="ButtonSize.Small"
+                                                          ButtonStyle="ButtonStyle.Success"
+                                                          Disabled="@_isBusy"
+                                                          Click="@(() => ReviewCorrectionByFacultyAsync(req.Id, _selectedDetail.Id, true))" />
+                                            <RadzenButton Text="Khoa từ chối"
+                                                          Icon="cancel"
+                                                          Size="ButtonSize.Small"
+                                                          ButtonStyle="ButtonStyle.Danger"
+                                                          Disabled="@_isBusy"
+                                                          Click="@(() => ReviewCorrectionByFacultyAsync(req.Id, _selectedDetail.Id, false))" />
+                                        }
+
+                                        @if (req.CanCurrentUserProcessByQldt)
+                                        {
+                                            <RadzenButton Text="@($"Phòng QLĐT mở khóa {req.Items.Count} HV trong phiếu")"
+                                                          Icon="lock_open"
+                                                          Size="ButtonSize.Small"
+                                                          ButtonStyle="ButtonStyle.Primary"
+                                                          Disabled="@_isBusy"
+                                                          Click="@(() => ProcessCorrectionByQldtAsync(req.Id, _selectedDetail.Id, true))" />
+                                            <RadzenButton Text="Từ chối mở khóa"
+                                                          Icon="block"
+                                                          Size="ButtonSize.Small"
+                                                          ButtonStyle="ButtonStyle.Danger"
+                                                          Disabled="@_isBusy"
+                                                          Click="@(() => ProcessCorrectionByQldtAsync(req.Id, _selectedDetail.Id, false))" />
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <!-- Nhật ký Lịch sử Thay đổi Điểm bất biến (FR-GR-006) -->
+            <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
+                <h3 style="font-size: 15px; color: var(--aset-navy-900); margin: 0 0 10px 0;">
+                    Nhật ký Lịch sử Nhập &amp; Thay đổi Điểm thành phần (@_selectedDetail.ChangeHistories.Count bản ghi kiểm toán)
+                </h3>
+
+                <RadzenDataGrid Data="@_selectedDetail.ChangeHistories"
+                                TItem="GradeChangeHistoryItemDto"
+                                AllowPaging="true"
+                                PageSize="8"
+                                EmptyText="Chưa có lịch sử thay đổi điểm nào được ghi nhận trên bảng điểm này.">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="GradeChangeHistoryItemDto" Title="Thời điểm" Width="145px">
+                            <Template Context="h">
+                                <span style="font-size: 12.5px;">@h.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="GradeChangeHistoryItemDto" Title="Học viên" Width="210px">
+                            <Template Context="h">
+                                <strong>@h.StudentCode</strong> – @h.StudentFullName
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="GradeChangeHistoryItemDto" Title="Cột điểm" Width="215px">
+                            <Template Context="h">
+                                <span>@h.ComponentType.ToVietnamese()</span>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="GradeChangeHistoryItemDto" Title="Điểm cũ &rarr; Điểm mới" Width="155px" TextAlign="TextAlign.Center">
+                            <Template Context="h">
+                                <span style="color: #64748B;">@FormatScore(h.OldScore)</span>
+                                <span> &rarr; </span>
+                                <strong style="color: var(--aset-navy-900);">@FormatScore(h.NewScore)</strong>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="GradeChangeHistoryItemDto" Property="ChangedByFullName" Title="Người thực hiện" Width="180px" />
+                        <RadzenDataGridColumn TItem="GradeChangeHistoryItemDto" Property="Reason" Title="Lý do / Nguồn cập nhật" MinWidth="220px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private sealed class EditableGradeEntryRowModel
+    {
+        public Guid EntryId { get; init; }
+        public int RosterOrderNumber { get; init; }
+        public string StudentCode { get; init; } = string.Empty;
+        public string StudentFullName { get; init; } = string.Empty;
+        public string SnapshotClassCode { get; init; } = string.Empty;
+        public bool IsActiveInRoster { get; init; }
+        public bool IsFacultyConfirmed { get; init; }
+        public bool IsUnlockedForCorrection { get; init; }
+        public bool CanEditRow { get; init; }
+        public string? LastEnteredByFullName { get; init; }
+        public DateTimeOffset? LastEnteredAt { get; init; }
+
+        public decimal? OriginalRegularScore { get; private set; }
+        public decimal? OriginalPracticeScore { get; private set; }
+        public decimal? OriginalMidtermScore { get; private set; }
+        public string? OriginalEntryNote { get; private set; }
+
+        public decimal? RegularScore { get; set; }
+        public decimal? PracticeScore { get; set; }
+        public decimal? MidtermScore { get; set; }
+        public string? EntryNote { get; set; }
+
+        public bool IsDirty =>
+            RegularScore != OriginalRegularScore
+            || PracticeScore != OriginalPracticeScore
+            || MidtermScore != OriginalMidtermScore
+            || (EntryNote ?? string.Empty).Trim() != (OriginalEntryNote ?? string.Empty).Trim();
+
+        public static EditableGradeEntryRowModel FromDto(ComponentGradeEntryDto dto) => new()
+        {
+            EntryId = dto.Id,
+            RosterOrderNumber = dto.RosterOrderNumber,
+            StudentCode = dto.StudentCode,
+            StudentFullName = dto.StudentFullName,
+            SnapshotClassCode = dto.SnapshotClassCode,
+            IsActiveInRoster = dto.IsActiveInRoster,
+            IsFacultyConfirmed = dto.IsFacultyConfirmed,
+            IsUnlockedForCorrection = dto.IsUnlockedForCorrection,
+            CanEditRow = dto.CanCurrentUserEditRow,
+            LastEnteredByFullName = dto.LastEnteredByFullName,
+            LastEnteredAt = dto.LastEnteredAt,
+            OriginalRegularScore = dto.RegularScore,
+            OriginalPracticeScore = dto.PracticeScore,
+            OriginalMidtermScore = dto.MidtermScore,
+            OriginalEntryNote = dto.EntryNote,
+            RegularScore = dto.RegularScore,
+            PracticeScore = dto.PracticeScore,
+            MidtermScore = dto.MidtermScore,
+            EntryNote = dto.EntryNote
+        };
+
+        public decimal? ComputePreviewBp(bool hasPractice)
+        {
+            if (!RegularScore.HasValue || !MidtermScore.HasValue)
+            {
+                return null;
+            }
+
+            if (!IsValidHalfStep(RegularScore.Value) || !IsValidHalfStep(MidtermScore.Value))
+            {
+                return null;
+            }
+
+            if (hasPractice)
+            {
+                if (!PracticeScore.HasValue || !IsValidHalfStep(PracticeScore.Value))
+                {
+                    return null;
+                }
+
+                return GradeCalculator.CalculateComponentAverage(
+                    RegularScore.Value,
+                    PracticeScore.Value,
+                    MidtermScore.Value,
+                    hasPractice: true);
+            }
+
+            return GradeCalculator.CalculateComponentAverage(
+                RegularScore.Value,
+                practiceScore: null,
+                MidtermScore.Value,
+                hasPractice: false);
+        }
+    }
+
+    private sealed class CorrectionBuilderRowModel
+    {
+        public Guid GradeEntryId { get; init; }
+        public string StudentCode { get; init; } = string.Empty;
+        public string StudentFullName { get; init; } = string.Empty;
+        public decimal? CurrentKttx { get; init; }
+        public decimal? CurrentTh { get; init; }
+        public decimal? CurrentGhp { get; init; }
+        public decimal? CurrentBp { get; init; }
+
+        public bool IsSelected { get; set; }
+        public decimal? ProposedKttx { get; set; }
+        public decimal? ProposedTh { get; set; }
+        public decimal? ProposedGhp { get; set; }
+        public string? ItemReason { get; set; }
+    }
+
+    private static readonly IReadOnlyList<SelectOption<ComponentGradeSheetStatus?>> _sheetStatusOptions =
+        Enum.GetValues<ComponentGradeSheetStatus>()
+            .Select(s => new SelectOption<ComponentGradeSheetStatus?>(s, s.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<GradeCorrectionRequestStatus?>> _correctionStatusOptions =
+        Enum.GetValues<GradeCorrectionRequestStatus>()
+            .Select(s => new SelectOption<GradeCorrectionRequestStatus?>(s, s.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<string>> _detailRowFilterOptions =
+    [
+        new("ALL", "Tất cả học viên trong lớp HP"),
+        new("INCOMPLETE", "Chưa nhập đủ cột điểm bắt buộc"),
+        new("INELIGIBLE_BP", "Điểm bộ phận BP < 5,0 (Chưa đạt)"),
+        new("UNLOCKED_CORRECTION", "Đang mở khóa sửa điểm theo phiếu")
+    ];
+
+    private ActiveSessionValidationDto? _liveUser;
+    private bool _canEnterGrades;
+    private bool _canViewEligibility;
+
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    private int _activeMainTab = 1;
+    private int _pageSize = 10;
+
+    // Lookups & Filters
+    private IReadOnlyList<SelectOption<Guid?>> _semesterOptions = [];
+    private IReadOnlyList<SelectOption<Guid?>> _facultyOptions = [];
+    private IReadOnlyList<SelectOption<Guid?>> _assignedOfferingOptions = [];
+    private Guid? _selectedOfferingForOpenId;
+
+    private Guid? _semesterFilter;
+    private Guid? _facultyFilter;
+    private ComponentGradeSheetStatus? _sheetStatusFilter;
+    private bool _onlyOpenCorrectionSheets;
+    private string? _searchTerm;
+
+    private GradeCorrectionRequestStatus? _correctionStatusFilter;
+    private string? _correctionSearchTerm;
+
+    // Main Lists & Student Self-View
+    private ComponentGradeOverviewKpiDto? _overview;
+    private IReadOnlyList<ComponentGradeSheetListItemDto> _sheets = [];
+    private int _totalSheets;
+    private IReadOnlyList<GradeCorrectionRequestDto> _correctionRequests = [];
+    private IReadOnlyList<StudentSelfComponentGradeItemDto> _studentSelfGrades = [];
+
+    // Detail Workspace State
+    private ComponentGradeSheetDetailDto? _selectedDetail;
+    private List<EditableGradeEntryRowModel> _detailEditRows = [];
+    private string? _detailStudentSearch;
+    private string _detailRowFilterMode = "ALL";
+    private string? _saveChangeReasonInput;
+    private string? _submissionNoteInput;
+    private string? _facultyConfirmNoteInput;
+    private string? _facultyReturnReasonInput;
+
+    // Correction Request Builder & Per-Request Decision Inputs
+    private bool _showCorrectionBuilder;
+    private string? _newCorrectionReason;
+    private List<CorrectionBuilderRowModel> _correctionBuilderItems = [];
+    private readonly Dictionary<Guid, string?> _requestDecisionInputs = new();
+
+    private int DirtyEditRowsCount => _detailEditRows.Count(r => r.CanEditRow && r.IsDirty);
+
+    private int PreviewCompletedBpCount =>
+        _selectedDetail is null
+            ? 0
+            : _detailEditRows.Count(r => r.IsActiveInRoster && r.ComputePreviewBp(_selectedDetail.HasPractice).HasValue);
+
+    private int PreviewEligibleBpCount =>
+        _selectedDetail is null
+            ? 0
+            : _detailEditRows.Count(r => r.IsActiveInRoster && r.ComputePreviewBp(_selectedDetail.HasPractice) is >= 5.0m);
+
+    private int PreviewIneligibleBpCount =>
+        _selectedDetail is null
+            ? 0
+            : _detailEditRows.Count(r => r.IsActiveInRoster && r.ComputePreviewBp(_selectedDetail.HasPractice) is < 5.0m);
+
+    private int IncompleteActiveStudentsCount =>
+        _selectedDetail is null
+            ? 0
+            : _detailEditRows.Count(r => r.IsActiveInRoster && !r.ComputePreviewBp(_selectedDetail.HasPractice).HasValue);
+
+    private IReadOnlyList<EditableGradeEntryRowModel> FilteredDetailRows
+    {
+        get
+        {
+            if (_selectedDetail is null)
+            {
+                return [];
+            }
+
+            IEnumerable<EditableGradeEntryRowModel> query = _detailEditRows;
+
+            query = _detailRowFilterMode switch
+            {
+                "INCOMPLETE" => query.Where(r => r.IsActiveInRoster && !r.ComputePreviewBp(_selectedDetail.HasPractice).HasValue),
+                "INELIGIBLE_BP" => query.Where(r => r.IsActiveInRoster && r.ComputePreviewBp(_selectedDetail.HasPractice) is < 5.0m),
+                "UNLOCKED_CORRECTION" => query.Where(r => r.IsUnlockedForCorrection),
+                _ => query
+            };
+
+            if (!string.IsNullOrWhiteSpace(_detailStudentSearch))
+            {
+                var kw = _detailStudentSearch.Trim();
+                query = query.Where(r =>
+                    r.StudentCode.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                    || r.StudentFullName.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                    || r.SnapshotClassCode.Contains(kw, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return query.ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canEnterGrades = _liveUser.Permissions.Contains(PermissionCatalog.Grades.EnterComponentGrades);
+        _canViewEligibility = _liveUser.Permissions.Contains(PermissionCatalog.Eligibility.View);
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Academic.ViewCatalog))
+        {
+            var semRes = await Dispatcher.SendAsync(new GetSemestersQuery(null, false));
+            if (semRes.IsSuccess && semRes.Value is not null)
+            {
+                _semesterOptions = semRes.Value
+                    .Select(s => new SelectOption<Guid?>(s.Id, $"{s.Code} – {s.Name}"))
+                    .ToList();
+
+                var curSem = semRes.Value.FirstOrDefault(s => s.IsCurrent);
+                if (curSem is not null)
+                {
+                    _semesterFilter = curSem.Id;
+                }
+            }
+        }
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Personnel.ViewFacultiesAndLecturers))
+        {
+            var facRes = await Dispatcher.SendAsync(new GetFacultiesQuery(null, false));
+            if (facRes.IsSuccess && facRes.Value is not null)
+            {
+                _facultyOptions = facRes.Value
+                    .Select(f => new SelectOption<Guid?>(f.Id, $"{f.Code} – {f.Name}"))
+                    .ToList();
+            }
+        }
+
+        await LoadAssignedOfferingsAsync();
+        await ReloadAllAsync();
+    }
+
+    private async Task OnSemesterFilterChangedAsync()
+    {
+        await LoadAssignedOfferingsAsync();
+        await ReloadAllAsync();
+    }
+
+    private async Task LoadAssignedOfferingsAsync()
+    {
+        if (!_canEnterGrades)
+        {
+            return;
+        }
+
+        var res = await Dispatcher.SendAsync(new GetLecturerAssignedOfferingsForGradesQuery(_semesterFilter));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _assignedOfferingOptions = res.Value
+                .Select(o => new SelectOption<Guid?>(o.CourseOfferingId, o.DisplayLabel))
+                .ToList();
+        }
+    }
+
+    private async Task ReloadAllAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        var ovRes = await Dispatcher.SendAsync(new GetComponentGradeOverviewQuery(_semesterFilter, _facultyFilter));
+        if (ovRes.IsSuccess && ovRes.Value is not null)
+        {
+            _overview = ovRes.Value;
+        }
+        else
+        {
+            _error = ovRes.Error;
+        }
+
+        if (_overview?.IsStudentSelfView == true)
+        {
+            var stuRes = await Dispatcher.SendAsync(new GetMyStudentComponentGradesQuery(_semesterFilter));
+            if (stuRes.IsSuccess && stuRes.Value is not null)
+            {
+                _studentSelfGrades = stuRes.Value;
+            }
+            else
+            {
+                _error = stuRes.Error;
+            }
+
+            _isLoading = false;
+            return;
+        }
+
+        if (_activeMainTab == 1)
+        {
+            await FetchSheetsPageAsync(1, _pageSize);
+        }
+        else
+        {
+            await FetchCorrectionRequestsPageAsync(1, 30);
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task SwitchMainTabAsync(int tab)
+    {
+        _activeMainTab = tab;
+        if (tab == 1)
+        {
+            await FetchSheetsPageAsync(1, _pageSize);
+        }
+        else
+        {
+            await FetchCorrectionRequestsPageAsync(1, 30);
+        }
+    }
+
+    private async Task SwitchToCorrectionRequestsTabAsync()
+    {
+        _activeMainTab = 2;
+        await FetchCorrectionRequestsPageAsync(1, 30);
+    }
+
+    private async Task QuickFilterSheetsAsync(ComponentGradeSheetStatus? status, bool onlyOpenCorrection)
+    {
+        _activeMainTab = 1;
+        _sheetStatusFilter = status;
+        _onlyOpenCorrectionSheets = onlyOpenCorrection;
+        await FetchSheetsPageAsync(1, _pageSize);
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _facultyFilter = null;
+        _sheetStatusFilter = null;
+        _onlyOpenCorrectionSheets = false;
+        _searchTerm = null;
+        await ReloadAllAsync();
+    }
+
+    private async Task OnSheetsGridLoadDataAsync(LoadDataArgs args)
+    {
+        int pageSize = args.Top ?? _pageSize;
+        int pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchSheetsPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task FetchSheetsPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetComponentGradeSheetsPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SemesterIdFilter = _semesterFilter,
+            FacultyIdFilter = _facultyFilter,
+            StatusFilter = _sheetStatusFilter,
+            OnlyWithOpenCorrectionRequest = _onlyOpenCorrectionSheets,
+            SearchTerm = _searchTerm
+        });
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _sheets = res.Value.Items;
+            _totalSheets = res.Value.TotalCount;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task FetchCorrectionRequestsPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetGradeCorrectionRequestsPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SemesterIdFilter = _semesterFilter,
+            FacultyIdFilter = _facultyFilter,
+            StatusFilter = _correctionStatusFilter,
+            SearchTerm = _correctionSearchTerm
+        });
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _correctionRequests = res.Value.Items;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task EnsureOrOpenSelectedOfferingSheetAsync()
+    {
+        if (!_selectedOfferingForOpenId.HasValue)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new EnsureOrOpenComponentGradeSheetCommand(_selectedOfferingForOpenId.Value));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _activeMainTab = 1;
+            _successMessage = "Đã mở bảng điểm thành phần và đồng bộ danh sách học viên của lớp học phần.";
+            await LoadAssignedOfferingsAsync();
+            await ReloadAllAsync();
+            await OpenSheetDetailAsync(res.Value);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task OpenSheetFromRequestAsync(Guid gradeSheetId)
+    {
+        _activeMainTab = 1;
+        await OpenSheetDetailAsync(gradeSheetId);
+    }
+
+    private async Task OpenSheetDetailAsync(Guid gradeSheetId)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetComponentGradeSheetDetailQuery(gradeSheetId));
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _selectedDetail = res.Value;
+            _detailEditRows = res.Value.Entries.Select(EditableGradeEntryRowModel.FromDto).ToList();
+            _detailStudentSearch = null;
+            _detailRowFilterMode = "ALL";
+            _saveChangeReasonInput = null;
+            _submissionNoteInput = res.Value.SubmissionNote;
+            _facultyConfirmNoteInput = null;
+            _facultyReturnReasonInput = null;
+            _showCorrectionBuilder = false;
+            _newCorrectionReason = null;
+            _correctionBuilderItems = res.Value.Entries
+                .Where(e => e.IsActiveInRoster)
+                .Select(e => new CorrectionBuilderRowModel
+                {
+                    GradeEntryId = e.Id,
+                    StudentCode = e.StudentCode,
+                    StudentFullName = e.StudentFullName,
+                    CurrentKttx = e.RegularScore,
+                    CurrentTh = e.PracticeScore,
+                    CurrentGhp = e.MidtermScore,
+                    CurrentBp = e.RoundedBp,
+                    ProposedKttx = e.RegularScore,
+                    ProposedTh = e.PracticeScore,
+                    ProposedGhp = e.MidtermScore
+                })
+                .ToList();
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void CloseDetailWorkspace()
+    {
+        _selectedDetail = null;
+        _detailEditRows.Clear();
+        _showCorrectionBuilder = false;
+    }
+
+    private async Task<bool> SaveScoreEditsInternalAsync(bool showToastWhenNoChanges)
+    {
+        if (_selectedDetail is null)
+        {
+            return false;
+        }
+
+        var editableRows = _detailEditRows.Where(r => r.CanEditRow).ToList();
+        if (editableRows.Count == 0)
+        {
+            return true;
+        }
+
+        // Kiểm tra nhanh bậc 0,5 ngay trên giao diện trước khi gửi để báo rõ mã học viên
+        foreach (var row in editableRows)
+        {
+            if ((row.RegularScore.HasValue && !IsValidHalfStep(row.RegularScore.Value))
+                || (_selectedDetail.HasPractice && row.PracticeScore.HasValue && !IsValidHalfStep(row.PracticeScore.Value))
+                || (row.MidtermScore.HasValue && !IsValidHalfStep(row.MidtermScore.Value)))
+            {
+                _error = new UserFriendlyError(
+                    "GRADE_NOT_HALF_STEP",
+                    $"Điểm nhập của học viên {row.StudentCode} – {row.StudentFullName} không hợp lệ: chỉ chấp nhận thang 0,0 – 10,0 theo đúng bậc 0,5 (ví dụ: 6,0; 6,5; 7,0).",
+                    null);
+                return false;
+            }
+        }
+
+        var rowsToSend = editableRows
+            .Select(r => new ComponentGradeRowInputDto(
+                GradeEntryId: r.EntryId,
+                RegularScore: r.RegularScore,
+                PracticeScore: _selectedDetail.HasPractice ? r.PracticeScore : null,
+                MidtermScore: r.MidtermScore,
+                EntryNote: r.EntryNote))
+            .ToList();
+
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new SaveComponentGradeEntriesCommand(
+            GradeSheetId: _selectedDetail.Id,
+            Rows: rowsToSend,
+            ChangeReason: _saveChangeReasonInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            if (showToastWhenNoChanges)
+            {
+                _successMessage = "Đã lưu điểm thành phần và tự động tính lại điểm bộ phận (BP) thành công.";
+            }
+            return true;
+        }
+
+        _error = res.Error;
+        return false;
+    }
+
+    private async Task SaveScoreEditsAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _successMessage = null;
+        var sheetId = _selectedDetail.Id;
+        if (await SaveScoreEditsInternalAsync(showToastWhenNoChanges: true))
+        {
+            await ReloadAllAsync();
+            await OpenSheetDetailAsync(sheetId);
+        }
+    }
+
+    private async Task SaveAndSubmitToFacultyAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _successMessage = null;
+        var sheetId = _selectedDetail.Id;
+
+        if (_selectedDetail.CanCurrentUserEditScores && DirtyEditRowsCount > 0)
+        {
+            var saved = await SaveScoreEditsInternalAsync(showToastWhenNoChanges: false);
+            if (!saved)
+            {
+                return;
+            }
+        }
+
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new SubmitComponentGradeSheetToFacultyCommand(
+            GradeSheetId: sheetId,
+            SubmissionNote: _submissionNoteInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã gửi bảng điểm thành phần lên Khoa chuyên môn kiểm tra và xác nhận.";
+            await LoadAssignedOfferingsAsync();
+            await ReloadAllAsync();
+            await OpenSheetDetailAsync(sheetId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task DownloadExcelTemplateAsync(Guid gradeSheetId)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new DownloadComponentGradeExcelTemplateQuery(gradeSheetId));
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            await TriggerBrowserDownloadAsync(res.Value);
+            _successMessage = $"Đã tải tệp mẫu nhập điểm Excel '{res.Value.FileName}'. Đồng chí điền điểm theo bậc 0,5 rồi chọn 'Nhập điểm từ Excel (.xlsx)'.";
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task OnExcelFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        if (_selectedDetail is null || e.File is null)
+        {
+            return;
+        }
+
+        var file = e.File;
+        if (!file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            _error = new UserFriendlyError(
+                "EXCEL_INVALID_EXTENSION",
+                "Vui lòng chọn tệp bảng tính Excel có đuôi .xlsx (tải từ nút 'Tải tệp mẫu Excel').",
+                null);
+            return;
+        }
+
+        const long maxBytes = 5 * 1024 * 1024;
+        if (file.Size > maxBytes)
+        {
+            _error = new UserFriendlyError(
+                "EXCEL_FILE_TOO_LARGE",
+                "Tệp Excel vượt quá giới hạn dung lượng 5 MB.",
+                null);
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        byte[] bytes;
+        await using (var stream = file.OpenReadStream(maxAllowedSize: maxBytes))
+        using (var ms = new MemoryStream())
+        {
+            await stream.CopyToAsync(ms);
+            bytes = ms.ToArray();
+        }
+
+        var sheetId = _selectedDetail.Id;
+        var res = await Dispatcher.SendAsync(new ImportComponentGradesFromExcelCommand(
+            GradeSheetId: sheetId,
+            FileName: file.Name,
+            ExcelBytes: bytes,
+            ChangeReason: string.IsNullOrWhiteSpace(_saveChangeReasonInput)
+                ? $"Nhập điểm từ tệp Excel '{file.Name}'"
+                : _saveChangeReasonInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _successMessage = res.Value.SummaryMessage;
+            await ReloadAllAsync();
+            await OpenSheetDetailAsync(sheetId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ConfirmByFacultyAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        var sheetId = _selectedDetail.Id;
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new ConfirmComponentGradeSheetByFacultyCommand(
+            GradeSheetId: sheetId,
+            ConfirmationNote: _facultyConfirmNoteInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Khoa đã xác nhận chính thức bảng điểm thành phần! Điểm BP đã sẵn sàng cho Xét tư cách dự thi và cổng tra cứu Học viên.";
+            await ReloadAllAsync();
+            await OpenSheetDetailAsync(sheetId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ReturnByFacultyAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_facultyReturnReasonInput))
+        {
+            _error = new UserFriendlyError(
+                "GRADE_RETURN_REASON_REQUIRED",
+                "Vui lòng nhập rõ lý do trước khi Khoa trả lại bảng điểm cho Giảng viên chỉnh sửa.",
+                null);
+            return;
+        }
+
+        var sheetId = _selectedDetail.Id;
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new ReturnComponentGradeSheetByFacultyCommand(
+            GradeSheetId: sheetId,
+            ReturnReason: _facultyReturnReasonInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã trả lại bảng điểm thành phần kèm lý do để Giảng viên rà soát và chỉnh sửa.";
+            await ReloadAllAsync();
+            await OpenSheetDetailAsync(sheetId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void ToggleCorrectionBuilder()
+    {
+        _showCorrectionBuilder = !_showCorrectionBuilder;
+    }
+
+    private async Task SubmitNewCorrectionRequestAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_newCorrectionReason))
+        {
+            _error = new UserFriendlyError(
+                "CORRECTION_REASON_REQUIRED",
+                "Bắt buộc nhập lý do yêu cầu sửa điểm sau khi Khoa đã xác nhận.",
+                null);
+            return;
+        }
+
+        var selectedItems = _correctionBuilderItems.Where(x => x.IsSelected).ToList();
+        if (selectedItems.Count == 0)
+        {
+            _error = new UserFriendlyError(
+                "CORRECTION_ITEMS_REQUIRED",
+                "Vui lòng tích chọn ít nhất 1 học viên cần mở khóa sửa điểm.",
+                null);
+            return;
+        }
+
+        var itemDtos = selectedItems
+            .Select(i => new GradeCorrectionRequestItemInputDto(
+                GradeEntryId: i.GradeEntryId,
+                ProposedRegularScore: i.ProposedKttx,
+                ProposedPracticeScore: _selectedDetail.HasPractice ? i.ProposedTh : null,
+                ProposedMidtermScore: i.ProposedGhp,
+                ItemReason: i.ItemReason))
+            .ToList();
+
+        var sheetId = _selectedDetail.Id;
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new CreateGradeCorrectionRequestCommand(
+            GradeSheetId: sheetId,
+            RequestReason: _newCorrectionReason,
+            Items: itemDtos));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _showCorrectionBuilder = false;
+            _newCorrectionReason = null;
+            _successMessage = "Đã gửi phiếu yêu cầu sửa điểm lên Khoa chuyên môn xem xét.";
+            await ReloadAllAsync();
+            await OpenSheetDetailAsync(sheetId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private string? GetRequestDecisionInput(Guid requestId)
+        => _requestDecisionInputs.TryGetValue(requestId, out var note) ? note : null;
+
+    private void SetRequestDecisionInput(Guid requestId, string? value)
+        => _requestDecisionInputs[requestId] = value;
+
+    private async Task ReviewCorrectionByFacultyAsync(Guid requestId, Guid gradeSheetId, bool approved)
+    {
+        var note = GetRequestDecisionInput(requestId);
+        if (!approved && string.IsNullOrWhiteSpace(note))
+        {
+            _error = new UserFriendlyError(
+                "CORRECTION_FACULTY_REJECT_NOTE_REQUIRED",
+                "Vui lòng nhập rõ lý do khi Khoa từ chối phiếu yêu cầu sửa điểm.",
+                null);
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new ReviewGradeCorrectionRequestByFacultyCommand(
+            CorrectionRequestId: requestId,
+            Approved: approved,
+            ReviewNote: note));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _requestDecisionInputs.Remove(requestId);
+            _successMessage = approved
+                ? "Khoa đã đồng ý phiếu yêu cầu sửa điểm và chuyển Phòng QLĐT phê duyệt mở khóa."
+                : "Khoa đã từ chối phiếu yêu cầu sửa điểm.";
+            await ReloadAllAsync();
+            if (_selectedDetail?.Id == gradeSheetId)
+            {
+                await OpenSheetDetailAsync(gradeSheetId);
+            }
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ProcessCorrectionByQldtAsync(Guid requestId, Guid gradeSheetId, bool approveToReopen)
+    {
+        var note = GetRequestDecisionInput(requestId);
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            _error = new UserFriendlyError(
+                "CORRECTION_QLDT_NOTE_REQUIRED",
+                "Phòng QLĐT bắt buộc nhập lý do / ghi chú quyết định khi mở khóa hoặc từ chối mở khóa sửa điểm.",
+                null);
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new ProcessGradeCorrectionRequestByQldtCommand(
+            CorrectionRequestId: requestId,
+            ApproveToReopen: approveToReopen,
+            DecisionNote: note));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _requestDecisionInputs.Remove(requestId);
+            _successMessage = approveToReopen
+                ? "Phòng QLĐT đã mở khóa có chọn lọc đúng các học viên trong phiếu sửa điểm (các học viên khác giữ nguyên xác nhận Khoa)."
+                : "Phòng QLĐT đã từ chối mở khóa phiếu yêu cầu sửa điểm.";
+            await ReloadAllAsync();
+            if (_selectedDetail?.Id == gradeSheetId)
+            {
+                await OpenSheetDetailAsync(gradeSheetId);
+            }
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ExportSheetAsync(Guid gradeSheetId, ComponentGradeExportFormat format)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new ExportComponentGradeSheetQuery(gradeSheetId, format));
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            await TriggerBrowserDownloadAsync(res.Value);
+            _successMessage = $"Đã kết xuất tệp bảng điểm '{res.Value.FileName}' thành công.";
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task TriggerBrowserDownloadAsync(ExportedGradeFileDto file)
+    {
+        var base64 = Convert.ToBase64String(file.FileBytes);
+        await JsRuntime.InvokeVoidAsync(
+            "asetDownloadBase64File",
+            file.FileName,
+            file.ContentType,
+            base64);
+    }
+
+    private static bool IsValidHalfStep(decimal value)
+        => value >= GradeCalculator.MinScore
+           && value <= GradeCalculator.MaxScore
+           && GradeCalculator.IsHalfStepMultiple(value);
+
+    private static string FormatScore(decimal? score)
+        => score.HasValue ? score.Value.ToString("0.0") : "—";
+
+    private static string GetSheetStatusBadgeClass(ComponentGradeSheetStatus status) => status switch
+    {
+        ComponentGradeSheetStatus.FacultyConfirmed => "aset-badge-success",
+        ComponentGradeSheetStatus.SubmittedToFaculty => "aset-badge-info",
+        ComponentGradeSheetStatus.FacultyReturned => "aset-badge-danger",
+        ComponentGradeSheetStatus.PartiallyReopenedForCorrection => "aset-badge-info",
+        _ => "aset-badge-warning"
+    };
+
+    private static string GetCorrectionStatusBadgeClass(GradeCorrectionRequestStatus status) => status switch
+    {
+        GradeCorrectionRequestStatus.Completed => "aset-badge-success",
+        GradeCorrectionRequestStatus.PendingFacultyReview => "aset-badge-warning",
+        GradeCorrectionRequestStatus.PendingQldtReopen => "aset-badge-info",
+        GradeCorrectionRequestStatus.ReopenedForLecturerEdit => "aset-badge-info",
+        GradeCorrectionRequestStatus.ResubmittedToFaculty => "aset-badge-info",
+        GradeCorrectionRequestStatus.RejectedByFaculty or GradeCorrectionRequestStatus.RejectedByQldt => "aset-badge-danger",
+        _ => "aset-badge-neutral"
+    };
+}

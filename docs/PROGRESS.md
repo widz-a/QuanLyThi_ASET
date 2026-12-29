@@ -1,8 +1,8 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 29/12/2026 (Hoàn thành **Slice 3D – Xét duyệt Tư cách dự thi & Biên bản `ApprovalSnapshot` bất biến** – `DEC-ADR-016` / `DEC-ADR-017`)  
-**Slice hiện tại:** Hoàn thành **Slice 3D** – Sẵn sàng chuyển sang **Slice 4 (Điểm thành phần `KTTX/TH/GHP`, Xác nhận Khoa & Yêu cầu sửa điểm)**
+**Cập nhật gần nhất:** 29/12/2026 (Hoàn thành **Slice 4 – Quản lý Điểm thành phần `KTTX / TH / GHP`, Xác nhận Khoa, Quy trình 3 bên sửa điểm có chọn lọc & Tích hợp trực tiếp `BP` sang Xét tư cách dự thi** – `DEC-ADR-019` / `DEC-ADR-020`)  
+**Slice hiện tại:** Hoàn thành **Slice 4** – Sẵn sàng chuyển sang **Slice 5 (Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi)**
 
 ---
 
@@ -17,9 +17,9 @@
 | **Slice 3A** | Quản lý thời khóa biểu/lịch giảng dạy, kiểm tra xung đột 4 chiều, tiến độ tiết kế hoạch và lịch sử thay đổi | **Hoàn thành (17/12/2026)** | Build 0 warnings/0 errors; 90/90 tests xanh; Migration `AddTeachingScheduleAndChangeHistory` hoàn tất |
 | **Slice 3B** | Sổ đầu bài điện tử, xác nhận 2 tầng, giám sát 4 nhóm cảnh báo, mở lại có kiểm soát theo phiên bản & xuất Excel/PDF | **Hoàn thành (24/12/2026)** | Build 0 warnings/0 errors; 95/95 tests xanh; Migration `AddActualLessonsAndElectronicClassJournals` hoàn tất |
 | **Slice 3C** | Tổng hợp chuyên cần theo học viên/Course Offering (`> 20%` tổng số tiết kế hoạch), thống kê, cảnh báo & xuất Excel/PDF | **Hoàn thành (25/12/2026)** | Build 0 warnings/0 errors; 107/107 tests xanh; Migration `AddStudentCourseAttendanceSummaries` hoàn tất |
-| **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | **Hoàn thành (29/12/2026)** | Build 0 warnings/0 errors; **132/132 tests xanh**; Migration `AddExamEligibilityReviewsAndImmutableSnapshots` hoàn tất |
-| **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm | Chờ triển khai | Bước tiếp theo |
-| **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chưa bắt đầu | — |
+| **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | **Hoàn thành (29/12/2026)** | Build 0 warnings/0 errors; 132/132 tests xanh; Migration `AddExamEligibilityReviewsAndImmutableSnapshots` hoàn tất |
+| **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm & nối trực tiếp `BP` sang Xét tư cách dự thi | **Hoàn thành (29/12/2026)** | Build 0 warnings/0 errors; **148/148 tests xanh**; Migration `[Grade]` `InitialComponentGradesAndCorrectionWorkflow` hoàn tất |
+| **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chờ triển khai | Bước tiếp theo |
 | **Slice 6** | Điểm danh ca thi, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chưa bắt đầu | — |
 | **Slice 7** | Phúc khảo `CP`, duyệt/khóa/công bố và mở khóa bảng điểm | Chưa bắt đầu | — |
 | **Slice 8** | Thông báo, deadline, Dashboard theo vai trò, báo cáo Excel/PDF, tìm kiếm, Audit UI | Chưa bắt đầu | — |
@@ -158,3 +158,35 @@
    - Đăng nhập `qldt_demo` (`Aset@2026`) → xem 5 thẻ chỉ số tổng quan, mở chi tiết biên bản đã chốt `BBTC-HP-ATPM-261-B1-V1`, bấm **"Xem bản chốt đã phê duyệt"** để kiểm tra chữ ký Chủ nhiệm lớp + mã kiểm chứng toàn vẹn `SHA-256`, bấm **"Xuất Excel (.xlsx)"** / **"Xuất PDF"**, hoặc thử bấm **"Lập phiên bản xét lại mới"** để thấy hệ thống sinh `Phiên bản 2` trong khi giữ nguyên bản chốt `Phiên bản 1`.
    - Mở biên bản nháp `BBTC-HP-DTSO-261-B2-V1` → thêm ghi chú đối chiếu, bấm **"Gửi Chủ nhiệm lớp phê duyệt"**.
    - Đăng nhập `chunhiem_b1` (`Aset@2026`) → kiểm chứng phạm vi chỉ hiển thị biên bản của Trung đội `B1-D48`, rà soát/trả lại yêu cầu bổ sung khi còn học viên thiếu dữ liệu hoặc phê duyệt chính thức khi đủ dữ liệu nguồn.
+
+
+---
+
+## 10. Chi tiết hạng mục đã hoàn thành ở Slice 4
+
+1. **Khởi tạo Schema `[Grade]` đầu tiên (`20261229150456_InitialComponentGradesAndCorrectionWorkflow`):**
+   - Khởi tạo 5 bảng nghiệp vụ trên `GradeDbContext` (`[Grade]`): `GradeSheets`, `GradeEntries`, `GradeChangeHistories`, `GradeCorrectionRequests`, `GradeCorrectionRequestItems` với kiểu số `decimal(4,2)` chính xác tuyệt đối và `rowversion` kiểm soát đồng thời.
+   - Thiết lập các Filtered Unique Indexes: `UX_GradeSheets_Code`, `UX_GradeSheets_CourseOfferingId`, `UX_GradeEntries_Sheet_Student`, `UX_GradeCorrectionRequests_SingleOpenPerSheet` (tại một thời điểm mỗi bảng điểm chỉ có tối đa 1 phiếu yêu cầu sửa điểm đang mở) và `UX_GradeCorrectionRequestItems_Request_Entry`.
+   - Khóa bất biến cứng bảng nhật ký `GradeChangeHistories` ngay tại `GradeDbContext.EnforceImmutableGradeChangeHistories()` (`GRADE_HISTORY_IMMUTABLE` – `FR-GR-006`, SRS Mục 4 `#7 & #10`).
+2. **Quy tắc Điểm bậc `0,5`, Công thức `BP` & Thẩm quyền Ngang nhau cho Giảng viên Chính và Hỗ trợ (`FR-GR-001..012`, `DEC-ADR-019`):**
+   - **Kiểm tra bậc `0,5` nghiêm ngặt (`1B` – `DEC-ADR-019 #2`):** Mọi điểm `KTTX`, `TH`, `GHP` nhập từ giao diện hoặc từ tệp Excel `.xlsx` đều bắt buộc nằm trong `[0,0 .. 10,0]` và chia hết cho `0,5` (`0,0; 0,5; 1,0 ... 10,0`); từ chối rõ ràng mọi số lẻ sai bậc (không âm thầm làm tròn dữ liệu thô). Ô trống luôn giữ nguyên `NULL` (tuyệt đối không tự gán `0`).
+   - **Tự động tính `BP` làm tròn bậc `0,5` (`FR-GR-007`, `FR-GR-009..012`):** Học phần có thực hành tính `BP = Làm tròn 0,5 của (KTTX + TH + 2*GHP) / 4`; học phần không thực hành cấm nhập `TH` và tính `BP = Làm tròn 0,5 của (KTTX + 2*GHP) / 3`; xác định điều kiện `BP >= 5,0`.
+   - **Thẩm quyền ngang nhau giữa Giảng viên chính và Giảng viên hỗ trợ (`2B` – `DEC-ADR-019 #3`):** Cả `Main` và `Supporting` đang giữ phân công hiệu lực trong `CourseOfferingLecturers` đều có quyền mở bảng điểm, nhập điểm trực tiếp, tải mẫu / nhập tệp Excel `.xlsx`, gửi Khoa xác nhận và lập phiếu yêu cầu sửa điểm sau xác nhận; giảng viên không được phân công (kể cả cùng Khoa) bị chặn `403 Forbidden`.
+3. **Xác nhận Khoa, Quy trình 3 Bên Mở khóa Sửa điểm Có Chọn Lọc & Tra cứu Cá nhân Học viên (`FR-GR-004..006`, `FR-GR-022`, `DEC-ADR-019 #4`, `DEC-ADR-020 #1`):**
+   - Khoa chuyên môn quản lý môn học kiểm tra bảng điểm để **Xác nhận chính thức** (`FacultyConfirmed`, tự động tăng `ConfirmationVersion`) hoặc **Trả lại Giảng viên chỉnh sửa** kèm lý do bắt buộc (`FacultyReturned`).
+   - **Mở khóa có chọn lọc theo từng học viên (`DEC-ADR-020 #1`):** Khi bảng điểm đã được Khoa xác nhận cần sửa điểm, Giảng viên lập `GradeCorrectionRequest` chọn đích danh học viên kèm lý do bắt buộc -> Khoa xem xét đồng ý/từ chối -> Phòng `QLĐT` (`Grades.Sheet.LockUnlock`) phê duyệt kèm lý do bắt buộc. Khi `QLĐT` duyệt mở khóa, **chỉ đúng các dòng `GradeEntry` của những học viên nằm trong phiếu được mở khóa (`IsUnlockedForCorrection = true`, `IsFacultyConfirmed = false`)**, trong khi toàn bộ học viên còn lại trên bảng điểm giữ nguyên `IsFacultyConfirmed = true` và bị khóa không cho sửa (`GRADE_ENTRY_LOCKED_NOT_IN_CORRECTION_REQUEST`).
+   - **Cổng tra cứu cá nhân Học viên (`3A` – `DEC-ADR-019 #4`, `FR-GR-022`):** Học viên (`HOC_VIEN`) chỉ nhìn thấy điểm thành phần `KTTX / TH / GHP / BP` của riêng mình đối với những dòng đang có `IsFacultyConfirmed == true`, chặn `403` mọi truy vấn danh sách bảng điểm cả lớp.
+4. **Kết nối Trực tiếp `GradeModuleComponentGradeReadProvider` sang Xét tư cách dự thi Slice 3D & Xuất Excel/PDF:**
+   - Thay thế hoàn toàn `PreGradeModuleComponentGradeReadProvider` bằng `GradeModuleComponentGradeReadProvider` đọc trực tiếp `(RoundedBp, IsFacultyConfirmed)` từ `[Grade].[GradeEntries]` mà không phải sửa bất kỳ dòng mã nào của Slice 3D; bảo toàn nguyên vẹn mọi `ApprovalSnapshot` lịch sử đã đóng băng.
+   - Hỗ trợ tải tệp mẫu Excel `.xlsx`, nhập điểm hàng loạt từ Excel `.xlsx` (`ClosedXML`), xuất bảng điểm ra **Excel (`.xlsx`)** và **PDF (`%PDF-1.4`)**, cùng giao diện tiếng Việt thân thiện tại `/diem/diem-thanh-phan` và dữ liệu mẫu `GradeDemoSeeder` ở `Development`.
+
+---
+
+## 11. Hướng dẫn Demo & Kiểm tra Slice 4
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`148/148 Passed`**).
+2. Chạy `dotnet run --project QuanLyThi_ASET.Web` và truy cập `/diem/diem-thanh-phan`:
+   - Đăng nhập `giangvien_01` (`Aset@2026`) → chọn lớp học phần được phân công để nhập điểm theo bậc `0,5`, tải tệp mẫu Excel `.xlsx` / nhập điểm từ Excel, gửi Khoa xác nhận, hoặc lập **Phiếu yêu cầu sửa điểm sau xác nhận** trên bảng điểm đã chốt.
+   - Đăng nhập `khoa_cntt` (`Aset@2026`) → kiểm tra, trả lại hoặc xác nhận chính thức bảng điểm thuộc Khoa CNTT, và duyệt bước 1 các phiếu yêu cầu sửa điểm.
+   - Đăng nhập `qldt_demo` (`Aset@2026`) → chuyển sang tab **Phiếu yêu cầu sửa điểm sau xác nhận** để mở khóa có chọn lọc học viên trong phiếu kèm lý do bắt buộc, xuất bảng điểm Excel/PDF.
+   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/hoc-thuat/xet-tu-cach-du-thi` kiểm chứng điểm bộ phận `BP` thật từ phân hệ `[Grade]` tự động đồng bộ trực tiếp sang biên bản xét tư cách dự thi.
+   - Đăng nhập `hocvien_01` (`Aset@2026`) → vào `/diem/diem-thanh-phan` để xem giao diện **Tra cứu Điểm thành phần Cá nhân** chỉ hiển thị các học phần đã được Khoa xác nhận.
