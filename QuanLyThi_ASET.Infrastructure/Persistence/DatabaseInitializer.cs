@@ -157,6 +157,13 @@ public static class DatabaseInitializer
                 """{"maxExtraPeriodsOverScheduled":0,"maxAdHocPeriodsWithoutExplanation":6,"absoluteMaxPeriodsPerSession":12}""",
                 "Chính sách kiểm soát giới hạn số tiết thực tế trên Sổ đầu bài",
                 "Yêu cầu bắt buộc nhập giải trình khi số tiết thực tế vượt số tiết lịch dự kiến hoặc buổi phát sinh vượt ngưỡng cấu hình (FR-LOG-010, DEC-ADR-016)."
+            ),
+            (
+                ExamEligibilityPolicyOptions.BusinessConfigurationKey,
+                "Academic",
+                """{"minComponentScoreBp":5.0,"additionalConditions":[]}""",
+                "Quy tắc mặc định xét duyệt tư cách dự thi kết thúc học phần",
+                "Điểm bộ phận BP tối thiểu 5,0 đã được Khoa xác nhận, kết hợp điều kiện chuyên cần (vắng <= 20% tiết kế hoạch), trạng thái học viên Đang học và danh sách điều kiện bổ sung do QLĐT cấu hình (FR-ELG-001..008, FR-EX-016)."
             )
         };
 

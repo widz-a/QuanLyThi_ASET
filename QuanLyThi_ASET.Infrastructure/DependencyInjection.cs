@@ -96,6 +96,10 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceService>(sp => sp.GetRequiredService<AttendanceService>());
         services.AddScoped<IAttendanceSummarySynchronizer>(sp => sp.GetRequiredService<AttendanceService>());
         services.AddScoped<IClassJournalService, ClassJournalService>();
+        services.TryAddScoped<IComponentGradeReadProvider, PreGradeModuleComponentGradeReadProvider>();
+        services.AddScoped<ExamEligibilityService>();
+        services.AddScoped<IExamEligibilityService>(sp => sp.GetRequiredService<ExamEligibilityService>());
+        services.AddScoped<IEligibilityApprovedCandidateProvider>(sp => sp.GetRequiredService<ExamEligibilityService>());
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemHealthQueryService, SystemHealthQueryService>();
