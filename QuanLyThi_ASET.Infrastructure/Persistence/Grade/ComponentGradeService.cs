@@ -234,12 +234,13 @@ public sealed class ComponentGradeService(
         var actorId = RequireActorUserId();
         var scope = await dataScopeService.GetCurrentUserScopeAsync(cancellationToken);
 
-        var selfStudentId = scope.SelfStudentId
-            ?? await personnelDb.Students
-                .AsNoTracking()
-                .Where(st => st.UserId == actorId)
-                .Select(st => (Guid?)st.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+        var linkedStudentId = await personnelDb.Students
+            .AsNoTracking()
+            .Where(st => st.UserId == actorId)
+            .Select(st => (Guid?)st.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var selfStudentId = linkedStudentId ?? scope.SelfStudentId;
 
         if (!selfStudentId.HasValue)
         {
