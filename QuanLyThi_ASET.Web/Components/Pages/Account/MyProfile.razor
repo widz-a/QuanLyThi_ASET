@@ -50,7 +50,7 @@ else if (_profile is not null)
                 1. Thông tin định danh &amp; Tổ chức (Chỉ đọc)
             </h2>
             <p style="margin: 0 0 12px; font-size: 12.5px; color: var(--aset-text-secondary);">
-                Theo quy định bảo mật (FR-IAM-007), người dùng không tự chỉnh sửa mã cán bộ/học viên, đơn vị, lớp, chức vụ và vai trò.
+                Để đảm bảo tính chính xác của hồ sơ tổ chức, mã cán bộ/học viên, đơn vị, lớp, chức vụ và vai trò do bộ phận quản lý cập nhật.
             </p>
 
             <div style="display: grid; grid-template-columns: 145px 1fr; row-gap: 9px; font-size: 13.5px;">
@@ -67,9 +67,9 @@ else if (_profile is not null)
                 <span>@(_profile.UnitOrClassName ?? "—")</span>
 
                 <span style="color: var(--aset-text-secondary); font-weight: 600;">Chức vụ / Nhóm:</span>
-                <span>@(_profile.PositionTitle ?? _profile.Category.ToString())</span>
+                <span>@(_profile.PositionTitle ?? _profile.Category.ToVietnamese())</span>
 
-                <span style="color: var(--aset-text-secondary); font-weight: 600;">Vai trò tổng hợp:</span>
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Vai trò đảm nhiệm:</span>
                 <div style="display: flex; flex-wrap: wrap; gap: 6px;">
                     @foreach (var role in _profile.Roles)
                     {
@@ -77,18 +77,18 @@ else if (_profile is not null)
                     }
                 </div>
 
-                <span style="color: var(--aset-text-secondary); font-weight: 600;">Phạm vi dữ liệu:</span>
+                <span style="color: var(--aset-text-secondary); font-weight: 600;">Đơn vị / Phạm vi:</span>
                 <div style="display: flex; flex-wrap: wrap; gap: 6px;">
                     @if (_profile.DataScopes.Count == 0)
                     {
-                        <span>Theo vai trò mặc định</span>
+                        <span>Theo vai trò được giao</span>
                     }
                     else
                     {
                         @foreach (var sc in _profile.DataScopes)
                         {
                             <span class="aset-tz-pill" style="font-size: 11.5px; padding: 2px 8px;">
-                                @sc.ScopeType: @(sc.TargetDisplayName ?? sc.TargetCode ?? "Toàn hệ thống")
+                                @sc.ScopeType.ToVietnamese(): @(sc.ScopeType == DataScopeType.Institution ? "Toàn Học viện" : (sc.TargetDisplayName ?? sc.TargetCode ?? "Toàn hệ thống"))
                             </span>
                         }
                     }
@@ -159,7 +159,7 @@ else if (_profile is not null)
                     4. Phiên đăng nhập đang hoạt động (@_profile.ActiveSessions.Count)
                 </h2>
                 <p style="margin: 2px 0 0; font-size: 13px; color: var(--aset-text-secondary);">
-                    Quản lý các thiết bị đang giữ phiên đăng nhập hợp lệ của bạn (FR-IAM-009).
+                    Danh sách các trình duyệt và thiết bị đang đăng nhập vào tài khoản của bạn.
                 </p>
             </div>
 

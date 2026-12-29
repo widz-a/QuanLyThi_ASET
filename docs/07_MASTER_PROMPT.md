@@ -96,6 +96,8 @@ Không tự ý chuyển framework, database hoặc thêm Redis/Hangfire/Docker/m
 - Không tự động gán CP=0 khi vắng.
 - Lưu mỗi lần thi là một attempt riêng.
 - Phúc khảo chỉ CP.
+- Chủ nhiệm lớp là người phê duyệt cuối cùng biên bản xét duyệt tư cách dự thi trong phạm vi lớp được phân công.
+- Không xây dựng quy trình xác nhận danh sách dự thi riêng; danh sách thí sinh được lấy từ biên bản tư cách đã được Chủ nhiệm phê duyệt.
 - Khóa bảng điểm đồng thời công bố.
 - Chỉ QLĐT mở khóa, bắt buộc lý do, có thể mở toàn bảng hoặc từng học viên.
 
@@ -116,7 +118,6 @@ Không tự ý chuyển framework, database hoặc thêm Redis/Hangfire/Docker/m
 
 Không triển khai:
 - Thi tốt nghiệp.
-- Thời khóa biểu/lịch học.
 - File attachments/upload/download.
 - Backup/restore trong ứng dụng.
 - Sơ đồ chỗ ngồi.

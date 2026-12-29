@@ -120,6 +120,29 @@ public static class IdentityCatalogAndDemoSeeder
             await identityDb.SaveChangesAsync(cancellationToken);
         }
 
+        // Reconcile separation-of-duties on existing upgraded databases:
+        // Ensure QLDT never retains Academic.Eligibility.Manage or Approve, and CHU_NHIEM receives Academic.Eligibility.Manage
+        if (existingRoles.TryGetValue(SystemRoles.AcademicAffairs, out var qldtRole)
+            && existingPermissions.TryGetValue(PermissionCatalog.Eligibility.Manage, out var elgManagePerm))
+        {
+            var staleQldtManage = await identityDb.RolePermissions
+                .Where(rp => rp.RoleId == qldtRole.Id && rp.PermissionId == elgManagePerm.Id)
+                .ToListAsync(cancellationToken);
+            if (staleQldtManage.Count > 0)
+            {
+                identityDb.RolePermissions.RemoveRange(staleQldtManage);
+                await identityDb.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        if (existingRoles.TryGetValue(SystemRoles.HomeroomTeacher, out var homeroomRole)
+            && existingPermissions.TryGetValue(PermissionCatalog.Eligibility.Manage, out var homeroomManagePerm)
+            && !existingRolePermPairs.Contains((homeroomRole.Id, homeroomManagePerm.Id)))
+        {
+            identityDb.RolePermissions.Add(RolePermission.Create(homeroomRole.Id, homeroomManagePerm.Id, now, "system-seed"));
+            await identityDb.SaveChangesAsync(cancellationToken);
+        }
+
         // 4. Optional Non-Interactive Initial Admin Bootstrap via Environment Variables / User Secrets (05_TECHNICAL_ARCHITECTURE.md Section 11)
         await TryBootstrapInitialAdminFromConfigAsync(
             identityDb,

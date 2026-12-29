@@ -12,7 +12,7 @@
     <div>
         <h1 class="aset-page-title">Hồ sơ Học viên, Trạng thái &amp; Biên chế Lớp</h1>
         <p class="aset-page-subtitle">
-            Quản lý trực tiếp trong ứng dụng (không import Excel danh mục theo SRS mục 6); lưu đầy đủ lịch sử trạng thái và chuyển lớp (FR-DATA-001..007)
+            Quản lý hồ sơ học viên, theo dõi lịch sử thay đổi trạng thái học tập và điều chuyển biên chế lớp
         </p>
     </div>
 
@@ -50,7 +50,7 @@
                     <RadzenTextBox @bind-Value="_formCode" Style="width: 100%;" Placeholder="Ví dụ: HV480025" />
                 </div>
                 <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lớp quản lý / Trung đội (PLATOON) *</label>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Lớp quản lý / Trung đội *</label>
                     <RadzenDropDown TValue="Guid"
                                     Data="@_platoonClasses"
                                     TextProperty="Name"
@@ -72,7 +72,12 @@
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giới tính *</label>
-                <RadzenDropDown TValue="Gender" Data="@_genders" @bind-Value="_formGender" Style="width: 100%;" />
+                <RadzenDropDown TValue="Gender"
+                                Data="@_genderOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_formGender"
+                                Style="width: 100%;" />
             </div>
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Quê quán *</label>
@@ -113,14 +118,19 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
                 <div>
                     <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trạng thái mới *</label>
-                    <RadzenDropDown TValue="StudentStatus" Data="@_statuses" @bind-Value="_newStatus" Style="width: 100%;" />
+                    <RadzenDropDown TValue="StudentStatus"
+                                    Data="@_statusOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    @bind-Value="_newStatus"
+                                    Style="width: 100%;" />
                 </div>
                 <div>
                     <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày hiệu lực *</label>
                     <RadzenDatePicker TValue="DateTime" @bind-Value="_statusEffectiveDateTime" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
                 </div>
                 <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Căn cứ / Lý do thay đổi (FR-DATA-003) *</label>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Căn cứ / Lý do thay đổi *</label>
                     <RadzenTextBox @bind-Value="_actionReason" Style="width: 100%;" Placeholder="Quyết định bảo lưu/tốt nghiệp số..." />
                 </div>
             </div>
@@ -136,14 +146,14 @@
         else if (_activeMode == "TRANSFER")
         {
             <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
-                Chuyển lớp quản lý (PLATOON) – @_targetStudent.FullName (Hiện tại: <code>@_targetStudent.CurrentPlatoonCode</code>)
+                Chuyển lớp quản lý – @_targetStudent.FullName (Hiện tại: <code>@_targetStudent.CurrentPlatoonCode</code>)
             </h2>
             <p style="margin: 0 0 12px; font-size: 13px; color: var(--aset-text-secondary);">
-                Chuyển lớp có hiệu lực ngay, bảo toàn toàn bộ lịch sử lớp cũ và không tự động xóa học viên khỏi các học phần đã mở trước đó (FR-ACA-006).
+                Chuyển lớp có hiệu lực ngay, lưu giữ toàn bộ lịch sử lớp cũ và không tự động xóa học viên khỏi các học phần đang theo học.
             </p>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px;">
                 <div>
-                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trung đội / Lớp PLATOON chuyển đến *</label>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trung đội / Lớp quản lý chuyển đến *</label>
                     <RadzenDropDown TValue="Guid"
                                     Data="@_platoonClasses.Where(c => c.Id != _targetStudent.CurrentPlatoonClassId)"
                                     TextProperty="Name"
@@ -193,6 +203,8 @@
             <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Trạng thái học tập</label>
             <RadzenDropDown TValue="StudentStatus?"
                             Data="@_statusFilterOptions"
+                            TextProperty="Label"
+                            ValueProperty="Value"
                             @bind-Value="_statusFilter"
                             AllowClear="true"
                             Placeholder="Tất cả trạng thái"
@@ -230,10 +242,10 @@
                 <Template Context="s">@s.Gender.ToVietnamese()</Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="StudentListItemDto" Property="Hometown" Title="Quê quán" Width="135px" />
-            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Trung đội (PLATOON)" Width="140px">
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Lớp / Trung đội" Width="130px">
                 <Template Context="s"><code>@s.CurrentPlatoonCode</code></Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Lớp CUSTOM" Width="150px">
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Lớp chuyên đề" Width="140px">
                 <Template Context="s">
                     @if (s.ActiveCustomClassCodes.Count == 0)
                     {
@@ -242,6 +254,26 @@
                     else
                     {
                         <span>@string.Join(", ", s.ActiveCustomClassCodes)</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="StudentListItemDto" Title="Tài khoản" Width="125px" TextAlign="TextAlign.Center">
+                <Template Context="s">
+                    @if (s.UserId.HasValue)
+                    {
+                        <span class="aset-badge aset-badge-success">Đã cấp TK</span>
+                    }
+                    else if (_canCreateStudentAccounts && (s.Status == StudentStatus.Studying || s.Status == StudentStatus.OnLeave))
+                    {
+                        <RadzenButton Text="Cấp TK"
+                                      Icon="person_add"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Info"
+                                      Click="@(() => Navigation.NavigateTo($"/quan-tri/tai-khoan?studentId={s.Id}"))" />
+                    }
+                    else
+                    {
+                        <span class="aset-badge aset-badge-neutral">Chưa có TK</span>
                     }
                 </Template>
             </RadzenDataGridColumn>
@@ -336,7 +368,7 @@
         </RadzenDataGrid>
 
         <h3 style="margin: 0 0 8px; font-size: 15px; color: var(--aset-navy-900);">
-            2. Lịch sử Tham gia Lớp PLATOON &amp; CUSTOM (@_selectedDetail.ClassMemberships.Count)
+            2. Lịch sử Tham gia Lớp quản lý &amp; Lớp chuyên đề (@_selectedDetail.ClassMemberships.Count)
         </h3>
         <RadzenDataGrid Data="@_selectedDetail.ClassMemberships"
                         TItem="ClassMemberHistoryItemDto"
@@ -346,7 +378,9 @@
                     <Template Context="m"><code>@m.ClassCode</code></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Property="ClassName" Title="Tên lớp" />
-                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Property="ClassType" Title="Loại lớp" Width="120px" />
+                <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Loại lớp" Width="135px">
+                    <Template Context="m">@m.ClassType.ToShortVietnamese()</Template>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="ClassMemberHistoryItemDto" Title="Bắt đầu" Width="155px">
                     <Template Context="m">@BusinessTime.FormatDateTime(m.StartDate)</Template>
                 </RadzenDataGridColumn>
@@ -371,15 +405,22 @@
 }
 
 @code {
-    private static readonly IReadOnlyList<Gender> _genders = Enum.GetValues<Gender>();
-    private static readonly IReadOnlyList<StudentStatus> _statuses = Enum.GetValues<StudentStatus>();
-    private static readonly IReadOnlyList<StudentStatus?> _statusFilterOptions =
-    [
-        StudentStatus.Studying,
-        StudentStatus.OnLeave,
-        StudentStatus.DroppedOut,
-        StudentStatus.Graduated
-    ];
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private static readonly IReadOnlyList<SelectOption<Gender>> _genderOptions =
+        Enum.GetValues<Gender>()
+            .Select(g => new SelectOption<Gender>(g, g.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<StudentStatus>> _statusOptions =
+        Enum.GetValues<StudentStatus>()
+            .Select(s => new SelectOption<StudentStatus>(s, s.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<StudentStatus?>> _statusFilterOptions =
+        Enum.GetValues<StudentStatus>()
+            .Select(s => new SelectOption<StudentStatus?>(s, s.ToVietnamese()))
+            .ToList();
 
     private ActiveSessionValidationDto? _liveUser;
     private RadzenDataGrid<StudentListItemDto>? _studentsGrid;
@@ -392,6 +433,7 @@
     private bool _isLoading = true;
     private bool _isBusy;
     private bool _canManageStudents;
+    private bool _canCreateStudentAccounts;
     private UserFriendlyError? _error;
     private string? _successMessage;
 
@@ -428,6 +470,7 @@
         }
 
         _canManageStudents = _liveUser.Permissions.Contains(PermissionCatalog.Personnel.ManageStudents);
+        _canCreateStudentAccounts = _liveUser.Permissions.Contains(PermissionCatalog.Identity.CreateStudentAccounts);
 
         if (_liveUser.Permissions.Contains(PermissionCatalog.Personnel.ViewClasses)
             || _liveUser.Permissions.Contains(PermissionCatalog.Personnel.ManageClasses)

@@ -82,6 +82,48 @@ public sealed record RolePermissionSummaryDto(
     int AssignedUsersCount,
     IReadOnlyList<string> PermissionCodes);
 
+public sealed record UnlinkedStudentLookupDto(
+    Guid StudentId,
+    string StudentCode,
+    string FullName,
+    DateOnly DateOfBirth,
+    string? Email,
+    string? PhoneNumber,
+    Guid PlatoonClassId,
+    string PlatoonClassCode,
+    string PlatoonClassName,
+    string SuggestedUserName,
+    string DisplayLabel);
+
+public sealed record UnlinkedStaffLookupDto(
+    Guid StaffId,
+    Guid? LecturerId,
+    bool IsLecturer,
+    string StaffCode,
+    string FullName,
+    string? Email,
+    string? PhoneNumber,
+    string UnitName,
+    string? PositionTitle,
+    Guid? FacultyId,
+    string? FacultyCode,
+    string? FacultyName,
+    string SuggestedUserName,
+    string DisplayLabel);
+
+public sealed record ScopeTargetLookupDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string DisplayLabel);
+
+public sealed record AccountManagementLookupsDto(
+    IReadOnlyList<UnlinkedStudentLookupDto> UnlinkedStudents,
+    IReadOnlyList<UnlinkedStaffLookupDto> UnlinkedStaff,
+    IReadOnlyList<ScopeTargetLookupDto> Faculties,
+    IReadOnlyList<ScopeTargetLookupDto> Classes,
+    IReadOnlyList<ScopeTargetLookupDto> CourseOfferings);
+
 /// <summary>
 /// Application boundary for ASP.NET Core Identity + Custom RBAC/Data Scope operations in [Identity] schema.
 /// </summary>
@@ -138,6 +180,9 @@ public interface IIdentityAccountService
 
     Task<PagedResult<UserAccountListItemDto>> GetAccountsPagedAsync(
         GetAccountsPagedQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<AccountManagementLookupsDto> GetAccountManagementLookupsAsync(
         CancellationToken cancellationToken = default);
 
     Task<Guid> CreateAccountAsync(

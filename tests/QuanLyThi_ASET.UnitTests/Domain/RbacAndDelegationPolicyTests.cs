@@ -8,14 +8,26 @@ public sealed class RbacAndDelegationPolicyTests
 {
     [Theory]
     [InlineData(SystemRoles.BoardOfDirectors, PermissionCatalog.Grades.LockOrUnlockGradeSheet, "RBAC_BGD_SEPARATION_OF_DUTIES")]
+    [InlineData(SystemRoles.BoardOfDirectors, PermissionCatalog.Eligibility.Manage, "RBAC_BGD_SEPARATION_OF_DUTIES")]
+    [InlineData(SystemRoles.BoardOfDirectors, PermissionCatalog.Eligibility.Approve, "RBAC_BGD_SEPARATION_OF_DUTIES")]
     [InlineData(SystemRoles.SystemAdmin, PermissionCatalog.Grades.EnterFinalGrades, "RBAC_ADMIN_SEPARATION_OF_DUTIES")]
     [InlineData(SystemRoles.SystemAdmin, PermissionCatalog.Examination.ManageExams, "RBAC_ADMIN_SEPARATION_OF_DUTIES")]
+    [InlineData(SystemRoles.SystemAdmin, PermissionCatalog.Eligibility.Manage, "RBAC_ADMIN_SEPARATION_OF_DUTIES")]
+    [InlineData(SystemRoles.SystemAdmin, PermissionCatalog.Eligibility.Approve, "RBAC_ADMIN_SEPARATION_OF_DUTIES")]
+    [InlineData(SystemRoles.AcademicAffairs, PermissionCatalog.Eligibility.Manage, "RBAC_QLDT_NO_HOMEROOM_ELIGIBILITY_APPROVAL")]
+    [InlineData(SystemRoles.AcademicAffairs, PermissionCatalog.Eligibility.Approve, "RBAC_QLDT_NO_HOMEROOM_ELIGIBILITY_APPROVAL")]
+    [InlineData(SystemRoles.StudentAffairs, PermissionCatalog.Eligibility.Manage, "RBAC_STUDENT_AFFAIRS_NO_GRADE_EDIT")]
+    [InlineData(SystemRoles.StudentAffairs, PermissionCatalog.Eligibility.Approve, "RBAC_STUDENT_AFFAIRS_NO_GRADE_EDIT")]
+    [InlineData(SystemRoles.Faculty, PermissionCatalog.Eligibility.Manage, "RBAC_FACULTY_NO_SHEET_UNLOCK")]
+    [InlineData(SystemRoles.Faculty, PermissionCatalog.Eligibility.Approve, "RBAC_FACULTY_NO_SHEET_UNLOCK")]
     [InlineData(SystemRoles.Invigilator, PermissionCatalog.Grades.EnterComponentGrades, "RBAC_INVIGILATOR_NO_GRADE_ENTRY")]
     [InlineData(SystemRoles.Lecturer, PermissionCatalog.Grades.EnterFinalGrades, "RBAC_LECTURER_NO_CP_ENTRY")]
+    [InlineData(SystemRoles.Lecturer, PermissionCatalog.Eligibility.Approve, "RBAC_LECTURER_NO_CP_ENTRY")]
     [InlineData(SystemRoles.StudentAffairs, PermissionCatalog.Grades.EnterComponentGrades, "RBAC_STUDENT_AFFAIRS_NO_GRADE_EDIT")]
     [InlineData(SystemRoles.HomeroomTeacher, PermissionCatalog.Grades.LockOrUnlockGradeSheet, "RBAC_STUDENT_AFFAIRS_NO_GRADE_EDIT")]
     [InlineData(SystemRoles.Faculty, PermissionCatalog.Grades.LockOrUnlockGradeSheet, "RBAC_FACULTY_NO_SHEET_UNLOCK")]
     [InlineData(SystemRoles.Student, PermissionCatalog.Identity.ManageStaffAccounts, "RBAC_STUDENT_LEAST_PRIVILEGE")]
+    [InlineData(SystemRoles.Student, PermissionCatalog.Eligibility.View, "RBAC_STUDENT_LEAST_PRIVILEGE")]
     public void ValidateRolePermissionsAssignment_Should_Block_Forbidden_Sensitive_Permissions(
         string roleCode,
         string forbiddenPermission,
