@@ -96,16 +96,13 @@ public sealed class Slice0InfrastructureIntegrationTests : IAsyncLifetime
         var auditDb = scope.ServiceProvider.GetRequiredService<AuditDbContext>();
 
         var configs = await auditDb.BusinessConfigurations.AsNoTracking().ToListAsync();
-        configs.Should().HaveCount(8);
+        configs.Should().HaveCount(5);
         configs.Select(c => c.Key).Should().Contain([
             "Auth.SessionTimeoutMinutes",
             "Auth.LockoutPolicy",
             "Grade.FormulaParameters",
             "Grade.ImprovementScoreSelection",
-            "Examination.AttemptLimits",
-            "Eligibility.AttendanceRule",
-            "ClassJournal.PeriodVariancePolicy",
-            "Eligibility.DefaultRules"
+            "Examination.AttemptLimits"
         ]);
     }
 

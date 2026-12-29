@@ -125,52 +125,12 @@ public static class AccountDelegationPolicy
                 "DELEGATION_FACULTY_OUT_OF_SCOPE",
                 "Khoa chỉ được tạo và quản lý tài khoản giảng viên thuộc đúng Khoa mình quản lý.");
 
-            Guard.Ensure(
-                targetScopes.All(s => s.ScopeType == DataScopeType.Faculty),
-                "DELEGATION_FACULTY_SCOPE_EXCEEDED",
-                "Khoa chỉ được cấp phạm vi Khoa cho tài khoản giảng viên, không được cấp loại phạm vi khác.");
-
             return;
         }
 
         throw new DomainException(
             "DELEGATION_CREATE_ACCOUNT_FORBIDDEN",
             "Bạn không có thẩm quyền tạo loại tài khoản này.");
-    }
-
-    /// <summary>
-    /// Decides whether an actor may reset the password of, disable or re-enable an existing account (FR-IAM-004..006, FR-IAM-009).
-    /// Seeing an account in the list never implies managing it:
-    /// - ManageStaffAccounts: Staff and Technical accounts; an account holding ADMIN also requires ManageRolesAndPermissions
-    /// - ManageFacultyAccounts: accounts of the actor's own Faculty whose only role is GIANG_VIEN
-    /// - CreateStudentAccounts: Student accounts, institution-wide (PQLHV) or in the actor's assigned classes (CHU_NHIEM)
-    /// </summary>
-    public static bool CanManageAccount(
-        IReadOnlySet<string> actorPermissions,
-        IReadOnlySet<Guid> actorFacultyIds,
-        IReadOnlySet<Guid> actorHomeroomClassIds,
-        bool actorHasInstitutionStudentScope,
-        AccountCategory targetCategory,
-        IReadOnlySet<string> targetRoles,
-        IReadOnlySet<Guid> targetFacultyIds,
-        IReadOnlySet<Guid> targetClassIds)
-    {
-        if (targetCategory == AccountCategory.Student)
-        {
-            return actorPermissions.Contains(PermissionCatalog.Identity.CreateStudentAccounts)
-                   && (actorHasInstitutionStudentScope || targetClassIds.Any(actorHomeroomClassIds.Contains));
-        }
-
-        if (actorPermissions.Contains(PermissionCatalog.Identity.ManageStaffAccounts))
-        {
-            return !targetRoles.Contains(SystemRoles.SystemAdmin)
-                   || actorPermissions.Contains(PermissionCatalog.Identity.ManageRolesAndPermissions);
-        }
-
-        return actorPermissions.Contains(PermissionCatalog.Identity.ManageFacultyAccounts)
-               && targetCategory == AccountCategory.Staff
-               && targetRoles.SetEquals([SystemRoles.Lecturer])
-               && BelongsToActorFaculties(targetFacultyIds, actorFacultyIds);
     }
 
     /// <summary>
@@ -232,7 +192,8 @@ public static class AccountDelegationPolicy
 
             if (string.Equals(changedRole, SystemRoles.Lecturer, StringComparison.OrdinalIgnoreCase)
                 && actorPermissions.Contains(PermissionCatalog.Identity.ManageFacultyAccounts)
-                && BelongsToActorFaculties(targetExistingFacultyIds, actorFacultyIds))
+                && targetExistingFacultyIds.Count > 0
+                && targetExistingFacultyIds.All(actorFacultyIds.Contains))
             {
                 continue;
             }
@@ -242,71 +203,4 @@ public static class AccountDelegationPolicy
                 $"Bạn không có thẩm quyền cấp hoặc thu hồi vai trò '{SystemRoles.GetDisplayName(changedRole)}' trên tài khoản này.");
         }
     }
-
-    /// <summary>
-    /// Validates every data scope granted to or revoked from an existing account, with the same delegation as
-    /// ValidateRoleModificationAuthority. Anything not listed here is rejected:
-    /// - ManageStaffAccounts: any scope
-    /// - PQLHV (AssignHomeroomRole): Class scopes on Staff holding CHU_NHIEM
-    /// - QLĐT (AssignInvigilatorRole): SessionRoom scopes on Staff holding COI_THI, never on an account holding ADMIN
-    /// - Khoa (ManageFacultyAccounts): scopes of their own Faculty on GIANG_VIEN of their own Faculty
-    /// A granted scope needs the role after the change; a revoked scope needs the role before the change.
-    /// </summary>
-    public static void ValidateScopeModificationAuthority(
-        IReadOnlySet<string> actorPermissions,
-        IReadOnlySet<Guid> actorFacultyIds,
-        AccountCategory targetCategory,
-        IReadOnlySet<Guid> targetExistingFacultyIds,
-        IReadOnlySet<string> existingRoles,
-        IReadOnlySet<string> desiredRoles,
-        IReadOnlyCollection<ScopeAssignmentSpec> grantedScopes,
-        IReadOnlyCollection<ScopeAssignmentSpec> revokedScopes)
-    {
-        if (actorPermissions.Contains(PermissionCatalog.Identity.ManageStaffAccounts))
-        {
-            return;
-        }
-
-        foreach (var scope in grantedScopes)
-        {
-            EnsureDelegated(scope, desiredRoles);
-        }
-
-        foreach (var scope in revokedScopes)
-        {
-            EnsureDelegated(scope, existingRoles);
-        }
-
-        void EnsureDelegated(ScopeAssignmentSpec scope, IReadOnlySet<string> targetRoles)
-        {
-            var isDelegated = targetCategory == AccountCategory.Staff && scope.ScopeType switch
-            {
-                DataScopeType.Class =>
-                    actorPermissions.Contains(PermissionCatalog.Identity.AssignHomeroomRole)
-                    && targetRoles.Contains(SystemRoles.HomeroomTeacher),
-
-                DataScopeType.SessionRoom =>
-                    actorPermissions.Contains(PermissionCatalog.Identity.AssignInvigilatorRole)
-                    && targetRoles.Contains(SystemRoles.Invigilator)
-                    && !existingRoles.Contains(SystemRoles.SystemAdmin),
-
-                DataScopeType.Faculty =>
-                    actorPermissions.Contains(PermissionCatalog.Identity.ManageFacultyAccounts)
-                    && targetRoles.Contains(SystemRoles.Lecturer)
-                    && BelongsToActorFaculties(targetExistingFacultyIds, actorFacultyIds)
-                    && scope.TargetEntityId is Guid facultyId
-                    && actorFacultyIds.Contains(facultyId),
-
-                _ => false
-            };
-
-            Guard.Ensure(
-                isDelegated,
-                "DELEGATION_SCOPE_CHANGE_FORBIDDEN",
-                $"Bạn không có thẩm quyền cấp hoặc thu hồi phạm vi '{scope.TargetDisplayName ?? scope.ScopeType.ToString()}' trên tài khoản này, hoặc tài khoản chưa có vai trò đi kèm phạm vi đó.");
-        }
-    }
-
-    private static bool BelongsToActorFaculties(IReadOnlySet<Guid> targetFacultyIds, IReadOnlySet<Guid> actorFacultyIds)
-        => targetFacultyIds.Count > 0 && targetFacultyIds.All(actorFacultyIds.Contains);
 }

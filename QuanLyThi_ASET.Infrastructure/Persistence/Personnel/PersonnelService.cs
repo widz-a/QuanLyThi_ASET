@@ -351,7 +351,6 @@ public sealed class PersonnelService(
         if (command.UserId.HasValue)
         {
             await EnsureUserAccountAvailableForStaffAsync(command.UserId.Value, excludeStaffId: null, cancellationToken);
-            await EnforceLecturerAccountLinkAuthorityAsync(command.UserId.Value, scope, cancellationToken);
         }
 
         var now = clock.BusinessNow;
@@ -432,15 +431,6 @@ public sealed class PersonnelService(
             await EnsureUserAccountAvailableForStaffAsync(command.UserId.Value, excludeStaffId: staff.Id, cancellationToken);
         }
 
-        // The account follows the profile only when the link or the Faculty changes, and only if the actor may manage it.
-        // Any other edit leaves the account alone, so Khoa can still edit lecturers who also hold other roles.
-        var accountNeedsFacultySync = command.UserId.HasValue
-                                      && (command.UserId != staff.UserId || faculty.Id != lecturer.FacultyId);
-        if (accountNeedsFacultySync)
-        {
-            await EnforceLecturerAccountLinkAuthorityAsync(command.UserId!.Value, scope, cancellationToken);
-        }
-
         var before = new
         {
             staff.FullName,
@@ -478,9 +468,9 @@ public sealed class PersonnelService(
 
         await personnelDb.SaveChangesAsync(cancellationToken);
 
-        if (accountNeedsFacultySync)
+        if (command.UserId.HasValue)
         {
-            await SyncLecturerIdentityScopeAsync(command.UserId!.Value, faculty, now, actor, cancellationToken);
+            await SyncLecturerIdentityScopeAsync(command.UserId.Value, faculty, now, actor, cancellationToken);
         }
 
         await auditService.RecordAsync(
@@ -1278,57 +1268,6 @@ public sealed class PersonnelService(
             "Bạn chỉ được phép tạo hoặc cập nhật giảng viên thuộc đúng Khoa mình quản lý.");
     }
 
-    /// <summary>
-    /// Linking an account to a lecturer profile, or moving a linked profile, also moves the account into the profile's
-    /// Faculty (SyncLecturerIdentityScopeAsync), so an actor without ManageFaculties may only do it with an account
-    /// they already manage (AccountDelegationPolicy.CanManageAccount).
-    /// </summary>
-    private async Task EnforceLecturerAccountLinkAuthorityAsync(
-        Guid userId,
-        UserDataScopeContext actorScope,
-        CancellationToken cancellationToken)
-    {
-        if (currentUser.HasPermission(PermissionCatalog.Personnel.ManageFaculties))
-        {
-            return;
-        }
-
-        var targetCategory = await identityDb.Users
-            .AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => u.Category)
-            .SingleAsync(cancellationToken);
-
-        var targetRoles = await (
-            from ur in identityDb.UserRoles.AsNoTracking()
-            join r in identityDb.Roles.AsNoTracking() on ur.RoleId equals r.Id
-            where ur.UserId == userId
-            select r.Name!)
-            .ToListAsync(cancellationToken);
-
-        var targetScopes = await identityDb.UserDataScopes
-            .AsNoTracking()
-            .Where(s => s.UserId == userId && s.IsActive && s.TargetEntityId != null)
-            .Select(s => new { s.ScopeType, TargetId = s.TargetEntityId!.Value })
-            .ToListAsync(cancellationToken);
-
-        var canManage = AccountDelegationPolicy.CanManageAccount(
-            actorPermissions: currentUser.Permissions,
-            actorFacultyIds: actorScope.FacultyIds,
-            actorHomeroomClassIds: actorScope.HomeroomClassIds,
-            actorHasInstitutionStudentScope: actorScope.HasInstitutionWideStudentManage,
-            targetCategory: targetCategory,
-            targetRoles: targetRoles.ToHashSet(StringComparer.OrdinalIgnoreCase),
-            targetFacultyIds: targetScopes.Where(s => s.ScopeType == DataScopeType.Faculty).Select(s => s.TargetId).ToHashSet(),
-            targetClassIds: targetScopes.Where(s => s.ScopeType == DataScopeType.Class).Select(s => s.TargetId).ToHashSet());
-
-        if (!canManage)
-        {
-            throw new ForbiddenAccessException(
-                "Bạn chỉ được liên kết hoặc chuyển khoa cho tài khoản mình có quyền quản lý (với Khoa: giảng viên của khoa mình, không kiêm vai trò khác).");
-        }
-    }
-
     private IQueryable<SchoolClass> ApplyClassReadScope(
         IQueryable<SchoolClass> query,
         UserDataScopeContext scope)
@@ -1368,9 +1307,7 @@ public sealed class PersonnelService(
             return query;
         }
 
-        // Students also hold ViewStudents and a Class scope, so only the CHU_NHIEM role opens a whole class.
-        var hasHomeroomScope = currentUser.Roles.Contains(SystemRoles.HomeroomTeacher)
-                               && currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
+        var hasHomeroomScope = currentUser.HasPermission(PermissionCatalog.Personnel.ViewStudents)
                                && scope.HomeroomClassIds.Count > 0;
 
         // Lecturer sees students enrolled in their assigned Course Offerings (04_RBAC_PERMISSION_MATRIX L45)
