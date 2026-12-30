@@ -18,10 +18,11 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Seed;
 public static class IdentityCatalogAndDemoSeeder
 {
     // Deterministic GUIDs for development demo scopes so Slices 2..8 seed data link cleanly
-    public static readonly Guid DemoFacultyCnttId = Guid.Parse("11111111-1111-4111-8111-111111111101");
-    public static readonly Guid DemoFacultyAnNinhMangId = Guid.Parse("11111111-1111-4111-8111-111111111102");
-    public static readonly Guid DemoPlatoonB1D48Id = Guid.Parse("22222222-2222-4222-8222-222222222201");
-    public static readonly Guid DemoPlatoonB2D48Id = Guid.Parse("22222222-2222-4222-8222-222222222202");
+    public static readonly Guid DemoFacultyK12Id = Guid.Parse("11111111-1111-4111-8111-111111111101");
+    public static readonly Guid DemoFacultyK7Id = Guid.Parse("11111111-1111-4111-8111-111111111102");
+    public static readonly Guid DemoFacultyK4Id = Guid.Parse("11111111-1111-4111-8111-111111111106");
+    public static readonly Guid DemoPlatoonB8D14Id = Guid.Parse("22222222-2222-4222-8222-222222222201");
+    public static readonly Guid DemoPlatoonB7D14Id = Guid.Parse("22222222-2222-4222-8222-222222222202");
     public static readonly Guid DemoCourseOfferingId = Guid.Parse("33333333-3333-4333-8333-333333333301");
     public static readonly Guid DemoSessionRoomId = Guid.Parse("44444444-4444-4444-8444-444444444401");
 
@@ -316,27 +317,39 @@ public static class IdentityCatalogAndDemoSeeder
             ),
             (
                 "khoa_cntt",
-                "Thượng tá Vũ Trưởng Khoa CNTT",
+                "Thượng tá Vũ Trưởng khoa Tác chiến không gian mạng",
                 "khoacntt.demo@aset.edu.vn",
                 AccountCategory.Staff,
                 "CB-KHOA-01",
-                "K-CNTT",
-                "Khoa Công nghệ thông tin và An toàn thông tin",
+                "K12",
+                "Khoa Tác chiến không gian mạng",
                 "Trưởng khoa",
                 [SystemRoles.Faculty],
-                [(DataScopeType.Faculty, DemoFacultyCnttId, "K-CNTT", "Khoa Công nghệ thông tin và ATTT")]
+                [(DataScopeType.Faculty, DemoFacultyK12Id, "K12", "Khoa Tác chiến không gian mạng")]
             ),
             (
                 "chunhiem_b1",
-                "Đại úy Hoàng Chủ Nhiệm B1",
+                "Đại úy Hoàng Chủ Nhiệm B8",
                 "chunhiem.b1@aset.edu.vn",
                 AccountCategory.Staff,
                 "CB-CN-01",
-                "B1-D48",
-                "Phòng Quản lý học viên (Trung đội B1-D48)",
+                "B8-D14",
+                "Phòng Quản lý học viên (Trung đội B8-D14)",
                 "Cán bộ Chủ nhiệm trung đội",
                 [SystemRoles.HomeroomTeacher],
-                [(DataScopeType.Class, DemoPlatoonB1D48Id, "B1-D48", "Trung đội B1-D48")]
+                [(DataScopeType.Class, DemoPlatoonB8D14Id, "B8-D14", "Trung đội B8-D14")]
+            ),
+            (
+                "khoa_k4",
+                "Trung tá Nguyễn Trưởng khoa K4",
+                "khoak4.demo@aset.edu.vn",
+                AccountCategory.Staff,
+                "CB-KHOA-K4-01",
+                "K4",
+                "Khoa Khoa học cơ bản và Ngoại ngữ",
+                "Trưởng khoa",
+                [SystemRoles.Faculty],
+                [(DataScopeType.Faculty, DemoFacultyK4Id, "K4", "Khoa Khoa học cơ bản và Ngoại ngữ")]
             ),
             (
                 "giangvien_01",
@@ -344,13 +357,13 @@ public static class IdentityCatalogAndDemoSeeder
                 "giangvien01.demo@aset.edu.vn",
                 AccountCategory.Staff,
                 "GV-CNTT-01",
-                "K-CNTT",
-                "Khoa Công nghệ thông tin và An toàn thông tin",
+                "K12",
+                "Khoa Tác chiến không gian mạng",
                 "Giảng viên chính",
                 [SystemRoles.Lecturer],
                 [
-                    (DataScopeType.Faculty, DemoFacultyCnttId, "K-CNTT", "Khoa Công nghệ thông tin và ATTT"),
-                    (DataScopeType.CourseOffering, DemoCourseOfferingId, "HP-ATPM-261", "Học phần An toàn phần mềm - B1-D48")
+                    (DataScopeType.Faculty, DemoFacultyK12Id, "K12", "Khoa Tác chiến không gian mạng"),
+                    (DataScopeType.CourseOffering, DemoCourseOfferingId, "HP-CTDL-261", "Học phần Cấu trúc dữ liệu và giải thuật - B8-D14")
                 ]
             ),
             (
@@ -370,12 +383,12 @@ public static class IdentityCatalogAndDemoSeeder
                 "Học viên Bùi Quốc An",
                 "hocvien01.demo@aset.edu.vn",
                 AccountCategory.Student,
-                "HV480001",
-                "B1-D48",
-                "Trung đội B1-D48",
+                "HV140001",
+                "B8-D14",
+                "Trung đội B8-D14",
                 "Học viên",
                 [SystemRoles.Student],
-                [(DataScopeType.Class, DemoPlatoonB1D48Id, "B1-D48", "Trung đội B1-D48")]
+                [(DataScopeType.Class, DemoPlatoonB8D14Id, "B8-D14", "Trung đội B8-D14")]
             )
         };
 

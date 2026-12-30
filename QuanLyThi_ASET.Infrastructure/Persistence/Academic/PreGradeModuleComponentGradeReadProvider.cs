@@ -12,8 +12,8 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Academic;
 /// - In Production (or whenever demo seed is disabled): strictly returns empty (i.e., <c>(null, false)</c>) so missing
 ///   component grades are 100% honestly classified as <see cref="EligibilityClassification.NeedsData"/>.
 /// - In Development (with <c>Seed:EnableDevelopmentDemoAccounts = true</c>): provides deterministic read-only sample BP scores
-///   ONLY for the single demo Course Offering <c>HP-ATPM-261-B1</c> (clearly tagged with <c>IsDevelopmentDemoSample = true</c>)
-///   so reviewers can test Homeroom final approval &amp; Excel/PDF snapshot export, while <c>HP-DTSO-261-B2</c> remains empty to
+///   ONLY for the single demo Course Offering <c>HP-CTDL-261-B8</c> (clearly tagged with <c>IsDevelopmentDemoSample = true</c>)
+///   so reviewers can test Homeroom final approval &amp; Excel/PDF snapshot export, while <c>HP-PTTKHT-261-B7</c> remains empty to
 ///   showcase <c>NeedsData</c> blocking.
 /// - Replaced seamlessly by <c>GradeModuleComponentGradeReadProvider</c> in Slice 4 with zero changes to Slice 3D code.
 /// </summary>

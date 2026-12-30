@@ -12,7 +12,7 @@ using QuanLyThi_ASET.Infrastructure.Persistence.Personnel;
 namespace QuanLyThi_ASET.Infrastructure.Persistence.Seed;
 
 /// <summary>
-/// Development-ONLY seeder for Slice 5 ([Examination] schema: ExamRooms, sample Published Exam for HP-ATPM-261-B1,
+/// Development-ONLY seeder for Slice 5 ([Examination] schema: ExamRooms, sample Published Exam for HP-CTDL-261-B8,
 /// Session, Room allocation linked to IdentityCatalogAndDemoSeeder.DemoSessionRoomId, 3-digit SBDs, and 2 Invigilators).
 /// Never runs in Production.
 /// </summary>
@@ -52,7 +52,7 @@ public static class ExaminationDemoSeeder
         examinationDb.ExamRooms.AddRange(room101, room102, room201, roomLab301);
         await examinationDb.SaveChangesAsync(cancellationToken);
 
-        // 2. Seed sample Published EndOfCourse Exam for HP-ATPM-261-B1 (if Homeroom-approved snapshot exists)
+        // 2. Seed sample Published EndOfCourse Exam for HP-CTDL-261-B8 (if Homeroom-approved snapshot exists)
         var offering = await academicDb.CourseOfferings
             .FirstOrDefaultAsync(o => o.Id == IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, cancellationToken);
 
