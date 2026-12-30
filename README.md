@@ -96,3 +96,14 @@ Xem đầy đủ trong thư mục [`docs/`](docs/00_README.md), bao gồm:
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) – Nhật ký ADR đã chốt và các điểm nghiệp vụ đang chờ xác nhận.
 - [`docs/TEST_STATUS.md`](docs/TEST_STATUS.md) – Kết quả thực thi kiểm thử thực tế.
 - [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) – Lưu ý môi trường và giới hạn hiện tại.
+
+## 5. Triển khai production bằng Docker Compose
+
+Yêu cầu Docker Engine và Docker Compose v2 trên máy chủ Linux x64. Image SQL Server Developer phù hợp cho triển khai không thương mại; đặt `MSSQL_PID` theo edition/license SQL Server mà đơn vị sử dụng. Từ thư mục project, đặt mật khẩu SA mạnh trong môi trường triển khai (không commit vào Git), sau đó chạy:
+
+```powershell
+$env:MSSQL_SA_PASSWORD = "<mật-khẩu-mạnh-của-bạn>"
+docker compose up -d --build
+```
+
+Web mặc định lắng nghe cổng `8080`; có thể đổi cổng máy chủ bằng `WEB_PORT`. Cấu hình SMTP bằng các biến `SMTP_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USE_SSL`, `SMTP_FROM_ADDRESS`, `SMTP_FROM_DISPLAY_NAME`, `SMTP_USERNAME` và `SMTP_PASSWORD`. Đặt web sau reverse proxy có TLS khi đưa ra Internet. Compose bật migration lúc khởi động; SQL Server lưu dữ liệu trong volume `sqlserver_data`, cần đưa volume này vào chính sách backup/restore của máy chủ.
