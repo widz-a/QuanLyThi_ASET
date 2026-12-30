@@ -334,3 +334,21 @@ html, body {
         padding: 16px;
     }
 }
+/* T?t bôi ?en toàn trang */
+html, body {
+    -webkit-user-select: none; /* Safari / iOS */
+    -ms-user-select: none; /* Edge c? */
+    user-select: none;
+}
+
+/* Gi? l?i kh? n?ng bôi ?en trong ô nh?p li?u (r?t quan tr?ng cho form & Radzen inputs) */
+input,
+textarea,
+[contenteditable="true"],
+.rz-textbox,
+.rz-textarea,
+.rz-numeric-input input {
+    -webkit-user-select: text;
+    -ms-user-select: text;
+    user-select: text;
+}
