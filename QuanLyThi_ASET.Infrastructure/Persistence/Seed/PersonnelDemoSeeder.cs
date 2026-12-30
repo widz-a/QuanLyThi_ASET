@@ -17,8 +17,16 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Seed;
 public static class PersonnelDemoSeeder
 {
     public static readonly Guid DemoFacultyLlctId = Guid.Parse("11111111-1111-4111-8111-111111111103");
-    public static readonly Guid DemoCustomClassEng1Id = Guid.Parse("22222222-2222-4222-8222-222222222211");
-    public static readonly Guid DemoCustomClassEng2Id = Guid.Parse("22222222-2222-4222-8222-222222222212");
+    public static readonly Guid DemoFacultyK2Id = Guid.Parse("11111111-1111-4111-8111-111111111104");
+    public static readonly Guid DemoFacultyK3Id = Guid.Parse("11111111-1111-4111-8111-111111111105");
+    public static readonly Guid DemoFacultyK5Id = Guid.Parse("11111111-1111-4111-8111-111111111107");
+    private static readonly Guid DemoFacultyK6Id = Guid.Parse("11111111-1111-4111-8111-111111111108");
+    private static readonly Guid DemoFacultyK8Id = Guid.Parse("11111111-1111-4111-8111-111111111109");
+    private static readonly Guid DemoFacultyK9Id = Guid.Parse("11111111-1111-4111-8111-111111111110");
+    private static readonly Guid DemoFacultyK10Id = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    private static readonly Guid DemoFacultyK11Id = Guid.Parse("11111111-1111-4111-8111-111111111112");
+    public static readonly Guid DemoCustomClassNgoaiNguN1Id = Guid.Parse("22222222-2222-4222-8222-222222222211");
+    public static readonly Guid DemoCustomClassNgoaiNguN2Id = Guid.Parse("22222222-2222-4222-8222-222222222212");
 
     public static async Task SeedDevelopmentPersonnelAsync(
         PersonnelDbContext personnelDb,
@@ -42,75 +50,74 @@ public static class PersonnelDemoSeeder
             return;
         }
 
-        // 1. Seed 3 Faculties using deterministic IDs aligned with Slice 1 demo scopes
-        var facCntt = Faculty.Create(
-            "K-CNTT",
-            "Khoa Công nghệ thông tin và An toàn thông tin",
-            "Đào tạo chuyên ngành CNTT, An toàn phần mềm và Kỹ thuật mật mã",
-            now,
-            "dev-demo-seeder",
-            IdentityCatalogAndDemoSeeder.DemoFacultyCnttId);
-
-        var facAnm = Faculty.Create(
-            "K-ANM",
-            "Khoa An ninh mạng và Phòng chống tội phạm sử dụng công nghệ cao",
-            "Đào tạo nghiệp vụ an ninh mạng và điều tra số",
-            now,
-            "dev-demo-seeder",
-            IdentityCatalogAndDemoSeeder.DemoFacultyAnNinhMangId);
-
-        var facLlct = Faculty.Create(
-            "K-LLCT",
-            "Khoa Lý luận chính trị và Khoa học xã hội nhân văn",
-            "Đào tạo khối kiến thức đại cương, chính trị và ngoại ngữ",
-            now,
-            "dev-demo-seeder",
-            DemoFacultyLlctId);
-
-        personnelDb.Faculties.AddRange(facCntt, facAnm, facLlct);
+        // 1. Seed the faculty catalog from the Development workbook using deterministic IDs.
+        var facultySpecs = new (string Code, string Name, Guid Id)[]
+        {
+            ("K1", "Khoa Lý luận chính trị, Khoa học xã hội và nhân văn", DemoFacultyLlctId),
+            ("K2", "Khoa Luật", DemoFacultyK2Id),
+            ("K3", "Khoa Nghiệp vụ cơ bản", DemoFacultyK3Id),
+            ("K4", "Khoa Khoa học cơ bản và Ngoại ngữ", IdentityCatalogAndDemoSeeder.DemoFacultyK4Id),
+            ("K5", "Khoa Quân sự, Võ thuật và Thể dục thể thao", DemoFacultyK5Id),
+            ("K6", "Khoa Mật mã", DemoFacultyK6Id),
+            ("K7", "Khoa Công nghệ và An toàn thông tin", IdentityCatalogAndDemoSeeder.DemoFacultyK7Id),
+            ("K8", "Khoa Điện tử viễn thông và Kỹ thuật nghiệp vụ", DemoFacultyK8Id),
+            ("K9", "Khoa Hồ sơ - Lưu trữ", DemoFacultyK9Id),
+            ("K10", "Khoa Hậu cần", DemoFacultyK10Id),
+            ("K11", "Khoa Y dược", DemoFacultyK11Id),
+            ("K12", "Khoa Tác chiến không gian mạng", IdentityCatalogAndDemoSeeder.DemoFacultyK12Id)
+        };
+        var faculties = facultySpecs.ToDictionary(
+            spec => spec.Code,
+            spec => Faculty.Create(spec.Code, spec.Name, null, now, "dev-demo-seeder", spec.Id),
+            StringComparer.OrdinalIgnoreCase);
+        var facCntt = faculties["K12"];
+        var facAnm = faculties["K7"];
+        var facLlct = faculties["K1"];
+        var facK4 = faculties["K4"];
+        personnelDb.Faculties.AddRange(faculties.Values);
 
         // 2. Seed PLATOON and CUSTOM Classes
-        var platoonB1 = SchoolClass.Create(
-            "B1-D48",
-            "Trung đội B1 - Khóa D48 Công nghệ thông tin",
+        var platoonB8 = SchoolClass.Create(
+            "B8-D14",
+            "Trung đội B8 - Khóa D14",
             ClassType.Platoon,
-            "Khóa D48",
-            "Trung đội quản lý học viên chuyên ngành An toàn phần mềm",
+            "Khóa D14",
+            "Trung đội quản lý học viên khóa D14",
             now,
             "dev-demo-seeder",
-            IdentityCatalogAndDemoSeeder.DemoPlatoonB1D48Id);
+            IdentityCatalogAndDemoSeeder.DemoPlatoonB8D14Id);
 
-        var platoonB2 = SchoolClass.Create(
-            "B2-D48",
-            "Trung đội B2 - Khóa D48 An ninh mạng",
+        var platoonB7 = SchoolClass.Create(
+            "B7-D14",
+            "Trung đội B7 - Khóa D14",
             ClassType.Platoon,
-            "Khóa D48",
-            "Trung đội quản lý học viên chuyên ngành An ninh mạng",
+            "Khóa D14",
+            "Trung đội quản lý học viên khóa D14",
             now,
             "dev-demo-seeder",
-            IdentityCatalogAndDemoSeeder.DemoPlatoonB2D48Id);
+            IdentityCatalogAndDemoSeeder.DemoPlatoonB7D14Id);
 
-        var customEng1 = SchoolClass.Create(
-            "ANH-N1-D48",
-            "Lớp Tiếng Anh chuyên ngành Nhóm 1 (Trình độ B1)",
+        var customNgoaiNguN1 = SchoolClass.Create(
+            "NN1-N1-D14",
+            "Lớp ghép Ngoại ngữ 1 Nhóm 1",
             ClassType.Custom,
-            "Khóa D48",
-            "Nhóm giảng dạy ngoại ngữ ghép học viên từ B1-D48 và B2-D48",
+            "Khóa D14",
+            "Nhóm học phần ghép học viên từ B7-D14 và B8-D14",
             now,
             "dev-demo-seeder",
-            DemoCustomClassEng1Id);
+            DemoCustomClassNgoaiNguN1Id);
 
-        var customEng2 = SchoolClass.Create(
-            "ANH-N2-D48",
-            "Lớp Tiếng Anh chuyên ngành Nhóm 2 (Trình độ A2)",
+        var customNgoaiNguN2 = SchoolClass.Create(
+            "NN1-N2-D14",
+            "Lớp ghép Ngoại ngữ 1 Nhóm 2",
             ClassType.Custom,
-            "Khóa D48",
-            "Nhóm giảng dạy ngoại ngữ cơ bản",
+            "Khóa D14",
+            "Nhóm học phần ghép",
             now,
             "dev-demo-seeder",
-            DemoCustomClassEng2Id);
+            DemoCustomClassNgoaiNguN2Id);
 
-        personnelDb.Classes.AddRange(platoonB1, platoonB2, customEng1, customEng2);
+        personnelDb.Classes.AddRange(platoonB8, platoonB7, customNgoaiNguN1, customNgoaiNguN2);
         await personnelDb.SaveChangesAsync(cancellationToken);
 
         // Lookup demo Identity accounts from Slice 1
@@ -177,7 +184,21 @@ public static class PersonnelDemoSeeder
             now,
             "dev-demo-seeder");
 
-        var staffHomeroomB1 = Staff.Create(
+        var staffKhoaK4 = Staff.Create(
+            "CB-KHOA-K4-01",
+            "Nguyễn Minh Trang",
+            Gender.Female,
+            new DateOnly(1984, 6, 12),
+            "khoak4.demo@aset.edu.vn",
+            "0912000105",
+            facK4.Name,
+            "Trưởng khoa",
+            facK4.Id,
+            GetUserId("khoa_k4"),
+            now,
+            "dev-demo-seeder");
+
+        var staffHomeroomB8 = Staff.Create(
             "CB-CN-01",
             "Hoàng Văn Kiên",
             Gender.Male,
@@ -191,7 +212,7 @@ public static class PersonnelDemoSeeder
             now,
             "dev-demo-seeder");
 
-        var staffHomeroomB2 = Staff.Create(
+        var staffHomeroomB7 = Staff.Create(
             "CB-CN-02",
             "Lê Thanh Tùng",
             Gender.Male,
@@ -224,22 +245,24 @@ public static class PersonnelDemoSeeder
             staffGv01,
             staffGv02,
             staffGvAnm,
-            staffHomeroomB1,
-            staffHomeroomB2,
+            staffKhoaK4,
+            staffHomeroomB8,
+            staffHomeroomB7,
             staffCoiThi);
 
         personnelDb.Lecturers.AddRange(
             Lecturer.Create(staffKhoaCntt.Id, facCntt.Id, "Tiến sĩ", "An toàn hệ thống thông tin", now, "dev-demo-seeder"),
             Lecturer.Create(staffGv01.Id, facCntt.Id, "Thạc sĩ", "Kỹ thuật phần mềm an toàn", now, "dev-demo-seeder"),
             Lecturer.Create(staffGv02.Id, facCntt.Id, "Thạc sĩ", "Cơ sở dữ liệu & Mật mã", now, "dev-demo-seeder"),
-            Lecturer.Create(staffGvAnm.Id, facAnm.Id, "Tiến sĩ", "Phân tích mã độc & Điều tra số", now, "dev-demo-seeder"));
+            Lecturer.Create(staffGvAnm.Id, facAnm.Id, "Tiến sĩ", "Phân tích mã độc & Điều tra số", now, "dev-demo-seeder"),
+            Lecturer.Create(staffKhoaK4.Id, facK4.Id, "Thạc sĩ", "Ngoại ngữ", now, "dev-demo-seeder"));
 
         // 4. Seed Homeroom Assignments
         personnelDb.HomeroomAssignments.AddRange(
-            HomeroomAssignment.Assign(platoonB1.Id, staffHomeroomB1.Id, now.AddMonths(-3), "dev-demo-seeder", "Phân công chủ nhiệm đầu khóa D48"),
-            HomeroomAssignment.Assign(platoonB2.Id, staffHomeroomB2.Id, now.AddMonths(-3), "dev-demo-seeder", "Phân công chủ nhiệm đầu khóa D48"));
+            HomeroomAssignment.Assign(platoonB8.Id, staffHomeroomB8.Id, now.AddMonths(-3), "dev-demo-seeder", "Phân công chủ nhiệm đầu khóa D14"),
+            HomeroomAssignment.Assign(platoonB7.Id, staffHomeroomB7.Id, now.AddMonths(-3), "dev-demo-seeder", "Phân công chủ nhiệm đầu khóa D14"));
 
-        // 5. Seed Students across B1-D48 and B2-D48 + Custom English Classes
+        // 5. Seed Students across B8-D14 and B7-D14 + Custom subject groups
         var studentSpecs = new (
             string Code,
             string FullName,
@@ -251,14 +274,14 @@ public static class PersonnelDemoSeeder
             Guid CustomClassId,
             Guid? LinkedUserId)[]
         {
-            ("HV480001", "Bùi Quốc An", new DateOnly(2006, 3, 15), Gender.Male, "Hà Nội", "hocvien01.demo@aset.edu.vn", platoonB1.Id, customEng1.Id, GetUserId("hocvien_01")),
-            ("HV480002", "Nguyễn Hoàng Anh", new DateOnly(2006, 7, 22), Gender.Male, "Hải Phòng", "hoanganh48@aset.edu.vn", platoonB1.Id, customEng1.Id, null),
-            ("HV480003", "Trần Thị Minh Châu", new DateOnly(2006, 11, 5), Gender.Female, "Nam Định", null, platoonB1.Id, customEng2.Id, null),
-            ("HV480004", "Lê Văn Dũng", new DateOnly(2006, 1, 30), Gender.Male, "Thanh Hóa", null, platoonB1.Id, customEng2.Id, null),
-            ("HV480005", "Phạm Tuấn Hùng", new DateOnly(2006, 8, 12), Gender.Male, "Nghệ An", "tuanhung48@aset.edu.vn", platoonB2.Id, customEng1.Id, null),
-            ("HV480006", "Đỗ Thu Hương", new DateOnly(2006, 4, 18), Gender.Female, "Bắc Ninh", null, platoonB2.Id, customEng1.Id, null),
-            ("HV480007", "Vũ Đức Long", new DateOnly(2006, 12, 9), Gender.Male, "Thái Bình", null, platoonB2.Id, customEng2.Id, null),
-            ("HV480008", "Hoàng Minh Quân", new DateOnly(2006, 6, 27), Gender.Male, "Phú Thọ", "minhquan48@aset.edu.vn", platoonB2.Id, customEng2.Id, null)
+            ("HV140001", "Bùi Quốc An", new DateOnly(2006, 3, 15), Gender.Male, "Hà Nội", "hocvien01.demo@aset.edu.vn", platoonB8.Id, customNgoaiNguN1.Id, GetUserId("hocvien_01")),
+            ("HV140002", "Nguyễn Hoàng Anh", new DateOnly(2006, 7, 22), Gender.Male, "Hải Phòng", "hoanganh14@aset.edu.vn", platoonB8.Id, customNgoaiNguN1.Id, null),
+            ("HV140003", "Trần Thị Minh Châu", new DateOnly(2006, 11, 5), Gender.Female, "Nam Định", null, platoonB8.Id, customNgoaiNguN2.Id, null),
+            ("HV140004", "Lê Văn Dũng", new DateOnly(2006, 1, 30), Gender.Male, "Thanh Hóa", null, platoonB8.Id, customNgoaiNguN2.Id, null),
+            ("HV140005", "Phạm Tuấn Hùng", new DateOnly(2006, 8, 12), Gender.Male, "Nghệ An", "tuanhung14@aset.edu.vn", platoonB7.Id, customNgoaiNguN1.Id, null),
+            ("HV140006", "Đỗ Thu Hương", new DateOnly(2006, 4, 18), Gender.Female, "Bắc Ninh", null, platoonB7.Id, customNgoaiNguN1.Id, null),
+            ("HV140007", "Vũ Đức Long", new DateOnly(2006, 12, 9), Gender.Male, "Thái Bình", null, platoonB7.Id, customNgoaiNguN2.Id, null),
+            ("HV140008", "Hoàng Minh Quân", new DateOnly(2006, 6, 27), Gender.Male, "Phú Thọ", "minhquan14@aset.edu.vn", platoonB7.Id, customNgoaiNguN2.Id, null)
         };
 
         var enrollDate = now.AddMonths(-3);
@@ -294,19 +317,19 @@ public static class PersonnelDemoSeeder
                 ClassType.Custom,
                 enrollDate.AddDays(7),
                 "dev-demo-seeder",
-                "Xếp lớp Tiếng Anh theo trình độ đầu vào"));
+                "Xếp lớp ghép môn Ngoại ngữ 1"));
 
             personnelDb.StudentStatusHistories.Add(StudentStatusHistory.Create(
                 student.Id,
                 null,
                 StudentStatus.Studying,
                 DateOnly.FromDateTime(enrollDate.DateTime),
-                "Tiếp nhận nhập học khóa D48",
+                "Tiếp nhận nhập học khóa D14",
                 enrollDate,
                 "dev-demo-seeder"));
         }
 
         await personnelDb.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Seeded Development-only [Personnel] demo data (3 Faculties, 4 Classes, 7 Staff, 4 Lecturers, 8 Students).");
+        logger.LogInformation("Seeded Development-only [Personnel] demo data ({FacultyCount} Faculties, 4 Classes, 8 Staff, 5 Lecturers, 8 Students).", faculties.Count);
     }
 }

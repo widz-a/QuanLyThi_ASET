@@ -17,8 +17,9 @@ namespace QuanLyThi_ASET.Infrastructure.Persistence.Seed;
 /// </summary>
 public static class AcademicDemoSeeder
 {
-    public static readonly Guid DemoCourseOfferingDtsoB2Id = Guid.Parse("33333333-3333-4333-8333-333333333302");
-    public static readonly Guid DemoCourseOfferingEng1Id = Guid.Parse("33333333-3333-4333-8333-333333333303");
+    public static readonly Guid DemoCourseOfferingPttkB7Id = Guid.Parse("33333333-3333-4333-8333-333333333302");
+    public static readonly Guid DemoCourseOfferingNgoaiNguN1Id = Guid.Parse("33333333-3333-4333-8333-333333333303");
+    public static readonly Guid DemoCourseOfferingNgoaiNguN2Id = Guid.Parse("33333333-3333-4333-8333-333333333304");
 
     public static async Task SeedDevelopmentAcademicAsync(
         AcademicDbContext academicDb,
@@ -107,44 +108,45 @@ public static class AcademicDemoSeeder
 
         academicDb.Semesters.AddRange(sem2526Hk2, sem2627Hk1, sem2627Hk2);
 
-        // 3. Subjects
-        var subAtpm = Subject.Create(
-            "ATPM-301",
-            "Kỹ thuật phát triển phần mềm an toàn",
-            IdentityCatalogAndDemoSeeder.DemoFacultyCnttId,
-            defaultHasPractice: true,
-            "Học phần chuyên ngành có điểm Thực hành (TH)",
+        // 3. Subjects from the Development catalog workbook.
+        var facultyIds = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["K1"] = PersonnelDemoSeeder.DemoFacultyLlctId,
+            ["K2"] = PersonnelDemoSeeder.DemoFacultyK2Id,
+            ["K3"] = PersonnelDemoSeeder.DemoFacultyK3Id,
+            ["K4"] = IdentityCatalogAndDemoSeeder.DemoFacultyK4Id,
+            ["K5"] = PersonnelDemoSeeder.DemoFacultyK5Id,
+            ["K12"] = IdentityCatalogAndDemoSeeder.DemoFacultyK12Id
+        };
+        var subjectSpecs = new (string FacultyCode, int Sequence, string Name, bool HasPractice)[]
+        {
+            ("K1", 1, "Triết học Mác-Lênin", false),
+            ("K1", 2, "Kinh tế chính trị", false),
+            ("K1", 3, "Tư tưởng Hồ Chí Minh", false),
+            ("K2", 1, "Lý luận chung nhà nước và pháp luật", false),
+            ("K2", 2, "Luật Hình sự", false),
+            ("K2", 3, "Luật Dân sự", false),
+            ("K3", 1, "Nghiệp vụ cơ sở", false),
+            ("K3", 2, "Lịch sử Công an nhân dân", false),
+            ("K4", 1, "Ngoại ngữ 1", false),
+            ("K5", 1, "Võ thuật Công an nhân dân", false),
+            ("K5", 2, "Giáo dục quốc phòng", false),
+            ("K12", 1, "Cấu trúc dữ liệu và giải thuật", true),
+            ("K12", 2, "Phân tích và thiết kế hệ thống thông tin", true)
+        };
+        var subjects = subjectSpecs.Select(spec => Subject.Create(
+            Subject.GenerateCode(spec.FacultyCode, spec.Sequence),
+            spec.Name,
+            facultyIds[spec.FacultyCode],
+            spec.HasPractice,
+            "Môn học mẫu theo danh mục Excel Development.",
             now,
-            "dev-demo-seeder");
-
-        var subMmud = Subject.Create(
-            "MMUD-302",
-            "Mật mã học ứng dụng trong CAND",
-            IdentityCatalogAndDemoSeeder.DemoFacultyCnttId,
-            defaultHasPractice: false,
-            "Học phần lý thuyết chuyên sâu không có điểm Thực hành",
-            now,
-            "dev-demo-seeder");
-
-        var subDtso = Subject.Create(
-            "DTSO-301",
-            "Điều tra số và Phân tích mã độc",
-            IdentityCatalogAndDemoSeeder.DemoFacultyAnNinhMangId,
-            defaultHasPractice: true,
-            "Học phần thực hành điều tra số trên máy tính và thiết bị di động",
-            now,
-            "dev-demo-seeder");
-
-        var subTacn = Subject.Create(
-            "TACN-201",
-            "Tiếng Anh chuyên ngành Kỹ thuật An ninh",
-            PersonnelDemoSeeder.DemoFacultyLlctId,
-            defaultHasPractice: false,
-            "Học phần ngoại ngữ mở theo lớp CUSTOM ghép trình độ",
-            now,
-            "dev-demo-seeder");
-
-        academicDb.Subjects.AddRange(subAtpm, subMmud, subDtso, subTacn);
+            "dev-demo-seeder")).ToArray();
+        var subjectsByName = subjects.ToDictionary(subject => subject.Name, StringComparer.OrdinalIgnoreCase);
+        var subCtdl = subjectsByName["Cấu trúc dữ liệu và giải thuật"];
+        var subPttk = subjectsByName["Phân tích và thiết kế hệ thống thông tin"];
+        var subNgoaiNgu = subjectsByName["Ngoại ngữ 1"];
+        academicDb.Subjects.AddRange(subjects);
         await academicDb.SaveChangesAsync(cancellationToken);
 
         // Load Lecturers from [Personnel]
@@ -156,8 +158,7 @@ public static class AcademicDemoSeeder
 
         if (!lecturersByStaffCode.TryGetValue("GV-CNTT-01", out var lecGv01Id)
             || !lecturersByStaffCode.TryGetValue("GV-CNTT-02", out var lecGv02Id)
-            || !lecturersByStaffCode.TryGetValue("CB-KHOA-01", out var lecKhoaCnttId)
-            || !lecturersByStaffCode.TryGetValue("GV-ANM-01", out var lecGvAnmId))
+            || !lecturersByStaffCode.TryGetValue("CB-KHOA-K4-01", out var lecKhoaK4Id))
         {
             return;
         }
@@ -167,10 +168,10 @@ public static class AcademicDemoSeeder
             academicDb,
             personnelDb,
             explicitId: IdentityCatalogAndDemoSeeder.DemoCourseOfferingId,
-            code: "HP-ATPM-261-B1",
+            code: "HP-CTDL-261-B8",
             semesterId: sem2627Hk1.Id,
-            subjectId: subAtpm.Id,
-            classId: IdentityCatalogAndDemoSeeder.DemoPlatoonB1D48Id,
+            subjectId: subCtdl.Id,
+            classId: IdentityCatalogAndDemoSeeder.DemoPlatoonB8D14Id,
             hasPractice: true,
             targetStatus: CourseOfferingStatus.Teaching,
             mainLecturerId: lecGv01Id,
@@ -181,14 +182,14 @@ public static class AcademicDemoSeeder
         await SeedSingleOfferingWithSnapshotAsync(
             academicDb,
             personnelDb,
-            explicitId: DemoCourseOfferingDtsoB2Id,
-            code: "HP-DTSO-261-B2",
+            explicitId: DemoCourseOfferingPttkB7Id,
+            code: "HP-PTTKHT-261-B7",
             semesterId: sem2627Hk1.Id,
-            subjectId: subDtso.Id,
-            classId: IdentityCatalogAndDemoSeeder.DemoPlatoonB2D48Id,
+            subjectId: subPttk.Id,
+            classId: IdentityCatalogAndDemoSeeder.DemoPlatoonB7D14Id,
             hasPractice: true,
             targetStatus: CourseOfferingStatus.Open,
-            mainLecturerId: lecGvAnmId,
+            mainLecturerId: lecGv02Id,
             supportingLecturerIds: [],
             now: now,
             cancellationToken: cancellationToken);
@@ -196,20 +197,35 @@ public static class AcademicDemoSeeder
         await SeedSingleOfferingWithSnapshotAsync(
             academicDb,
             personnelDb,
-            explicitId: DemoCourseOfferingEng1Id,
-            code: "HP-TACN-261-N1",
+            explicitId: DemoCourseOfferingNgoaiNguN1Id,
+            code: "HP-NN1-261-N1",
             semesterId: sem2627Hk1.Id,
-            subjectId: subTacn.Id,
-            classId: PersonnelDemoSeeder.DemoCustomClassEng1Id,
+            subjectId: subNgoaiNgu.Id,
+            classId: PersonnelDemoSeeder.DemoCustomClassNgoaiNguN1Id,
             hasPractice: false,
             targetStatus: CourseOfferingStatus.Teaching,
-            mainLecturerId: lecKhoaCnttId,
+            mainLecturerId: lecKhoaK4Id,
+            supportingLecturerIds: [],
+            now: now,
+            cancellationToken: cancellationToken);
+
+        await SeedSingleOfferingWithSnapshotAsync(
+            academicDb,
+            personnelDb,
+            explicitId: DemoCourseOfferingNgoaiNguN2Id,
+            code: "HP-NN1-261-N2",
+            semesterId: sem2627Hk1.Id,
+            subjectId: subNgoaiNgu.Id,
+            classId: PersonnelDemoSeeder.DemoCustomClassNgoaiNguN2Id,
+            hasPractice: false,
+            targetStatus: CourseOfferingStatus.Teaching,
+            mainLecturerId: lecKhoaK4Id,
             supportingLecturerIds: [],
             now: now,
             cancellationToken: cancellationToken);
 
         await academicDb.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Seeded Development-only [Academic] demo data (2 AcademicYears, 3 Semesters, 4 Subjects, 3 CourseOfferings with Snapshot Rosters).");
+        logger.LogInformation("Seeded Development-only [Academic] demo data (2 AcademicYears, 3 Semesters, {SubjectCount} catalog Subjects, 4 CourseOfferings with Snapshot Rosters).", subjects.Length);
 
         await SeedDevelopmentTeachingSchedulesAsync(academicDb, now, logger, cancellationToken);
         await SeedDevelopmentClassJournalsAsync(academicDb, now, logger, cancellationToken);
@@ -320,9 +336,10 @@ public static class AcademicDemoSeeder
             .AsNoTracking()
             .ToDictionaryAsync(o => o.Id, cancellationToken);
 
-        if (!offerings.TryGetValue(IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, out var coAtpmB1)
-            || !offerings.TryGetValue(DemoCourseOfferingDtsoB2Id, out var coDtsoB2)
-            || !offerings.TryGetValue(DemoCourseOfferingEng1Id, out var coTacnEng1))
+        if (!offerings.TryGetValue(IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, out var coCtdlB8)
+            || !offerings.TryGetValue(DemoCourseOfferingPttkB7Id, out var coPttkB7)
+            || !offerings.TryGetValue(DemoCourseOfferingNgoaiNguN1Id, out var coNgoaiNguN1)
+            || !offerings.TryGetValue(DemoCourseOfferingNgoaiNguN2Id, out var coNgoaiNguN2))
         {
             return;
         }
@@ -333,41 +350,41 @@ public static class AcademicDemoSeeder
             .ToListAsync(cancellationToken);
         var lecsByOffering = offeringLecturers.ToLookup(l => l.CourseOfferingId);
 
-        // 1. Schedule for HP-ATPM-261-B1 (PLATOON B1-D48, Target = 45 tiết, Mondays periods 1-4 at P.201 + 1 Cancelled & Make-Up on Friday)
-        var atpmMain = lecsByOffering[coAtpmB1.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
-        var atpmSups = lecsByOffering[coAtpmB1.Id].Where(x => x.Role == LecturerAssignmentRole.Supporting).Select(x => x.LecturerId).ToList();
+        // 1. Schedule for HP-CTDL-261-B8 (PLATOON B8-D14, Target = 45 tiết, Mondays periods 1-4 at P.201 + 1 Cancelled & Make-Up on Friday)
+        var ctdlMain = lecsByOffering[coCtdlB8.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
+        var ctdlSups = lecsByOffering[coCtdlB8.Id].Where(x => x.Role == LecturerAssignmentRole.Supporting).Select(x => x.LecturerId).ToList();
 
-        var schAtpm = TeachingSchedule.Create(
-            coAtpmB1.Id,
-            coAtpmB1.SemesterId,
-            coAtpmB1.ClassId,
+        var schCtdl = TeachingSchedule.Create(
+            coCtdlB8.Id,
+            coCtdlB8.SemesterId,
+            coCtdlB8.ClassId,
             targetPlannedPeriods: 45,
-            notes: "Kế hoạch giảng dạy học kỳ 1 (2026-2027) cho Trung đội B1-D48",
+            notes: "Kế hoạch giảng dạy học kỳ 1 (2026-2027) cho Trung đội B8-D14",
             now,
             "dev-demo-seeder");
-        schAtpm.Publish(now, "dev-demo-seeder");
-        academicDb.TeachingSchedules.Add(schAtpm);
+        schCtdl.Publish(now, "dev-demo-seeder");
+        academicDb.TeachingSchedules.Add(schCtdl);
 
-        var atpmDates = new (DateOnly Date, string Content, bool CancelAndMakeUp)[]
+        var ctdlDates = new (DateOnly Date, string Content, bool CancelAndMakeUp)[]
         {
-            (new DateOnly(2026, 12, 7), "Bài 1: Tổng quan bảo mật vòng đời phát triển phần mềm (SSDLC)", false),
-            (new DateOnly(2026, 12, 14), "Bài 2: Phân tích bề mặt tấn công và Mô hình hóa mối đe dọa (STRIDE)", true),
-            (new DateOnly(2026, 12, 21), "Bài 3: Phòng chống lỗi xác thực, phân quyền và quản lý phiên", false),
-            (new DateOnly(2026, 12, 28), "Bài 4: Thực hành kiểm thử bảo mật tĩnh (SAST) và rà soát mã nguồn", false)
+            (new DateOnly(2026, 12, 7), "Bài 1: Cấu trúc dữ liệu tuyến tính và cách tổ chức dữ liệu", false),
+            (new DateOnly(2026, 12, 14), "Bài 2: Phân tích độ phức tạp và thuật toán sắp xếp", true),
+            (new DateOnly(2026, 12, 21), "Bài 3: Cây, đồ thị và các thuật toán duyệt", false),
+            (new DateOnly(2026, 12, 28), "Bài 4: Thực hành thiết kế và cài đặt giải thuật", false)
         };
 
-        foreach (var item in atpmDates)
+        foreach (var item in ctdlDates)
         {
             var lesson = ScheduledLesson.Create(
-                schAtpm.Id,
-                coAtpmB1.Id,
-                coAtpmB1.ClassId,
+                schCtdl.Id,
+                coCtdlB8.Id,
+                coCtdlB8.ClassId,
                 item.Date,
                 startPeriod: 1,
                 endPeriod: 4,
                 ScheduledLessonKind.Regular,
                 ScheduledLessonStatus.Scheduled,
-                atpmMain,
+                ctdlMain,
                 "P.201 - Giảng đường A1",
                 item.Content,
                 isAuthorizedAssignmentOverride: false,
@@ -378,24 +395,24 @@ public static class AcademicDemoSeeder
                 "dev-demo-seeder");
 
             academicDb.ScheduledLessons.Add(lesson);
-            AddLessonLecturers(academicDb, lesson.Id, atpmMain, atpmSups);
+            AddLessonLecturers(academicDb, lesson.Id, ctdlMain, ctdlSups);
 
             if (item.CancelAndMakeUp)
             {
                 lesson.MarkRescheduledOut(now, "dev-demo-seeder", "Chuyển sang sáng Thứ Sáu 18/12/2026 do lớp tham gia huấn luyện điều lệnh Học viện");
 
                 var makeUp = ScheduledLesson.Create(
-                    schAtpm.Id,
-                    coAtpmB1.Id,
-                    coAtpmB1.ClassId,
+                    schCtdl.Id,
+                    coCtdlB8.Id,
+                    coCtdlB8.ClassId,
                     new DateOnly(2026, 12, 18),
                     startPeriod: 1,
                     endPeriod: 4,
                     ScheduledLessonKind.MakeUp,
                     ScheduledLessonStatus.Scheduled,
-                    atpmMain,
+                    ctdlMain,
                     "P.203 - Phòng máy thực hành ATTT",
-                    "Bài 2 (Học bù): Phân tích bề mặt tấn công và Mô hình hóa mối đe dọa (STRIDE)",
+                    "Bài 2 (Học bù): Phân tích độ phức tạp và thuật toán sắp xếp",
                     isAuthorizedAssignmentOverride: false,
                     assignmentOverrideReason: null,
                     referenceScheduledLessonId: lesson.Id,
@@ -404,19 +421,19 @@ public static class AcademicDemoSeeder
                     "dev-demo-seeder");
 
                 academicDb.ScheduledLessons.Add(makeUp);
-                AddLessonLecturers(academicDb, makeUp.Id, atpmMain, atpmSups);
+                AddLessonLecturers(academicDb, makeUp.Id, ctdlMain, ctdlSups);
 
                 academicDb.ScheduleChangeHistories.Add(ScheduleChangeHistory.Record(
-                    schAtpm.Id,
-                    coAtpmB1.Id,
+                    schCtdl.Id,
+                    coCtdlB8.Id,
                     makeUp.Id,
                     lesson.Id,
                     ScheduleChangeType.MakeUpScheduled,
                     """{"LessonDate":"14/12/2026","StartPeriod":1,"EndPeriod":4,"Room":"P.201 - Giảng đường A1"}""",
                     """{"LessonDate":"18/12/2026","StartPeriod":1,"EndPeriod":4,"Room":"P.203 - Phòng máy thực hành ATTT"}""",
                     "Bù buổi ngày 14/12/2026 do lịch huấn luyện điều lệnh",
-                    coAtpmB1.ClassId,
-                    "B1-D48",
+                    coCtdlB8.ClassId,
+                    "B8-D14",
                     4,
                     "[]",
                     now,
@@ -425,36 +442,36 @@ public static class AcademicDemoSeeder
             }
         }
 
-        // 2. Schedule for HP-DTSO-261-B2 (PLATOON B2-D48, Target = 45 tiết, Tuesdays periods 1-4 at P.302)
-        var dtsoMain = lecsByOffering[coDtsoB2.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
-        var schDtso = TeachingSchedule.Create(
-            coDtsoB2.Id,
-            coDtsoB2.SemesterId,
-            coDtsoB2.ClassId,
+        // 2. Schedule for HP-PTTKHT-261-B7 (PLATOON B7-D14, Target = 45 tiết, Tuesdays periods 1-4 at P.302)
+        var pttkMain = lecsByOffering[coPttkB7.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
+        var schPttk = TeachingSchedule.Create(
+            coPttkB7.Id,
+            coPttkB7.SemesterId,
+            coPttkB7.ClassId,
             targetPlannedPeriods: 45,
-            notes: "Kế hoạch giảng dạy Điều tra số cho Trung đội B2-D48",
+            notes: "Kế hoạch giảng dạy Phân tích và thiết kế hệ thống thông tin cho Trung đội B7-D14",
             now,
             "dev-demo-seeder");
-        schDtso.Publish(now, "dev-demo-seeder");
-        academicDb.TeachingSchedules.Add(schDtso);
+        schPttk.Publish(now, "dev-demo-seeder");
+        academicDb.TeachingSchedules.Add(schPttk);
 
         foreach (var (date, content) in new[]
         {
-            (new DateOnly(2026, 12, 15), "Chuyên đề 1: Quy trình thu thập và bảo toàn chứng cứ điện tử"),
-            (new DateOnly(2026, 12, 22), "Chuyên đề 2: Phân tích bộ nhớ khả biến (RAM Forensics)")
+            (new DateOnly(2026, 12, 15), "Chuyên đề 1: Thu thập yêu cầu và mô hình hóa quy trình hệ thống"),
+            (new DateOnly(2026, 12, 22), "Chuyên đề 2: Thiết kế kiến trúc, dữ liệu và giao diện hệ thống")
         })
         {
             var lesson = ScheduledLesson.Create(
-                schDtso.Id,
-                coDtsoB2.Id,
-                coDtsoB2.ClassId,
+                schPttk.Id,
+                coPttkB7.Id,
+                coPttkB7.ClassId,
                 date,
                 startPeriod: 1,
                 endPeriod: 4,
                 ScheduledLessonKind.Regular,
                 ScheduledLessonStatus.Scheduled,
-                dtsoMain,
-                "P.302 - Phòng Lab Điều tra số",
+                pttkMain,
+                "P.302 - Phòng máy thực hành",
                 content,
                 false,
                 null,
@@ -464,39 +481,39 @@ public static class AcademicDemoSeeder
                 "dev-demo-seeder");
 
             academicDb.ScheduledLessons.Add(lesson);
-            AddLessonLecturers(academicDb, lesson.Id, dtsoMain, []);
+            AddLessonLecturers(academicDb, lesson.Id, pttkMain, []);
         }
 
-        // 3. Schedule for HP-TACN-261-N1 (CUSTOM ANH-N1-D48, Target = 30 tiết, Wednesdays periods 1-3 at P.105 - zero conflict with B1/B2!)
-        var tacnMain = lecsByOffering[coTacnEng1.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
-        var schTacn = TeachingSchedule.Create(
-            coTacnEng1.Id,
-            coTacnEng1.SemesterId,
-            coTacnEng1.ClassId,
+        // 3. Schedule for HP-NN1-261-N1 (CUSTOM NN1-N1-D14, Target = 30 tiết, Wednesdays periods 1-3 at P.105 - zero conflict with B8/B7!)
+        var ngoaiNguMain = lecsByOffering[coNgoaiNguN1.Id].First(x => x.Role == LecturerAssignmentRole.Main).LecturerId;
+        var schNgoaiNguN1 = TeachingSchedule.Create(
+            coNgoaiNguN1.Id,
+            coNgoaiNguN1.SemesterId,
+            coNgoaiNguN1.ClassId,
             targetPlannedPeriods: 30,
-            notes: "Lịch giảng dạy lớp CUSTOM Tiếng Anh chuyên ngành Nhóm 1",
+            notes: "Lịch giảng dạy lớp CUSTOM Ngoại ngữ 1 Nhóm 1",
             now,
             "dev-demo-seeder");
-        schTacn.Publish(now, "dev-demo-seeder");
-        academicDb.TeachingSchedules.Add(schTacn);
+        schNgoaiNguN1.Publish(now, "dev-demo-seeder");
+        academicDb.TeachingSchedules.Add(schNgoaiNguN1);
 
         foreach (var (date, content) in new[]
         {
-            (new DateOnly(2026, 12, 16), "Unit 1: Cybersecurity Terminology & Technical Reading"),
-            (new DateOnly(2026, 12, 23), "Unit 2: Incident Response Reports & Security Briefings")
+            (new DateOnly(2026, 12, 16), "Bài 1: Nghe và phát âm cơ bản"),
+            (new DateOnly(2026, 12, 23), "Bài 2: Từ vựng và hội thoại thông dụng")
         })
         {
             var lesson = ScheduledLesson.Create(
-                schTacn.Id,
-                coTacnEng1.Id,
-                coTacnEng1.ClassId,
+                schNgoaiNguN1.Id,
+                coNgoaiNguN1.Id,
+                coNgoaiNguN1.ClassId,
                 date,
                 startPeriod: 1,
                 endPeriod: 3,
                 ScheduledLessonKind.Regular,
                 ScheduledLessonStatus.Scheduled,
-                tacnMain,
-                "P.105 - Phòng ngoại ngữ đa phương tiện",
+                ngoaiNguMain,
+                "P.105 - Phòng học",
                 content,
                 false,
                 null,
@@ -506,7 +523,47 @@ public static class AcademicDemoSeeder
                 "dev-demo-seeder");
 
             academicDb.ScheduledLessons.Add(lesson);
-            AddLessonLecturers(academicDb, lesson.Id, tacnMain, []);
+            AddLessonLecturers(academicDb, lesson.Id, ngoaiNguMain, []);
+        }
+
+        var schNgoaiNguN2 = TeachingSchedule.Create(
+            coNgoaiNguN2.Id,
+            coNgoaiNguN2.SemesterId,
+            coNgoaiNguN2.ClassId,
+            targetPlannedPeriods: 30,
+            notes: "Lịch giảng dạy lớp CUSTOM Ngoại ngữ 1 Nhóm 2",
+            now,
+            "dev-demo-seeder");
+        schNgoaiNguN2.Publish(now, "dev-demo-seeder");
+        academicDb.TeachingSchedules.Add(schNgoaiNguN2);
+
+        foreach (var (date, content) in new[]
+        {
+            (new DateOnly(2026, 12, 17), "Bài 1: Nghe hiểu và phát âm"),
+            (new DateOnly(2026, 12, 24), "Bài 2: Từ vựng theo chủ đề và giao tiếp")
+        })
+        {
+            var lesson = ScheduledLesson.Create(
+                schNgoaiNguN2.Id,
+                coNgoaiNguN2.Id,
+                coNgoaiNguN2.ClassId,
+                date,
+                startPeriod: 1,
+                endPeriod: 3,
+                ScheduledLessonKind.Regular,
+                ScheduledLessonStatus.Scheduled,
+                ngoaiNguMain,
+                "P.106 - Phòng học",
+                content,
+                false,
+                null,
+                null,
+                null,
+                now,
+                "dev-demo-seeder");
+
+            academicDb.ScheduledLessons.Add(lesson);
+            AddLessonLecturers(academicDb, lesson.Id, ngoaiNguMain, []);
         }
 
         await academicDb.SaveChangesAsync(cancellationToken);
@@ -544,35 +601,35 @@ public static class AcademicDemoSeeder
             return;
         }
 
-        var atpmOfferingId = IdentityCatalogAndDemoSeeder.DemoCourseOfferingId;
-        var tacnOfferingId = DemoCourseOfferingEng1Id;
+        var ctdlOfferingId = IdentityCatalogAndDemoSeeder.DemoCourseOfferingId;
+        var ngoaiNguN1OfferingId = DemoCourseOfferingNgoaiNguN1Id;
 
         var scheduledLessons = await academicDb.ScheduledLessons
             .AsNoTracking()
-            .Where(l => (l.CourseOfferingId == atpmOfferingId || l.CourseOfferingId == tacnOfferingId)
+            .Where(l => (l.CourseOfferingId == ctdlOfferingId || l.CourseOfferingId == ngoaiNguN1OfferingId)
                         && l.Status == ScheduledLessonStatus.Scheduled)
             .OrderBy(l => l.LessonDate)
             .ToListAsync(cancellationToken);
 
         var rosterStudents = await academicDb.CourseOfferingStudents
             .AsNoTracking()
-            .Where(s => (s.CourseOfferingId == atpmOfferingId || s.CourseOfferingId == tacnOfferingId)
+            .Where(s => (s.CourseOfferingId == ctdlOfferingId || s.CourseOfferingId == ngoaiNguN1OfferingId)
                         && s.EnrollmentStatus == RosterEnrollmentStatus.Active)
             .OrderBy(s => s.RosterOrderNumber)
             .ToListAsync(cancellationToken);
 
-        var atpmSlots = scheduledLessons.Where(l => l.CourseOfferingId == atpmOfferingId).ToList();
-        var tacnSlots = scheduledLessons.Where(l => l.CourseOfferingId == tacnOfferingId).ToList();
-        var atpmRoster = rosterStudents.Where(s => s.CourseOfferingId == atpmOfferingId).ToList();
-        var tacnRoster = rosterStudents.Where(s => s.CourseOfferingId == tacnOfferingId).ToList();
+        var ctdlSlots = scheduledLessons.Where(l => l.CourseOfferingId == ctdlOfferingId).ToList();
+        var ngoaiNguN1Slots = scheduledLessons.Where(l => l.CourseOfferingId == ngoaiNguN1OfferingId).ToList();
+        var ctdlRoster = rosterStudents.Where(s => s.CourseOfferingId == ctdlOfferingId).ToList();
+        var ngoaiNguN1Roster = rosterStudents.Where(s => s.CourseOfferingId == ngoaiNguN1OfferingId).ToList();
 
-        if (atpmSlots.Count < 3 || atpmRoster.Count == 0 || tacnSlots.Count < 1 || tacnRoster.Count == 0)
+        if (ctdlSlots.Count < 3 || ctdlRoster.Count == 0 || ngoaiNguN1Slots.Count < 1 || ngoaiNguN1Roster.Count == 0)
         {
             return;
         }
 
-        // 1. HP-ATPM-261-B1 Session 1 (07/12/2026): LecturerConfirmed + ClassManagerVerified (v1) with 1 Excused absence
-        var slot1 = atpmSlots[0];
+        // 1. HP-CTDL-261-B8 Session 1 (07/12/2026): LecturerConfirmed + ClassManagerVerified (v1) with 1 Excused absence
+        var slot1 = ctdlSlots[0];
         var actual1 = ActualLesson.Create(
             slot1.CourseOfferingId,
             slot1.ClassId,
@@ -592,9 +649,9 @@ public static class AcademicDemoSeeder
             actor: "giangvien_01");
 
         var journal1Id = Guid.NewGuid();
-        var att1 = atpmRoster.Select((st, idx) =>
+        var att1 = ctdlRoster.Select((st, idx) =>
         {
-            bool isExcused = idx == atpmRoster.Count - 1;
+            bool isExcused = idx == ctdlRoster.Count - 1;
             return AttendanceRecord.Create(
                 journal1Id,
                 actual1.Id,
@@ -621,10 +678,10 @@ public static class AcademicDemoSeeder
             lessonContent: slot1.PlannedContent,
             contentCompletionStatus: LessonContentCompletionStatus.Completed,
             contentAdjustmentOrIncompleteReason: null,
-            learningAndDisciplineRemarks: "Quân số nghiêm túc, thảo luận sôi nổi về quy trình SSDLC.",
+            learningAndDisciplineRemarks: "Quân số nghiêm túc, thảo luận sôi nổi về cấu trúc dữ liệu tuyến tính.",
             generalNotes: null,
             attendanceRecords: att1,
-            expectedActiveRosterCount: atpmRoster.Count,
+            expectedActiveRosterCount: ctdlRoster.Count,
             now: now,
             actor: "giangvien_01",
             explicitId: journal1Id);
@@ -634,14 +691,14 @@ public static class AcademicDemoSeeder
             actual1.TaughtByLecturerId,
             null,
             "giangvien_01",
-            $$$"""{"CourseOffering":"HP-ATPM-261-B1","Date":"{{{slot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
+            $$$"""{"CourseOffering":"HP-CTDL-261-B8","Date":"{{{slot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
             now);
 
         var (snap1Mgr, ev1Mgr) = journal1.VerifyByClassManager(
             null,
             "chunhiem_b1",
-            "Đã đối chiếu quân số trung đội B1-D48 khớp giấy phép Quân y.",
-            $$$"""{"CourseOffering":"HP-ATPM-261-B1","Date":"{{{slot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"ClassManagerVerified"}""",
+            "Đã đối chiếu quân số trung đội B8-D14 khớp giấy phép Quân y.",
+            $$$"""{"CourseOffering":"HP-CTDL-261-B8","Date":"{{{slot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"ClassManagerVerified"}""",
             now);
 
         academicDb.ActualLessons.Add(actual1);
@@ -651,8 +708,8 @@ public static class AcademicDemoSeeder
         academicDb.ClassJournalVersionSnapshots.AddRange(snap1Lec, snap1Mgr);
         academicDb.ClassJournalConfirmationEvents.AddRange(ev1Lec, ev1Mgr);
 
-        // 2. HP-ATPM-261-B1 Session 2 (Make-up 18/12/2026): LecturerConfirmed (awaiting ClassManagerVerified) with 1 partial Unexcused absence
-        var slot2 = atpmSlots[1];
+        // 2. HP-CTDL-261-B8 Session 2 (Make-up 18/12/2026): LecturerConfirmed (awaiting ClassManagerVerified) with 1 partial Unexcused absence
+        var slot2 = ctdlSlots[1];
         var actual2 = ActualLesson.Create(
             slot2.CourseOfferingId,
             slot2.ClassId,
@@ -672,7 +729,7 @@ public static class AcademicDemoSeeder
             actor: "giangvien_01");
 
         var journal2Id = Guid.NewGuid();
-        var att2 = atpmRoster.Select((st, idx) =>
+        var att2 = ctdlRoster.Select((st, idx) =>
         {
             bool partialUnexcused = idx == 1 && actual2.ActualPeriodCount >= 2;
             return AttendanceRecord.Create(
@@ -701,10 +758,10 @@ public static class AcademicDemoSeeder
             lessonContent: slot2.PlannedContent,
             contentCompletionStatus: LessonContentCompletionStatus.Completed,
             contentAdjustmentOrIncompleteReason: null,
-            learningAndDisciplineRemarks: "Đã hoàn thành bài tập mô hình hóa STRIDE bù cho buổi huấn luyện điều lệnh.",
+            learningAndDisciplineRemarks: "Đã hoàn thành bài tập phân tích độ phức tạp và thuật toán sắp xếp trong buổi học bù.",
             generalNotes: null,
             attendanceRecords: att2,
-            expectedActiveRosterCount: atpmRoster.Count,
+            expectedActiveRosterCount: ctdlRoster.Count,
             now: now,
             actor: "giangvien_01",
             explicitId: journal2Id);
@@ -714,7 +771,7 @@ public static class AcademicDemoSeeder
             actual2.TaughtByLecturerId,
             null,
             "giangvien_01",
-            $$$"""{"CourseOffering":"HP-ATPM-261-B1","Date":"{{{slot2.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
+            $$$"""{"CourseOffering":"HP-CTDL-261-B8","Date":"{{{slot2.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
             now);
 
         academicDb.ActualLessons.Add(actual2);
@@ -724,8 +781,8 @@ public static class AcademicDemoSeeder
         academicDb.ClassJournalVersionSnapshots.Add(snap2Lec);
         academicDb.ClassJournalConfirmationEvents.Add(ev2Lec);
 
-        // 3. HP-ATPM-261-B1 Session 3 (21/12/2026): Draft with room discrepancy (taught at P.205 instead of P.201) to showcase FR-LOG-008 & FR-LOG-009 alerts
-        var slot3 = atpmSlots[2];
+        // 3. HP-CTDL-261-B8 Session 3 (21/12/2026): Draft with room discrepancy (taught at P.205 instead of P.201) to showcase FR-LOG-008 & FR-LOG-009 alerts
+        var slot3 = ctdlSlots[2];
         var actual3 = ActualLesson.Create(
             slot3.CourseOfferingId,
             slot3.ClassId,
@@ -745,7 +802,7 @@ public static class AcademicDemoSeeder
             actor: "giangvien_01");
 
         var journal3Id = Guid.NewGuid();
-        var att3 = atpmRoster.Select(st => AttendanceRecord.Create(
+        var att3 = ctdlRoster.Select(st => AttendanceRecord.Create(
             journal3Id,
             actual3.Id,
             slot3.CourseOfferingId,
@@ -773,7 +830,7 @@ public static class AcademicDemoSeeder
             learningAndDisciplineRemarks: "100% học viên có mặt đầy đủ.",
             generalNotes: "Chuyển tạm sang phòng máy P.205 để thực hành.",
             attendanceRecords: att3,
-            expectedActiveRosterCount: atpmRoster.Count,
+            expectedActiveRosterCount: ctdlRoster.Count,
             now: now,
             actor: "giangvien_01",
             explicitId: journal3Id);
@@ -783,74 +840,74 @@ public static class AcademicDemoSeeder
         academicDb.ElectronicClassJournals.Add(journal3);
         academicDb.AttendanceRecords.AddRange(att3);
 
-        // 4. HP-TACN-261-N1 (CUSTOM Class ANH-N1-D48, 16/12/2026): LecturerConfirmed (v1)
-        var tacnSlot1 = tacnSlots[0];
-        var tacnActual1 = ActualLesson.Create(
-            tacnSlot1.CourseOfferingId,
-            tacnSlot1.ClassId,
-            tacnSlot1,
+        // 4. HP-NN1-261-N1 (CUSTOM Class NN1-N1-D14, 16/12/2026): LecturerConfirmed (v1)
+        var ngoaiNguN1Slot1 = ngoaiNguN1Slots[0];
+        var ngoaiNguN1Actual1 = ActualLesson.Create(
+            ngoaiNguN1Slot1.CourseOfferingId,
+            ngoaiNguN1Slot1.ClassId,
+            ngoaiNguN1Slot1,
             ActualLessonOriginType.ScheduledSlot,
-            tacnSlot1.LessonDate,
-            tacnSlot1.StartPeriod,
-            tacnSlot1.EndPeriod,
-            tacnSlot1.MainLecturerId,
+            ngoaiNguN1Slot1.LessonDate,
+            ngoaiNguN1Slot1.StartPeriod,
+            ngoaiNguN1Slot1.EndPeriod,
+            ngoaiNguN1Slot1.MainLecturerId,
             isSubstituteTeaching: false,
             replacedLecturerId: null,
             substituteOrAdHocReason: null,
-            actualRoomOrLocationName: tacnSlot1.RoomOrLocationName,
+            actualRoomOrLocationName: ngoaiNguN1Slot1.RoomOrLocationName,
             periodVarianceExplanation: null,
             variancePolicy: ClassJournalPeriodVariancePolicy.Default,
             now: now,
             actor: "khoa_cntt");
 
-        var tacnJournal1Id = Guid.NewGuid();
-        var tacnAtt1 = tacnRoster.Select(st => AttendanceRecord.Create(
-            tacnJournal1Id,
-            tacnActual1.Id,
-            tacnSlot1.CourseOfferingId,
+        var ngoaiNguN1Journal1Id = Guid.NewGuid();
+        var ngoaiNguN1Att1 = ngoaiNguN1Roster.Select(st => AttendanceRecord.Create(
+            ngoaiNguN1Journal1Id,
+            ngoaiNguN1Actual1.Id,
+            ngoaiNguN1Slot1.CourseOfferingId,
             st.StudentId,
             st.RosterOrderNumber,
             st.SnapshotStudentCode,
             st.SnapshotStudentFullName,
             st.SnapshotClassCode,
-            tacnActual1.ActualPeriodCount,
+            ngoaiNguN1Actual1.ActualPeriodCount,
             LessonAttendanceStatus.Present,
-            attendedPeriods: tacnActual1.ActualPeriodCount,
+            attendedPeriods: ngoaiNguN1Actual1.ActualPeriodCount,
             excusedAbsentPeriods: 0,
             unexcusedAbsentPeriods: 0,
             absenceReasonOrNote: null,
             now: now,
             actor: "khoa_cntt")).ToList();
 
-        var tacnJournal1 = ElectronicClassJournal.CreateDraft(
-            tacnActual1.Id,
-            tacnSlot1.CourseOfferingId,
-            tacnSlot1.ClassId,
-            lessonContent: tacnSlot1.PlannedContent,
+        var ngoaiNguN1Journal1 = ElectronicClassJournal.CreateDraft(
+            ngoaiNguN1Actual1.Id,
+            ngoaiNguN1Slot1.CourseOfferingId,
+            ngoaiNguN1Slot1.ClassId,
+            lessonContent: ngoaiNguN1Slot1.PlannedContent,
             contentCompletionStatus: LessonContentCompletionStatus.Completed,
             contentAdjustmentOrIncompleteReason: null,
-            learningAndDisciplineRemarks: "Lớp ghép ngoại ngữ học tập tích cực.",
+            learningAndDisciplineRemarks: "Lớp ghép Ngoại ngữ 1 học tập tích cực.",
             generalNotes: null,
-            attendanceRecords: tacnAtt1,
-            expectedActiveRosterCount: tacnRoster.Count,
+            attendanceRecords: ngoaiNguN1Att1,
+            expectedActiveRosterCount: ngoaiNguN1Roster.Count,
             now: now,
             actor: "khoa_cntt",
-            explicitId: tacnJournal1Id);
+            explicitId: ngoaiNguN1Journal1Id);
 
-        var (tacnSnap1, tacnEv1) = tacnJournal1.ConfirmByLecturer(
-            tacnSlot1.MainLecturerId,
-            tacnActual1.TaughtByLecturerId,
+        var (ngoaiNguN1Snap1, ngoaiNguN1Ev1) = ngoaiNguN1Journal1.ConfirmByLecturer(
+            ngoaiNguN1Slot1.MainLecturerId,
+            ngoaiNguN1Actual1.TaughtByLecturerId,
             null,
             "khoa_cntt",
-            $$$"""{"CourseOffering":"HP-TACN-261-N1","Date":"{{{tacnSlot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
+            $$$"""{"CourseOffering":"HP-NN1-261-N1","Date":"{{{ngoaiNguN1Slot1.LessonDate:dd/MM/yyyy}}}","Version":1,"Stage":"LecturerConfirmed"}""",
             now);
 
-        academicDb.ActualLessons.Add(tacnActual1);
-        academicDb.ActualLessonLecturers.Add(ActualLessonLecturer.Create(tacnActual1.Id, tacnSlot1.MainLecturerId, LecturerAssignmentRole.Main));
-        academicDb.ElectronicClassJournals.Add(tacnJournal1);
-        academicDb.AttendanceRecords.AddRange(tacnAtt1);
-        academicDb.ClassJournalVersionSnapshots.Add(tacnSnap1);
-        academicDb.ClassJournalConfirmationEvents.Add(tacnEv1);
+        academicDb.ActualLessons.Add(ngoaiNguN1Actual1);
+        academicDb.ActualLessonLecturers.Add(ActualLessonLecturer.Create(ngoaiNguN1Actual1.Id, ngoaiNguN1Slot1.MainLecturerId, LecturerAssignmentRole.Main));
+        academicDb.ElectronicClassJournals.Add(ngoaiNguN1Journal1);
+        academicDb.AttendanceRecords.AddRange(ngoaiNguN1Att1);
+        academicDb.ClassJournalVersionSnapshots.Add(ngoaiNguN1Snap1);
+        academicDb.ClassJournalConfirmationEvents.Add(ngoaiNguN1Ev1);
 
         await academicDb.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Seeded Development-only Slice 3B Electronic Class Journals across PLATOON and CUSTOM Course Offerings.");
@@ -868,10 +925,10 @@ public static class AcademicDemoSeeder
             return;
         }
 
-        var homeroomB1 = await (
+        var homeroomB8 = await (
             from h in personnelDb.HomeroomAssignments.AsNoTracking()
             join s in personnelDb.Staff.AsNoTracking() on h.StaffId equals s.Id
-            where h.ClassId == IdentityCatalogAndDemoSeeder.DemoPlatoonB1D48Id
+            where h.ClassId == IdentityCatalogAndDemoSeeder.DemoPlatoonB8D14Id
                   && h.EndAt == null
                   && s.UserId != null
             select new
@@ -884,10 +941,10 @@ public static class AcademicDemoSeeder
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        var homeroomB2Staff = await (
+        var homeroomB7Staff = await (
             from h in personnelDb.HomeroomAssignments.AsNoTracking()
             join s in personnelDb.Staff.AsNoTracking() on h.StaffId equals s.Id
-            where h.ClassId == IdentityCatalogAndDemoSeeder.DemoPlatoonB2D48Id
+            where h.ClassId == IdentityCatalogAndDemoSeeder.DemoPlatoonB7D14Id
                   && h.EndAt == null
             select new
             {
@@ -897,12 +954,12 @@ public static class AcademicDemoSeeder
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (homeroomB1 is null)
+        if (homeroomB8 is null)
         {
             return;
         }
 
-        var targetIds = new[] { IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, DemoCourseOfferingDtsoB2Id };
+        var targetIds = new[] { IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, DemoCourseOfferingPttkB7Id };
         var offerings = await (
             from co in academicDb.CourseOfferings.AsNoTracking()
             join sub in academicDb.Subjects.AsNoTracking() on co.SubjectId equals sub.Id
@@ -918,57 +975,57 @@ public static class AcademicDemoSeeder
             })
             .ToDictionaryAsync(x => x.Offering.Id, cancellationToken);
 
-        if (!offerings.TryGetValue(IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, out var atpmMeta)
-            || !offerings.TryGetValue(DemoCourseOfferingDtsoB2Id, out var dtsoMeta))
+        if (!offerings.TryGetValue(IdentityCatalogAndDemoSeeder.DemoCourseOfferingId, out var ctdlMeta)
+            || !offerings.TryGetValue(DemoCourseOfferingPttkB7Id, out var dtsoMeta))
         {
             return;
         }
 
         var classesMap = await personnelDb.Classes
             .AsNoTracking()
-            .Where(c => c.Id == atpmMeta.Offering.ClassId || c.Id == dtsoMeta.Offering.ClassId)
+            .Where(c => c.Id == ctdlMeta.Offering.ClassId || c.Id == dtsoMeta.Offering.ClassId)
             .ToDictionaryAsync(c => c.Id, cancellationToken);
 
         var facultiesMap = await personnelDb.Faculties
             .AsNoTracking()
-            .Where(f => f.Id == atpmMeta.Subject.FacultyId || f.Id == dtsoMeta.Subject.FacultyId)
+            .Where(f => f.Id == ctdlMeta.Subject.FacultyId || f.Id == dtsoMeta.Subject.FacultyId)
             .ToDictionaryAsync(f => f.Id, cancellationToken);
 
         var policy = ExamEligibilityPolicyOptions.Default;
 
-        // 1. Approved v1 + Frozen ApprovalSnapshot for HP-ATPM-261-B1 (evaluated as of 20/12/2026 after Sessions 1 & 2 confirmed)
-        var atpmEvalTime = new DateTimeOffset(2026, 12, 20, 16, 0, 0, TimeSpan.FromHours(7));
-        var atpmEvalDate = DateOnly.FromDateTime(atpmEvalTime.DateTime);
-        var atpmRoster = await academicDb.CourseOfferingStudents
+        // 1. Approved v1 + Frozen ApprovalSnapshot for HP-CTDL-261-B8 (evaluated as of 20/12/2026 after Sessions 1 & 2 confirmed)
+        var ctdlEvalTime = new DateTimeOffset(2026, 12, 20, 16, 0, 0, TimeSpan.FromHours(7));
+        var ctdlEvalDate = DateOnly.FromDateTime(ctdlEvalTime.DateTime);
+        var ctdlRoster = await academicDb.CourseOfferingStudents
             .AsNoTracking()
-            .Where(s => s.CourseOfferingId == atpmMeta.Offering.Id && s.EnrollmentStatus == RosterEnrollmentStatus.Active)
+            .Where(s => s.CourseOfferingId == ctdlMeta.Offering.Id && s.EnrollmentStatus == RosterEnrollmentStatus.Active)
             .OrderBy(s => s.RosterOrderNumber)
             .ToListAsync(cancellationToken);
 
-        if (atpmRoster.Count > 0
-            && classesMap.TryGetValue(atpmMeta.Offering.ClassId, out var b1Class)
-            && facultiesMap.TryGetValue(atpmMeta.Subject.FacultyId, out var cnttFaculty))
+        if (ctdlRoster.Count > 0
+            && classesMap.TryGetValue(ctdlMeta.Offering.ClassId, out var b1Class)
+            && facultiesMap.TryGetValue(ctdlMeta.Subject.FacultyId, out var cnttFaculty))
         {
-            var atpmStudentIds = atpmRoster.Select(r => r.StudentId).ToList();
-            var atpmStatuses = await personnelDb.Students
+            var ctdlStudentIds = ctdlRoster.Select(r => r.StudentId).ToList();
+            var ctdlStatuses = await personnelDb.Students
                 .AsNoTracking()
-                .Where(st => atpmStudentIds.Contains(st.Id))
+                .Where(st => ctdlStudentIds.Contains(st.Id))
                 .ToDictionaryAsync(st => st.Id, st => st.Status, cancellationToken);
 
-            var atpmSchedule = await academicDb.TeachingSchedules
+            var ctdlSchedule = await academicDb.TeachingSchedules
                 .AsNoTracking()
-                .FirstOrDefaultAsync(t => t.CourseOfferingId == atpmMeta.Offering.Id, cancellationToken);
-            var atpmLessons = await academicDb.ScheduledLessons
+                .FirstOrDefaultAsync(t => t.CourseOfferingId == ctdlMeta.Offering.Id, cancellationToken);
+            var ctdlLessons = await academicDb.ScheduledLessons
                 .AsNoTracking()
-                .Where(l => l.CourseOfferingId == atpmMeta.Offering.Id)
+                .Where(l => l.CourseOfferingId == ctdlMeta.Offering.Id)
                 .ToListAsync(cancellationToken);
 
-            int atpmPlannedPeriods = AttendanceEligibilityEvaluator.ResolvePlannedPeriodsFromSchedule(atpmSchedule, atpmLessons);
+            int ctdlPlannedPeriods = AttendanceEligibilityEvaluator.ResolvePlannedPeriodsFromSchedule(ctdlSchedule, ctdlLessons);
 
-            var atpmSessions = await (
+            var ctdlSessions = await (
                 from j in academicDb.ElectronicClassJournals.AsNoTracking()
                 join a in academicDb.ActualLessons.AsNoTracking() on j.ActualLessonId equals a.Id
-                where j.CourseOfferingId == atpmMeta.Offering.Id && a.ActualDate <= atpmEvalDate
+                where j.CourseOfferingId == ctdlMeta.Offering.Id && a.ActualDate <= ctdlEvalDate
                 select new
                 {
                     JournalId = j.Id,
@@ -977,34 +1034,34 @@ public static class AcademicDemoSeeder
                 })
                 .ToListAsync(cancellationToken);
 
-            var atpmJournalIds = atpmSessions.Select(x => x.JournalId).ToList();
-            var atpmAttRecords = await academicDb.AttendanceRecords
+            var ctdlJournalIds = ctdlSessions.Select(x => x.JournalId).ToList();
+            var ctdlAttRecords = await academicDb.AttendanceRecords
                 .AsNoTracking()
-                .Where(r => atpmJournalIds.Contains(r.ElectronicClassJournalId))
+                .Where(r => ctdlJournalIds.Contains(r.ElectronicClassJournalId))
                 .ToListAsync(cancellationToken);
-            var attByStudent = atpmAttRecords.ToLookup(r => r.StudentId);
-            var sessionsById = atpmSessions.ToDictionary(x => x.JournalId);
+            var attByStudent = ctdlAttRecords.ToLookup(r => r.StudentId);
+            var sessionsById = ctdlSessions.ToDictionary(x => x.JournalId);
 
             var record1 = ExamEligibilityApprovalRecord.CreateInitialDraft(
-                atpmMeta.Offering.Code,
-                atpmMeta.Offering.Id,
-                atpmMeta.Year.Id,
-                atpmMeta.Semester.Id,
-                atpmMeta.Subject.Id,
-                atpmMeta.Subject.FacultyId,
-                atpmMeta.Offering.ClassId,
+                ctdlMeta.Offering.Code,
+                ctdlMeta.Offering.Id,
+                ctdlMeta.Year.Id,
+                ctdlMeta.Semester.Id,
+                ctdlMeta.Subject.Id,
+                ctdlMeta.Subject.FacultyId,
+                ctdlMeta.Offering.ClassId,
                 policy,
-                homeroomB1.UserId,
-                homeroomB1.FullName,
+                homeroomB8.UserId,
+                homeroomB8.FullName,
                 "chunhiem_b1",
-                atpmEvalTime);
+                ctdlEvalTime);
 
             decimal[] demoBp = [8.5m, 7.0m, 6.5m, 4.5m];
-            var assessments1 = new List<ExamEligibilityAssessment>(atpmRoster.Count);
+            var assessments1 = new List<ExamEligibilityAssessment>(ctdlRoster.Count);
 
-            for (int idx = 0; idx < atpmRoster.Count; idx++)
+            for (int idx = 0; idx < ctdlRoster.Count; idx++)
             {
-                var st = atpmRoster[idx];
+                var st = ctdlRoster[idx];
                 var entries = attByStudent[st.StudentId]
                     .Where(r => sessionsById.ContainsKey(r.ElectronicClassJournalId))
                     .Select(r =>
@@ -1012,7 +1069,7 @@ public static class AcademicDemoSeeder
                         var sess = sessionsById[r.ElectronicClassJournalId];
                         return new TeachingSessionStudentAttendanceEntry(
                             SessionId: r.ElectronicClassJournalId,
-                            CourseOfferingId: atpmMeta.Offering.Id,
+                            CourseOfferingId: ctdlMeta.Offering.Id,
                             StudentId: st.StudentId,
                             SessionActualPeriods: sess.ActualPeriodCount,
                             AttendedPeriods: r.AttendedPeriods,
@@ -1023,23 +1080,23 @@ public static class AcademicDemoSeeder
                     .ToList();
 
                 var attSnap = AttendanceEligibilityEvaluator.EvaluateFromSessions(
-                    atpmMeta.Offering.Id,
+                    ctdlMeta.Offering.Id,
                     st.StudentId,
-                    atpmPlannedPeriods,
+                    ctdlPlannedPeriods,
                     entries,
-                    atpmEvalTime,
+                    ctdlEvalTime,
                     policy.EffectiveAttendancePolicy);
 
                 var bpScore = demoBp[idx % demoBp.Length];
                 var evalInput = new StudentEligibilityEvaluationInput(
-                    CourseOfferingId: atpmMeta.Offering.Id,
+                    CourseOfferingId: ctdlMeta.Offering.Id,
                     StudentId: st.StudentId,
                     RosterOrderNumber: st.RosterOrderNumber,
                     SnapshotStudentCode: st.SnapshotStudentCode,
                     SnapshotStudentFullName: st.SnapshotStudentFullName,
                     SnapshotClassId: st.SnapshotClassId,
                     SnapshotClassCode: st.SnapshotClassCode,
-                    CurrentStudentStatus: atpmStatuses.GetValueOrDefault(st.StudentId, StudentStatus.Studying),
+                    CurrentStudentStatus: ctdlStatuses.GetValueOrDefault(st.StudentId, StudentStatus.Studying),
                     AttendanceSnapshot: attSnap,
                     MissingPastScheduleJournalCount: 0,
                     ComponentGradeBp: bpScore,
@@ -1051,11 +1108,11 @@ public static class AcademicDemoSeeder
                     evalInput,
                     evalResult,
                     bpScore < policy.MinRequiredBp
-                        ? "Đã đối chiếu bảng điểm bộ phận của Khoa CNTT: học viên chưa đạt điểm BP tối thiểu 5,0."
+                        ? "Đã đối chiếu bảng điểm bộ phận của Khoa K12: học viên chưa đạt điểm BP tối thiểu 5,0."
                         : null));
             }
 
-            record1.ApplyEvaluationSummary(assessments1, policy, atpmEvalTime, "chunhiem_b1");
+            record1.ApplyEvaluationSummary(assessments1, policy, ctdlEvalTime, "chunhiem_b1");
             var hist1Created = ExamEligibilityWorkflowHistory.Record(
                 record1.Id,
                 record1.CourseOfferingId,
@@ -1063,11 +1120,11 @@ public static class AcademicDemoSeeder
                 EligibilityWorkflowActionType.Created,
                 null,
                 EligibilityApprovalStatus.Draft,
-                homeroomB1.UserId,
+                homeroomB8.UserId,
                 "chunhiem_b1",
-                homeroomB1.FullName,
+                homeroomB8.FullName,
                 "Chủ nhiệm lớp tổng hợp biên bản xét tư cách dự thi đợt 1 từ dữ liệu chuyên cần và điểm bộ phận.",
-                atpmEvalTime);
+                ctdlEvalTime);
 
             academicDb.ExamEligibilityApprovalRecords.Add(record1);
             academicDb.ExamEligibilityAssessments.AddRange(assessments1);
@@ -1076,25 +1133,25 @@ public static class AcademicDemoSeeder
             if (record1.NeedsDataCount == 0)
             {
                 var hist1Approved = record1.ApproveByHomeroom(
-                    homeroomB1.UserId,
-                    homeroomB1.StaffId,
+                    homeroomB8.UserId,
+                    homeroomB8.StaffId,
                     "chunhiem_b1",
-                    homeroomB1.FullName,
-                    homeroomB1.AssignmentId,
-                    "Đã đối chiếu quân số, phép Quân y và điểm bộ phận Trung đội B1-D48. Nhất trí phê duyệt chốt danh sách dự thi chuyển Phòng QLĐT xếp lịch thi.",
-                    atpmEvalTime.AddMinutes(15));
+                    homeroomB8.FullName,
+                    homeroomB8.AssignmentId,
+                    "Đã đối chiếu quân số, phép Quân y và điểm bộ phận Trung đội B8-D14. Nhất trí phê duyệt chốt danh sách dự thi chuyển Phòng QLĐT xếp lịch thi.",
+                    ctdlEvalTime.AddMinutes(15));
 
                 var adminCtx1 = new ApprovalSnapshotAdministrativeContext(
                     InstitutionName: "HỌC VIỆN KỸ THUẬT VÀ CÔNG NGHỆ AN NINH",
-                    AcademicYearCode: atpmMeta.Year.Code,
-                    AcademicYearName: atpmMeta.Year.Name,
-                    SemesterCode: atpmMeta.Semester.Code,
-                    SemesterName: atpmMeta.Semester.Name,
+                    AcademicYearCode: ctdlMeta.Year.Code,
+                    AcademicYearName: ctdlMeta.Year.Name,
+                    SemesterCode: ctdlMeta.Semester.Code,
+                    SemesterName: ctdlMeta.Semester.Name,
                     FacultyCode: cnttFaculty.Code,
                     FacultyName: cnttFaculty.Name,
-                    SubjectCode: atpmMeta.Subject.Code,
-                    SubjectName: atpmMeta.Subject.Name,
-                    CourseOfferingCode: atpmMeta.Offering.Code,
+                    SubjectCode: ctdlMeta.Subject.Code,
+                    SubjectName: ctdlMeta.Subject.Name,
+                    CourseOfferingCode: ctdlMeta.Offering.Code,
                     ClassCode: b1Class.Code,
                     ClassName: b1Class.Name,
                     ClassType: b1Class.Type);
@@ -1113,8 +1170,8 @@ public static class AcademicDemoSeeder
                         record1.IneligibleCount,
                         record1.NeedsDataCount
                     },
-                    ApprovedBy = homeroomB1.FullName,
-                    HomeroomAssignmentId = homeroomB1.AssignmentId,
+                    ApprovedBy = homeroomB8.FullName,
+                    HomeroomAssignmentId = homeroomB8.AssignmentId,
                     record1.ApprovedAt,
                     Students = assessments1.Select(a => new
                     {
@@ -1145,7 +1202,7 @@ public static class AcademicDemoSeeder
             }
         }
 
-        // 2. Draft v1 for HP-DTSO-261-B2 showcasing NeedsData (awaiting confirmed BP & class journals)
+        // 2. Draft v1 for HP-PTTKHT-261-B7 showcasing NeedsData (awaiting confirmed BP & class journals)
         var dtsoRoster = await academicDb.CourseOfferingStudents
             .AsNoTracking()
             .Where(s => s.CourseOfferingId == dtsoMeta.Offering.Id && s.EnrollmentStatus == RosterEnrollmentStatus.Active)
@@ -1172,8 +1229,8 @@ public static class AcademicDemoSeeder
             int missingDtsoJournals = dtsoLessons.Count(l =>
                 l.Status == ScheduledLessonStatus.Scheduled && l.LessonDate < DateOnly.FromDateTime(now.DateTime));
 
-            var b2PreparerUserId = homeroomB2Staff?.UserId ?? homeroomB1.UserId;
-            var b2PreparerName = homeroomB2Staff?.FullName ?? "Chủ nhiệm Trung đội B2-D48";
+            var b7PreparerUserId = homeroomB7Staff?.UserId ?? homeroomB8.UserId;
+            var b7PreparerName = homeroomB7Staff?.FullName ?? "Chủ nhiệm Trung đội B7-D14";
 
             var record2 = ExamEligibilityApprovalRecord.CreateInitialDraft(
                 dtsoMeta.Offering.Code,
@@ -1184,8 +1241,8 @@ public static class AcademicDemoSeeder
                 dtsoMeta.Subject.FacultyId,
                 dtsoMeta.Offering.ClassId,
                 policy,
-                b2PreparerUserId,
-                b2PreparerName,
+                b7PreparerUserId,
+                b7PreparerName,
                 "chunhiem_b2",
                 now);
 
@@ -1225,9 +1282,9 @@ public static class AcademicDemoSeeder
                 EligibilityWorkflowActionType.Created,
                 null,
                 EligibilityApprovalStatus.Draft,
-                b2PreparerUserId,
+                b7PreparerUserId,
                 "chunhiem_b2",
-                b2PreparerName,
+                b7PreparerName,
                 "Chủ nhiệm lớp lập biên bản nháp chờ Khoa xác nhận điểm bộ phận và hoàn tất Sổ đầu bài.",
                 now);
 

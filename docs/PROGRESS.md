@@ -41,7 +41,7 @@
    - **Kiểm tra trùng lịch 4 chiều trước khi lưu và trước khi công bố (`FR-TT-005`):**
      1. Trùng lịch Giảng viên (cả `Main` và `Supporting`).
      2. Trùng lịch Lớp học trực tiếp (`ClassId`).
-     3. **Trùng lịch Học viên liên lớp (`PLATOON` ↔ `CUSTOM`):** Phát hiện xung đột khi hai học phần mở cho hai lớp khác nhau (ví dụ `B1-D48` và `ANH-N1-D48`) nhưng có chung học viên đang `Active` trong `CourseOfferingStudents`.
+     3. **Trùng lịch Học viên liên lớp (`PLATOON` ↔ `CUSTOM`):** Phát hiện xung đột khi hai học phần mở cho hai lớp khác nhau (ví dụ `B8-D14` và `NN1-N1-D14`) nhưng có chung học viên đang `Active` trong `CourseOfferingStudents`.
      4. Trùng Phòng / Địa điểm học theo mã chuẩn hóa (`NormalizedLocationKey`, ví dụ `" p. 201 "` khớp `"P.201"`).
    - **Điều chỉnh lịch, Nghỉ/Hủy buổi, Lịch học bù/Dạy thay & Lưu vết bất biến (`FR-TT-004`, `FR-TT-008`):**
      - Buổi đã hủy (`Cancelled`) hoặc đã dời sang buổi khác (`RescheduledOut`) được giữ nguyên trong lịch sử và giải phóng ngay phòng/giảng viên/lớp cho lịch khác.
@@ -52,14 +52,14 @@
    - Chỉ `QLĐT` giữ mặc định `Academic.Schedule.Manage`; `GIANG_VIEN` xem lịch các học phần mình dạy **cộng thêm các buổi dạy thay riêng lẻ** được phân công cho mình; `KHOA` xem theo khoa; `CHU_NHIEM` xem theo lớp được giao; `HOC_VIEN` xem lịch các học phần mình theo học (và ẩn danh sách mã học viên khác trong lịch sử đổi lịch); `ADMIN` kỹ thuật và `COI_THI` không có quyền truy cập thời khóa biểu.
 4. **Giao diện Nghiệp vụ `/hoc-thuat/thoi-khoa-bieu` & Development Seeder:**
    - Cung cấp bảng lịch trực quan 7 ngày trong tuần + lưới chi tiết Tuần/Tháng/Học kỳ, kiểm tra xung đột trực tiếp trước khi lưu, biểu mẫu xếp lịch lặp hàng tuần, đổi phòng/giảng viên, báo nghỉ, xếp lịch bù liên kết buổi gốc, bảng thống kê tiến độ số tiết, công bố TKB và ngăn tra cứu Nhật ký thay đổi lịch.
-   - `AcademicDemoSeeder` khởi tạo idempotent ở `Development` thời khóa biểu cho cả 3 học phần mẫu (`HP-ATPM-261-B1`, `HP-DTSO-261-B2`, `HP-TACN-261-N1`), bao gồm cả kịch bản dời lịch & học bù mẫu.
+   - `AcademicDemoSeeder` khởi tạo idempotent ở `Development` thời khóa biểu cho 4 học phần mẫu (`HP-CTDL-261-B8`, `HP-PTTKHT-261-B7`, `HP-NN1-261-N1`, `HP-NN1-261-N2`), bao gồm lịch cho cả hai nhóm CUSTOM Ngoại ngữ 1 và kịch bản dời lịch & học bù mẫu.
 
 ---
 
 ## 3. Hướng dẫn Demo & Kiểm tra Slice 3A
 1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`95/95 Passed`**).
 2. Chạy `dotnet run --project QuanLyThi_ASET.Web`:
-   - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/thoi-khoa-bieu`, chuyển đổi giữa chế độ **Theo Tuần / Theo Tháng / Theo Học kỳ**; bấm **"Xếp buổi học dự kiến"**, thử chọn trùng phòng `P.201` hoặc trùng khung tiết với lớp `CUSTOM` Tiếng Anh để xem cảnh báo xung đột trực tiếp; thử sửa phòng, báo nghỉ, xếp lịch bù và mở **"Lịch sử đổi lịch"** để kiểm tra snapshot trước/sau + số học viên ảnh hưởng.
+   - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/thoi-khoa-bieu`, chuyển đổi giữa chế độ **Theo Tuần / Theo Tháng / Theo Học kỳ**; bấm **"Xếp buổi học dự kiến"**, thử chọn trùng phòng `P.201` hoặc trùng khung tiết với lớp `CUSTOM` Ngoại ngữ 1 để xem cảnh báo xung đột trực tiếp; thử sửa phòng, báo nghỉ, xếp lịch bù và mở **"Lịch sử đổi lịch"** để kiểm tra snapshot trước/sau + số học viên ảnh hưởng.
    - Đăng nhập `giangvien_01`, `chunhiem_b1`, `khoa_cntt`, `hocvien_01` (`Aset@2026`) → vào `/hoc-thuat/thoi-khoa-bieu` kiểm chứng mỗi vai trò chỉ thấy đúng lịch trong phạm vi Data Scope của mình và không hiển thị các nút chỉnh sửa của `QLĐT`.
 
 ---
@@ -93,7 +93,7 @@
 1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`95/95 Passed`**).
 2. Chạy `dotnet run --project QuanLyThi_ASET.Web`:
    - Đăng nhập `giangvien_01` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, bấm **"Ghi sổ đầu bài mới"**, chọn học phần được phân công, chọn buổi từ lịch dự kiến hoặc buổi dạy bù phát sinh, điểm danh học viên, lưu nháp và bấm **"Giảng viên xác nhận"**; kiểm tra việc khóa sửa sau xác nhận.
-   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, mở sổ ở trạng thái `GV đã xác nhận` của lớp `B1-D48` và thực hiện **"Chủ nhiệm xác nhận lớp"**.
+   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, mở sổ ở trạng thái `GV đã xác nhận` của lớp `B8-D14` và thực hiện **"Chủ nhiệm xác nhận lớp"**.
    - Đăng nhập `qldt_demo` (`Aset@2026`) → vào `/hoc-thuat/so-dau-bai`, theo dõi 4 nhóm cảnh báo giám sát, xuất báo cáo **Excel / PDF**, mở lại một sổ đã xác nhận kèm lý do bắt buộc để kiểm chứng phiên bản Snapshot `v1` được bảo toàn nguyên vẹn bên cạnh `v2`; đồng thời mở `/hoc-thuat/thoi-khoa-bieu` (tab Tiến độ số tiết) để thấy số tiết thực tế đã xác nhận tự động đồng bộ trực tiếp.
    - Đăng nhập `bgd_demo` (`Aset@2026`) → kiểm chứng quyền xem và xuất báo cáo toàn trường ở chế độ chỉ đọc (`BQ-3B-03`).
 
@@ -169,9 +169,9 @@
 ## 10. Hướng dẫn Demo & Kiểm tra Slice 3D
 1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`132/132 Passed`**).
 2. Chạy `dotnet run --project QuanLyThi_ASET.Web` và truy cập `/hoc-thuat/xet-tu-cach-du-thi`:
-   - Đăng nhập `qldt_demo` (`Aset@2026`) → xem 5 thẻ chỉ số tổng quan, mở chi tiết biên bản đã chốt `BBTC-HP-ATPM-261-B1-V1`, bấm **"Xem bản chốt đã phê duyệt"** để kiểm tra chữ ký Chủ nhiệm lớp + mã kiểm chứng toàn vẹn `SHA-256`, bấm **"Xuất Excel (.xlsx)"** / **"Xuất PDF"**, hoặc thử bấm **"Lập phiên bản xét lại mới"** để thấy hệ thống sinh `Phiên bản 2` trong khi giữ nguyên bản chốt `Phiên bản 1`.
-   - Mở biên bản nháp `BBTC-HP-DTSO-261-B2-V1` → thêm ghi chú đối chiếu, bấm **"Gửi Chủ nhiệm lớp phê duyệt"**.
-   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → kiểm chứng phạm vi chỉ hiển thị biên bản của Trung đội `B1-D48`, rà soát/trả lại yêu cầu bổ sung khi còn học viên thiếu dữ liệu hoặc phê duyệt chính thức khi đủ dữ liệu nguồn.
+   - Đăng nhập `qldt_demo` (`Aset@2026`) → xem 5 thẻ chỉ số tổng quan, mở chi tiết biên bản đã chốt `BBTC-HP-CTDL-261-B8-V1`, bấm **"Xem bản chốt đã phê duyệt"** để kiểm tra chữ ký Chủ nhiệm lớp + mã kiểm chứng toàn vẹn `SHA-256`, bấm **"Xuất Excel (.xlsx)"** / **"Xuất PDF"**, hoặc thử bấm **"Lập phiên bản xét lại mới"** để thấy hệ thống sinh `Phiên bản 2` trong khi giữ nguyên bản chốt `Phiên bản 1`.
+   - Mở biên bản nháp `BBTC-HP-PTTKHT-261-B7-V1` → thêm ghi chú đối chiếu, bấm **"Gửi Chủ nhiệm lớp phê duyệt"**.
+   - Đăng nhập `chunhiem_b1` (`Aset@2026`) → kiểm chứng phạm vi chỉ hiển thị biên bản của Trung đội `B8-D14`, rà soát/trả lại yêu cầu bổ sung khi còn học viên thiếu dữ liệu hoặc phê duyệt chính thức khi đủ dữ liệu nguồn.
 
 
 ---
@@ -200,7 +200,7 @@
 1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`148/148 Passed`**).
 2. Chạy `dotnet run --project QuanLyThi_ASET.Web` và truy cập `/diem/diem-thanh-phan`:
    - Đăng nhập `giangvien_01` (`Aset@2026`) → chọn lớp học phần được phân công để nhập điểm theo bậc `0,5`, tải tệp mẫu Excel `.xlsx` / nhập điểm từ Excel, gửi Khoa xác nhận, hoặc lập **Phiếu yêu cầu sửa điểm sau xác nhận** trên bảng điểm đã chốt.
-   - Đăng nhập `khoa_cntt` (`Aset@2026`) → kiểm tra, trả lại hoặc xác nhận chính thức bảng điểm thuộc Khoa CNTT, và duyệt bước 1 các phiếu yêu cầu sửa điểm.
+   - Đăng nhập `khoa_cntt` (`Aset@2026`) → kiểm tra, trả lại hoặc xác nhận chính thức bảng điểm thuộc Khoa K12, và duyệt bước 1 các phiếu yêu cầu sửa điểm.
    - Đăng nhập `qldt_demo` (`Aset@2026`) → chuyển sang tab **Phiếu yêu cầu sửa điểm sau xác nhận** để mở khóa có chọn lọc học viên trong phiếu kèm lý do bắt buộc, xuất bảng điểm Excel/PDF.
    - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/hoc-thuat/xet-tu-cach-du-thi` kiểm chứng điểm bộ phận `BP` thật từ phân hệ `[Grade]` tự động đồng bộ trực tiếp sang biên bản xét tư cách dự thi.
    - Đăng nhập `hocvien_01` (`Aset@2026`) → vào `/diem/diem-thanh-phan` để xem giao diện **Tra cứu Điểm thành phần Cá nhân** chỉ hiển thị các học phần đã được Khoa xác nhận.
