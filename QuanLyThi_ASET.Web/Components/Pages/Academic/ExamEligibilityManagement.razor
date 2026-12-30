@@ -1,0 +1,1434 @@
+@page "/hoc-thuat/xet-tu-cach-du-thi"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Academic
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Xét tư cách dự thi – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Xét duyệt Tư cách Dự thi theo Lớp Học phần</h1>
+        <p class="aset-page-subtitle">
+            Chủ nhiệm lớp tổng hợp tự động chuyên cần (vắng tối đa 20% tổng số tiết kế hoạch), điểm bộ phận (BP tối thiểu 5,0) và trạng thái học tập để phê duyệt chốt danh sách dự thi; Phòng QLĐT tiếp nhận danh sách đã chốt để tạo phòng thi, ấn định lịch thi
+        </p>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        @if (_canViewExams)
+        {
+            <RadzenButton Text="Mở Lịch thi & Phân phòng"
+                          Icon="event_seat"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => Navigation.NavigateTo("/ky-thi/lich-thi-va-phan-phong"))" />
+        }
+        @if (_canViewComponentGrades)
+        {
+            <RadzenButton Text="Xem Điểm thành phần (BP)"
+                          Icon="grading"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => Navigation.NavigateTo("/diem/diem-thanh-phan"))" />
+        }
+        @if (_canViewAttendance)
+        {
+            <RadzenButton Text="Xem Chuyên cần nguồn"
+                          Icon="how_to_reg"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => Navigation.NavigateTo("/hoc-thuat/chuyen-can"))" />
+        }
+        @if (_canViewClassJournals)
+        {
+            <RadzenButton Text="Mở Sổ đầu bài"
+                          Icon="fact_check"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => Navigation.NavigateTo("/hoc-thuat/so-dau-bai"))" />
+        }
+    </div>
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- 1. Thẻ chỉ số tổng quan (KPI) -->
+@if (_overview is not null)
+{
+    <div class="aset-kpi-grid" style="margin-bottom: 16px;">
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid var(--aset-navy-700);"
+             @onclick="@(() => QuickFilterByStatusAsync(null, false))">
+            <div class="aset-kpi-label">Tổng số biên bản</div>
+            <div class="aset-kpi-value">@_overview.TotalApprovalRecordsCount biên bản</div>
+            <div class="aset-kpi-note">Học phần chưa lập biên bản: @_overview.OfferingsWithoutReviewCount</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #E67700;"
+             @onclick="@(() => QuickFilterByStatusAsync(EligibilityApprovalStatus.Draft, false))">
+            <div class="aset-kpi-label">Đang soạn / Trả lại bổ sung</div>
+            <div class="aset-kpi-value" style="color: #E67700;">@_overview.DraftOrReturnedRecordsCount biên bản</div>
+            <div class="aset-kpi-note">Bấm để lọc các biên bản nháp đang rà soát</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #1971C2;"
+             @onclick="@(() => QuickFilterByStatusAsync(EligibilityApprovalStatus.PendingApproval, false))">
+            <div class="aset-kpi-label">Chờ Chủ nhiệm phê duyệt</div>
+            <div class="aset-kpi-value" style="color: #1971C2;">@_overview.PendingHomeroomApprovalCount biên bản</div>
+            <div class="aset-kpi-note">Bấm để xem các biên bản đang chờ duyệt</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #2B8A3E;"
+             @onclick="@(() => QuickFilterByStatusAsync(EligibilityApprovalStatus.Approved, true))">
+            <div class="aset-kpi-label">Biên bản đã phê duyệt chốt</div>
+            <div class="aset-kpi-value" style="color: #2B8A3E;">@_overview.ApprovedLatestRecordsCount học phần</div>
+            <div class="aset-kpi-note">Đã khóa bản chốt làm căn cứ xếp lịch thi</div>
+        </div>
+
+        <div class="aset-card" style="border-left: 4px solid #0B7285;">
+            <div class="aset-kpi-label">Học viên đủ điều kiện thi</div>
+            <div class="aset-kpi-value" style="color: #0B7285;">@_overview.TotalApprovedEligibleStudentsCount lượt HV</div>
+            <div class="aset-kpi-note">
+                Ngưỡng vắng &le; @_overview.CurrentMaxAllowedAbsenceRatePercent.ToString("0.##")% • BP &ge; @_overview.CurrentMinRequiredBp.ToString("0.0")
+            </div>
+        </div>
+    </div>
+}
+
+<!-- 2. Khu vực Chủ nhiệm lớp khởi tạo hoặc tổng hợp lại biên bản cho lớp mình phụ trách -->
+@if (_canManageEligibility)
+{
+    <div class="aset-card" style="margin-bottom: 16px; border-left: 4px solid var(--aset-navy-700); background: #F8FAFC;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 320px;">
+                <label class="aset-form-label" style="font-weight: 600; color: var(--aset-navy-900);">
+                    Lập hoặc Cập nhật Biên bản Xét tư cách dự thi (Dành cho Chủ nhiệm lớp được phân công)
+                </label>
+                <RadzenDropDown @bind-Value="_selectedOfferingForCreateId"
+                                Data="@_manageableOfferingOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                AllowClear="true"
+                                AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                Placeholder="-- Chọn lớp học phần thuộc lớp mình chủ nhiệm để tổng hợp & xét duyệt --"
+                                Style="width: 100%;" />
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <RadzenButton Text="Tổng hợp &amp; Mở biên bản xét duyệt"
+                              Icon="playlist_add_check"
+                              ButtonStyle="ButtonStyle.Primary"
+                              Disabled="@(_isBusy || !_selectedOfferingForCreateId.HasValue)"
+                              Click="@CreateOrOpenReviewForSelectedOfferingAsync" />
+            </div>
+        </div>
+        @if (_manageableOfferingOptions.Count == 0)
+        {
+            <div style="font-size: 12.5px; color: #D9480F; margin-top: 6px;">
+                Hiện chưa có lớp học phần đang mở thuộc lớp mà đồng chí đang giữ phân công Chủ nhiệm lớp còn hiệu lực trong học kỳ này.
+            </div>
+        }
+        else
+        {
+            <div style="font-size: 12px; color: #495057; margin-top: 6px;">
+                Hệ thống tự động đối chiếu Sổ đầu bài đã xác nhận, điểm bộ phận (BP) do Khoa xác nhận và trạng thái học tập hiện tại của từng học viên. Khi đủ dữ liệu nguồn, Chủ nhiệm lớp phê duyệt chốt ngay trong 1 bước.
+            </div>
+        }
+    </div>
+}
+
+<!-- 3. Bộ lọc & Danh sách Biên bản Xét tư cách dự thi -->
+<div class="aset-card" style="margin-bottom: 18px;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 14px; align-items: end;">
+        @if (_semesterOptions.Count > 0)
+        {
+            <div>
+                <label class="aset-form-label">Học kỳ</label>
+                <RadzenDropDown @bind-Value="_semesterFilter"
+                                Data="@_semesterOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                AllowClear="true"
+                                Placeholder="Tất cả học kỳ"
+                                Change="@(_ => OnSemesterFilterChangedAsync())"
+                                Style="width: 100%;" />
+            </div>
+        }
+
+        @if (_facultyOptions.Count > 0)
+        {
+            <div>
+                <label class="aset-form-label">Khoa chuyên môn</label>
+                <RadzenDropDown @bind-Value="_facultyFilter"
+                                Data="@_facultyOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                AllowClear="true"
+                                Placeholder="Tất cả các Khoa"
+                                Change="@(_ => ReloadAllAsync())"
+                                Style="width: 100%;" />
+            </div>
+        }
+
+        <div>
+            <label class="aset-form-label">Loại hình lớp</label>
+            <RadzenDropDown @bind-Value="_classTypeFilter"
+                            Data="@_classTypeOptions"
+                            TextProperty="Label"
+                            ValueProperty="Value"
+                            AllowClear="true"
+                            Placeholder="Tất cả loại lớp"
+                            Change="@(_ => ReloadAllAsync())"
+                            Style="width: 100%;" />
+        </div>
+
+        <div>
+            <label class="aset-form-label">Trạng thái biên bản</label>
+            <RadzenDropDown @bind-Value="_statusFilter"
+                            Data="@_statusFilterOptions"
+                            TextProperty="Label"
+                            ValueProperty="Value"
+                            AllowClear="true"
+                            Placeholder="Tất cả trạng thái"
+                            Change="@(_ => ReloadAllAsync())"
+                            Style="width: 100%;" />
+        </div>
+
+        <div>
+            <label class="aset-form-label">Tìm kiếm nhanh</label>
+            <RadzenTextBox @bind-Value="_searchTerm"
+                           Placeholder="Mã biên bản, môn học, mã lớp..."
+                           Style="width: 100%;" />
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <RadzenButton Text="Tìm kiếm"
+                          Icon="search"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Click="@ReloadAllAsync" />
+            <RadzenButton Text="Đặt lại"
+                          Icon="restart_alt"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@ResetFiltersAsync" />
+        </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+        <RadzenCheckBox @bind-Value="_onlyLatestVersion"
+                        TValue="bool"
+                        Name="chkOnlyLatestVer"
+                        Change="@(_ => ReloadAllAsync())" />
+        <label for="chkOnlyLatestVer" style="font-size: 13px; color: #343A40; cursor: pointer;">
+            Chỉ hiển thị phiên bản biên bản mới nhất của mỗi lớp học phần
+        </label>
+    </div>
+
+    <RadzenDataGrid Data="@_reviews"
+                    Count="@_totalReviews"
+                    TItem="EligibilityApprovalListItemDto"
+                    LoadData="@OnReviewsGridLoadDataAsync"
+                    IsLoading="@_isLoading"
+                    AllowPaging="true"
+                    PageSize="@_pageSize"
+                    EmptyText="Chưa có biên bản xét tư cách dự thi nào phù hợp với điều kiện lọc.">
+        <Columns>
+            <RadzenDataGridColumn TItem="EligibilityApprovalListItemDto" Title="Mã biên bản &amp; Phiên bản" Width="210px">
+                <Template Context="r">
+                    <div style="font-weight: 700; color: var(--aset-navy-900);">@r.Code</div>
+                    <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px;">
+                        <span class="aset-badge aset-badge-neutral">Phiên bản @r.VersionNumber</span>
+                        @if (r.IsLatestVersionForOffering)
+                        {
+                            <span class="aset-badge aset-badge-info">Bản mới nhất</span>
+                        }
+                        @if (r.HasFrozenSnapshot)
+                        {
+                            <span class="aset-badge aset-badge-success">Đã khóa bản chốt</span>
+                        }
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="EligibilityApprovalListItemDto" Title="Môn học &amp; Lớp học phần" MinWidth="240px">
+                <Template Context="r">
+                    <div style="font-weight: 600;">@r.SubjectCode – @r.SubjectName</div>
+                    <div style="font-size: 12px; color: #495057;">
+                        Lớp học phần: <strong>@r.CourseOfferingCode</strong> • @r.SemesterName
+                    </div>
+                    <div style="font-size: 11.5px; color: #6C757D;">Khoa: @r.FacultyName</div>
+                </Template>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="EligibilityApprovalListItemDto" Title="Lớp &amp; Chủ nhiệm lớp" Width="205px">
+                <Template Context="r">
+                    <div style="font-weight: 600;">@r.ClassCode – @r.ClassName</div>
+                    <div style="font-size: 11.5px; color: #6C757D;">@r.ClassType.ToVietnamese()</div>
+                    @if (string.IsNullOrWhiteSpace(r.ActiveHomeroomTeacherName))
+                    {
+                        <div style="margin-top: 3px;">
+                            <span class="aset-badge aset-badge-danger">Chưa phân công Chủ nhiệm</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="font-size: 12px; color: #343A40; margin-top: 2px;">
+                            Chủ nhiệm: <strong>@r.ActiveHomeroomTeacherName</strong>
+                        </div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="EligibilityApprovalListItemDto" Title="Kết quả phân loại học viên" Width="230px">
+                <Template Context="r">
+                    <div style="font-size: 12.5px; margin-bottom: 3px;">
+                        Quân số xét: <strong>@r.TotalStudentsCount học viên</strong>
+                    </div>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px;">
+                        <span style="color: #2B8A3E; font-weight: 600;">Đủ ĐK: @r.EligibleCount</span>
+                        <span>•</span>
+                        <span style="color: @(r.IneligibleCount > 0 ? "#C92A2A" : "#495057"); font-weight: 600;">Chưa đủ: @r.IneligibleCount</span>
+                        <span>•</span>
+                        <span style="color: @(r.NeedsDataCount > 0 ? "#E67700" : "#6C757D"); font-weight: 600;">Thiếu DL: @r.NeedsDataCount</span>
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="EligibilityApprovalListItemDto" Title="Trạng thái &amp; Phê duyệt" Width="220px">
+                <Template Context="r">
+                    <div>
+                        <span class="aset-badge @GetApprovalStatusBadgeClass(r.Status)">
+                            @r.Status.ToVietnamese()
+                        </span>
+                    </div>
+                    @if (r.CanCurrentUserApproveOrReturn)
+                    {
+                        <div style="margin-top: 4px;">
+                            <span class="aset-badge aset-badge-warning">Cần đồng chí rà soát &amp; duyệt</span>
+                        </div>
+                    }
+                    @if (r.ApprovedAt.HasValue && !string.IsNullOrWhiteSpace(r.ApprovedByFullName))
+                    {
+                        <div style="font-size: 11.5px; color: #2B8A3E; margin-top: 4px;">
+                            Duyệt bởi: @r.ApprovedByFullName (@r.ApprovedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="font-size: 11.5px; color: #6C757D; margin-top: 4px;">
+                            Tổng hợp: @r.LastEvaluatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="EligibilityApprovalListItemDto" Title="Thao tác" Width="190px" TextAlign="TextAlign.Center">
+                <Template Context="r">
+                    <div style="display: flex; gap: 6px; justify-content: center; flex-wrap: wrap;">
+                        <RadzenButton Text="@(r.CanCurrentUserApproveOrReturn ? "Rà soát & Chốt duyệt" : "Chi tiết")"
+                                      Icon="@(r.CanCurrentUserApproveOrReturn ? "verified" : "visibility")"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(r.CanCurrentUserApproveOrReturn ? ButtonStyle.Success : ButtonStyle.Primary)"
+                                      Click="@(() => OpenReviewDetailAsync(r.Id))" />
+                        <RadzenButton Icon="table_view"
+                                      Title="Xuất tệp Excel (.xlsx)"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Light"
+                                      Disabled="@_isBusy"
+                                      Click="@(() => ExportRecordAsync(r.Id, EligibilityExportFormat.ExcelXlsx))" />
+                        <RadzenButton Icon="picture_as_pdf"
+                                      Title="Xuất tệp PDF"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Secondary"
+                                      Disabled="@_isBusy"
+                                      Click="@(() => ExportRecordAsync(r.Id, EligibilityExportFormat.Pdf))" />
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+<!-- 4. Không gian làm việc Chi tiết Biên bản Xét tư cách dự thi -->
+@if (_selectedDetail is not null)
+{
+    var d = _selectedDetail;
+    <div class="aset-card" style="margin-bottom: 22px; border: 2px solid var(--aset-navy-700);">
+        <!-- Tiêu đề biên bản & Nút xuất báo cáo / chuyển phiên bản -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #DEE2E6; padding-bottom: 12px; margin-bottom: 14px;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <h2 style="margin: 0; font-size: 18px; color: var(--aset-navy-900);">
+                        Biên bản Xét tư cách dự thi: @d.Code (Phiên bản @d.VersionNumber)
+                    </h2>
+                    <span class="aset-badge @GetApprovalStatusBadgeClass(d.Status)">
+                        @d.Status.ToVietnamese()
+                    </span>
+                    @if (d.FrozenSnapshot is not null)
+                    {
+                        <span class="aset-badge aset-badge-success">
+                            @(d.FrozenSnapshot.IsIntegrityVerified ? "Bản chốt nguyên vẹn" : "Cảnh báo kiểm chứng")
+                        </span>
+                    }
+                </div>
+                <div style="font-size: 13px; color: #495057; margin-top: 4px;">
+                    <strong>@d.SubjectCode – @d.SubjectName</strong> • Lớp học phần: <strong>@d.CourseOfferingCode</strong> • Lớp: <strong>@d.ClassCode – @d.ClassName</strong> (@d.ClassType.ToVietnamese())
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                @if (d.FrozenSnapshot is not null)
+                {
+                    <RadzenButton Text="@(_showFrozenSnapshotModal ? "Ẩn bản chốt đã phê duyệt" : "Xem bản chốt đã phê duyệt")"
+                                  Icon="lock"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Info"
+                                  Click="@ToggleFrozenSnapshotViewAsync" />
+                }
+                <RadzenButton Text="Xuất Excel (.xlsx)"
+                              Icon="table_view"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Light"
+                              Disabled="@_isBusy"
+                              Click="@(() => ExportRecordAsync(d.Id, EligibilityExportFormat.ExcelXlsx))" />
+                <RadzenButton Text="Xuất PDF"
+                              Icon="picture_as_pdf"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Secondary"
+                              Disabled="@_isBusy"
+                              Click="@(() => ExportRecordAsync(d.Id, EligibilityExportFormat.Pdf))" />
+                <RadzenButton Text="Đóng chi tiết"
+                              Icon="close"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click="@CloseDetailPanel" />
+            </div>
+        </div>
+
+        <!-- Thanh chuyển nhanh giữa các phiên bản của cùng Lớp học phần (nếu có xét lại v1, v2...) -->
+        @if (d.AllCourseVersions.Count > 1)
+        {
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #F1F3F5; padding: 8px 12px; border-radius: 6px; margin-bottom: 14px;">
+                <span style="font-size: 12.5px; font-weight: 600; color: #343A40;">Lịch sử các phiên bản của học phần này:</span>
+                @foreach (var ver in d.AllCourseVersions)
+                {
+                    var isCurrent = ver.ApprovalRecordId == d.Id;
+                    <RadzenButton Text="@($"Phiên bản {ver.VersionNumber} – {ver.Status.ToVietnamese()} (Đủ ĐK: {ver.EligibleCount})")"
+                                  Size="ButtonSize.ExtraSmall"
+                                  ButtonStyle="@(isCurrent ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                  Disabled="@isCurrent"
+                                  Click="@(() => OpenReviewDetailAsync(ver.ApprovalRecordId))" />
+                }
+            </div>
+        }
+
+        <!-- Thông tin hành chính & Quy định xét áp dụng -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; background: #F8F9FA; border: 1px solid #E9ECEF; border-radius: 6px; padding: 12px; margin-bottom: 14px; font-size: 13px;">
+            <div>
+                <div><span style="color: #6C757D;">Năm học – Học kỳ:</span> <strong>@d.AcademicYearName – @d.SemesterName</strong></div>
+                <div style="margin-top: 4px;"><span style="color: #6C757D;">Khoa quản lý môn học:</span> <strong>@d.FacultyName</strong></div>
+                <div style="margin-top: 4px;">
+                    <span style="color: #6C757D;">Chủ nhiệm lớp đương nhiệm:</span>
+                    <strong>@(string.IsNullOrWhiteSpace(d.ActiveHomeroomStaffName) ? "Chưa phân công" : d.ActiveHomeroomStaffName)</strong>
+                </div>
+            </div>
+            <div>
+                <div><span style="color: #6C757D;">Người lập biên bản:</span> <strong>@d.PreparedByFullName</strong> (@d.PreparedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</div>
+                <div style="margin-top: 4px;"><span style="color: #6C757D;">Cập nhật tổng hợp gần nhất:</span> <strong>@d.LastEvaluatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong></div>
+                @if (d.ApprovedAt.HasValue)
+                {
+                    <div style="margin-top: 4px; color: #2B8A3E;">
+                        <span>Chủ nhiệm phê duyệt chốt:</span> <strong>@d.ApprovedByFullName</strong> (@d.ApprovedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+                    </div>
+                }
+            </div>
+            <div>
+                <div style="font-weight: 600; color: var(--aset-navy-900);">Điều kiện xét tư cách dự thi áp dụng:</div>
+                <div style="margin-top: 4px;">
+                    • Vắng tối đa: <strong>@d.MaxAllowedAbsenceRatePercent.ToString("0.##")%</strong> tổng tiết kế hoạch
+                    (@(d.IncludeExcusedAbsencesInRate ? "tính tổng tiết vắng có phép và không phép" : "chỉ tính tiết vắng không phép"))
+                </div>
+                <div style="margin-top: 2px;">
+                    • Điểm bộ phận (BP) đã được Khoa xác nhận: tối thiểu <strong>@d.MinRequiredBp.ToString("0.0")</strong>
+                </div>
+                <div style="margin-top: 2px;">• Trạng thái học viên: <strong>Đang học</strong></div>
+            </div>
+        </div>
+
+        @if (string.IsNullOrWhiteSpace(d.ActiveHomeroomStaffName))
+        {
+            <div style="background: #FFF5F5; border: 1px solid #FFA8A8; color: #C92A2A; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px;">
+                <strong>Cảnh báo thiếu phân công Chủ nhiệm lớp:</strong> Lớp <strong>@d.ClassCode – @d.ClassName</strong> hiện chưa có Chủ nhiệm lớp đương nhiệm. Phòng Quản lý Học viên cần phân công Chủ nhiệm lớp trước khi có thể lập và phê duyệt chốt danh sách tư cách dự thi.
+            </div>
+        }
+
+        @if (d.UsesDevelopmentDemoBpSample)
+        {
+            <div style="background: #E7F5FF; border: 1px solid #A5D8FF; color: #1864AB; border-radius: 6px; padding: 9px 12px; margin-bottom: 12px; font-size: 12.5px;">
+                <strong>Ghi chú môi trường chạy thử:</strong> Lớp học phần mẫu này đang sử dụng điểm bộ phận (BP) minh họa để kiểm thử trọn vẹn quy trình Chủ nhiệm lớp phê duyệt và xuất biên bản trước khi kết nối phân hệ Quản lý điểm chính thức.
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(d.ReevaluationReason))
+        {
+            <div style="background: #F3F0FF; border: 1px solid #D0BFFF; color: #5F3DC4; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px;">
+                <strong>Lý do lập phiên bản xét lại (Phiên bản @d.VersionNumber):</strong> @d.ReevaluationReason
+            </div>
+        }
+
+        @if (d.Status == EligibilityApprovalStatus.Returned && !string.IsNullOrWhiteSpace(d.ReturnReason))
+        {
+            <div style="background: #FFF4E6; border: 1px solid #FFC078; color: #D9480F; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px;">
+                <strong>Yêu cầu bổ sung từ Chủ nhiệm lớp (@d.ReturnedByFullName – @(d.ReturnedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))):</strong>
+                <div style="margin-top: 3px;">@d.ReturnReason</div>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(d.ApprovalNotes) && d.Status is EligibilityApprovalStatus.Approved or EligibilityApprovalStatus.Superseded)
+        {
+            <div style="background: #EBFBEE; border: 1px solid #B2F2BB; color: #2B8A3E; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px;">
+                <strong>Ý kiến phê duyệt của Chủ nhiệm lớp (@d.ApprovedByFullName):</strong> @d.ApprovalNotes
+            </div>
+        }
+
+        <!-- 4A. Khu vực Tổng hợp & Phê duyệt Chốt 1 bước dành cho Chủ nhiệm lớp được phân công -->
+        @if (d.CanCurrentUserRefreshOrEditNotes || d.CanCurrentUserApproveOrReturn)
+        {
+            <div style="background: #F0FDF4; border: 1px solid #86EFAC; border-radius: 6px; padding: 14px; margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <div style="font-weight: 700; color: #166534; font-size: 14.5px;">
+                        Thẩm quyền Tổng hợp &amp; Phê duyệt Chốt Danh sách của Chủ nhiệm lớp (@d.ClassCode)
+                    </div>
+
+                    @if (d.CanCurrentUserRefreshOrEditNotes)
+                    {
+                        <RadzenButton Text="Tổng hợp lại dữ liệu nguồn mới nhất"
+                                      Icon="sync"
+                                      Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Info"
+                                      Disabled="@_isBusy"
+                                      Click="@(() => RefreshCurrentReviewAsync(d.CourseOfferingId))" />
+                    }
+                </div>
+
+                @if (d.NeedsDataCount > 0)
+                {
+                    <div style="background: #FFF5F5; border: 1px solid #FFA8A8; color: #C92A2A; border-radius: 5px; padding: 9px 12px; margin-bottom: 10px; font-size: 13px;">
+                        <strong>Chưa thể phê duyệt chốt danh sách:</strong> Biên bản hiện còn <strong>@d.NeedsDataCount học viên</strong> ở trạng thái <strong>Chờ bổ sung dữ liệu</strong> (thiếu điểm BP do Khoa xác nhận, còn buổi Sổ đầu bài chưa xác nhận hoặc thiếu số tiết kế hoạch – xem cột diễn giải từng học viên bên dưới). Sau khi các đơn vị hoàn tất dữ liệu nguồn, đồng chí bấm <strong>Tổng hợp lại dữ liệu nguồn mới nhất</strong> rồi phê duyệt chốt danh sách.
+                    </div>
+                }
+                else
+                {
+                    <div style="background: #EBFBEE; border: 1px solid #B2F2BB; color: #2B8A3E; border-radius: 5px; padding: 8px 12px; margin-bottom: 10px; font-size: 12.5px;">
+                        Toàn bộ <strong>@d.TotalStudentsCount học viên</strong> đã có đầy đủ dữ liệu nguồn hợp lệ (Đủ ĐK: <strong>@d.EligibleCount</strong> • Chưa đủ ĐK: <strong>@d.IneligibleCount</strong>). Đồng chí có thể phê duyệt chính thức ngay trong 1 bước để khóa bản chốt chuyển Phòng QLĐT tạo phòng thi, ấn định lịch thi.
+                    </div>
+                }
+
+                @if (d.CanCurrentUserApproveOrReturn)
+                {
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; align-items: end;">
+                        <div>
+                            <label class="aset-form-label">Ý kiến phê duyệt chốt danh sách (không bắt buộc)</label>
+                            <RadzenTextBox @bind-Value="_homeroomApprovalNoteInput"
+                                           Placeholder="Ví dụ: Đã đối chiếu quân số và điều kiện học tập của lớp, nhất trí phê duyệt chốt danh sách..."
+                                           Disabled="@(d.NeedsDataCount > 0)"
+                                           Style="width: 100%;" />
+                            <div style="margin-top: 8px;">
+                                <RadzenButton Text="Phê duyệt chính thức &amp; Chốt danh sách dự thi"
+                                              Icon="verified"
+                                              ButtonStyle="ButtonStyle.Success"
+                                              Disabled="@(_isBusy || d.NeedsDataCount > 0)"
+                                              Click="@ApproveCurrentReviewByHomeroomAsync" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="aset-form-label">Ghi nhận yêu cầu bổ sung dữ liệu nguồn cho các đơn vị (khi cần nhắc bổ sung)</label>
+                            <RadzenTextBox @bind-Value="_homeroomReturnReasonInput"
+                                           Placeholder="Nhập nội dung đề nghị Khoa xác nhận điểm BP hoặc Giảng viên xác nhận Sổ đầu bài..."
+                                           Style="width: 100%;" />
+                            <div style="margin-top: 8px;">
+                                <RadzenButton Text="Ghi nhận yêu cầu bổ sung"
+                                              Icon="assignment_return"
+                                              ButtonStyle="ButtonStyle.Warning"
+                                              Disabled="@_isBusy"
+                                              Click="@ReturnCurrentReviewByHomeroomAsync" />
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- 4B. Khu vực tạo phiên bản xét lại mới sau khi biên bản đã phê duyệt -->
+        @if (d.CanCurrentUserCreateReevaluation)
+        {
+            <div style="background: #F8F9FA; border: 1px dashed #ADB5BD; border-radius: 6px; padding: 12px; margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <div style="font-size: 13px; color: #343A40;">
+                        <strong>Biên bản này đã được Chủ nhiệm lớp phê duyệt và khóa bản chốt cố định để Phòng QLĐT xếp phòng thi, lịch thi.</strong>
+                        Nếu dữ liệu nguồn (Sổ đầu bài mở lại, điểm bộ phận hoặc trạng thái học viên) có thay đổi, Chủ nhiệm lớp có thể lập phiên bản xét lại mới mà vẫn giữ nguyên bản chốt cũ để đối chiếu.
+                    </div>
+                    <RadzenButton Text="@(_showReevaluationForm ? "Ẩn biểu mẫu xét lại" : "Lập phiên bản xét lại mới")"
+                                  Icon="post_add"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Warning"
+                                  Click="@(() => _showReevaluationForm = !_showReevaluationForm)" />
+                </div>
+
+                @if (_showReevaluationForm)
+                {
+                    <div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px;">
+                        <div style="flex: 1; min-width: 280px;">
+                            <label class="aset-form-label">Lý do lập phiên bản biên bản xét tư cách dự thi mới (bắt buộc)</label>
+                            <RadzenTextBox @bind-Value="_reevaluationReasonInput"
+                                           Placeholder="Ví dụ: Cập nhật lại chuyên cần sau khi mở lại Sổ đầu bài buổi ngày 18/12 theo phiếu đề nghị..."
+                                           Style="width: 100%;" />
+                        </div>
+                        <RadzenButton Text="@($"Khởi tạo Phiên bản {d.VersionNumber + 1}")"
+                                      Icon="check"
+                                      ButtonStyle="ButtonStyle.Primary"
+                                      Disabled="@_isBusy"
+                                      Click="@CreateReevaluationVersionAsync" />
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- 4D. Xem Bản chốt cố định đã phê duyệt (nếu người dùng bật xem) -->
+        @if (_showFrozenSnapshotModal && _snapshotDetail is not null)
+        {
+            var snap = _snapshotDetail;
+            <div style="background: #F1F8F5; border: 2px solid #2B8A3E; border-radius: 6px; padding: 14px; margin-bottom: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <div>
+                        <h3 style="margin: 0; font-size: 16px; color: #1B4332;">
+                            Bản chốt Danh sách Tư cách Dự thi Đã Phê duyệt (@snap.Summary.DocumentCode – Phiên bản @snap.Summary.VersionNumber)
+                        </h3>
+                        <div style="font-size: 12.5px; color: #2D6A4F; margin-top: 3px;">
+                            Ký duyệt bởi Chủ nhiệm lớp: <strong>@snap.Summary.ApprovedByFullName</strong> lúc <strong>@snap.Summary.ApprovedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</strong>
+                        </div>
+                    </div>
+                    <span class="aset-badge @(snap.Summary.IsIntegrityVerified ? "aset-badge-success" : "aset-badge-danger")">
+                        @(snap.Summary.IsIntegrityVerified
+                            ? "Toàn vẹn hợp lệ – Không có chỉnh sửa sau khi chốt"
+                            : "Cảnh báo: Sai lệch mã kiểm chứng toàn vẹn")
+                    </span>
+                </div>
+
+                <div style="font-size: 12px; color: #495057; margin-bottom: 10px;">
+                    Tổng số học viên chốt: <strong>@snap.Summary.TotalStudentsCount</strong>
+                    (Đủ điều kiện thi: <strong style="color: #2B8A3E;">@snap.Summary.EligibleCount</strong> •
+                    Chưa đủ điều kiện: <strong style="color: #C92A2A;">@snap.Summary.IneligibleCount</strong>) •
+                    Mã kiểm chứng bản chốt: <code title="@snap.Summary.IntegrityHashSha256">@FormatShortHash(snap.Summary.IntegrityHashSha256)</code>
+                </div>
+
+                <RadzenDataGrid Data="@snap.StudentItems"
+                                TItem="ApprovalSnapshotStudentItemDto"
+                                AllowPaging="true"
+                                PageSize="10"
+                                EmptyText="Không có dữ liệu trong bản chốt.">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="ApprovalSnapshotStudentItemDto" Property="RosterOrderNumber" Title="STT" Width="60px" TextAlign="TextAlign.Center" />
+                        <RadzenDataGridColumn TItem="ApprovalSnapshotStudentItemDto" Title="Mã &amp; Họ tên Học viên" MinWidth="200px">
+                            <Template Context="si">
+                                <strong>@si.StudentCode</strong> – @si.StudentFullName
+                                <div style="font-size: 11.5px; color: #6C757D;">Lớp: @si.SnapshotClassCode • @si.StudentStatus.ToVietnamese()</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ApprovalSnapshotStudentItemDto" Title="Chuyên cần lúc chốt" Width="175px">
+                            <Template Context="si">
+                                <div>Vắng: <strong>@si.TotalAbsentPeriods / @si.TotalPlannedPeriods tiết</strong></div>
+                                <div style="font-size: 11.5px; color: #6C757D;">
+                                    Tỷ lệ: @(si.AttendanceRatePercentage.HasValue ? $"{si.AttendanceRatePercentage.Value:0.##}%" : "—")
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ApprovalSnapshotStudentItemDto" Title="Điểm BP lúc chốt" Width="130px" TextAlign="TextAlign.Center">
+                            <Template Context="si">
+                                <strong>@(si.ComponentGradeBp.HasValue ? si.ComponentGradeBp.Value.ToString("0.0") : "—")</strong>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ApprovalSnapshotStudentItemDto" Title="Kết luận đã chốt" Width="175px">
+                            <Template Context="si">
+                                <span class="aset-badge @GetClassificationBadgeClass(si.Classification)">
+                                    @si.Classification.ToVietnamese()
+                                </span>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ApprovalSnapshotStudentItemDto" Property="ReasonSummary" Title="Căn cứ ghi nhận tại thời điểm duyệt" MinWidth="240px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        }
+
+        <!-- 4E. Bộ lọc phân loại 3 nhóm & Bảng đánh giá chi tiết từng học viên -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <RadzenButton Text="@($"Tất cả học viên ({d.TotalStudentsCount})")"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="@(_detailClassificationFilter is null ? ButtonStyle.Primary : ButtonStyle.Light)"
+                              Click="@(() => _detailClassificationFilter = null)" />
+                <RadzenButton Text="@($"Đủ điều kiện dự thi ({d.EligibleCount})")"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="@(_detailClassificationFilter == EligibilityClassification.Eligible ? ButtonStyle.Success : ButtonStyle.Light)"
+                              Click="@(() => _detailClassificationFilter = EligibilityClassification.Eligible)" />
+                <RadzenButton Text="@($"Chưa đủ điều kiện ({d.IneligibleCount})")"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="@(_detailClassificationFilter == EligibilityClassification.Ineligible ? ButtonStyle.Danger : ButtonStyle.Light)"
+                              Click="@(() => _detailClassificationFilter = EligibilityClassification.Ineligible)" />
+                <RadzenButton Text="@($"Chờ bổ sung dữ liệu ({d.NeedsDataCount})")"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="@(_detailClassificationFilter == EligibilityClassification.NeedsData ? ButtonStyle.Warning : ButtonStyle.Light)"
+                              Click="@(() => _detailClassificationFilter = EligibilityClassification.NeedsData)" />
+            </div>
+
+            <div style="min-width: 240px;">
+                <RadzenTextBox @bind-Value="_detailStudentSearch"
+                               Placeholder="Tìm học viên theo mã hoặc họ tên..."
+                               Style="width: 100%;" />
+            </div>
+        </div>
+
+        <RadzenDataGrid Data="@FilteredDetailAssessments"
+                        TItem="EligibilityAssessmentItemDto"
+                        AllowPaging="true"
+                        PageSize="15"
+                        EmptyText="Không có học viên nào trong nhóm phân loại này.">
+            <Columns>
+                <RadzenDataGridColumn TItem="EligibilityAssessmentItemDto" Property="RosterOrderNumber" Title="STT" Width="60px" TextAlign="TextAlign.Center" />
+
+                <RadzenDataGridColumn TItem="EligibilityAssessmentItemDto" Title="Mã &amp; Họ tên Học viên" MinWidth="205px">
+                    <Template Context="a">
+                        <div style="font-weight: 600; color: var(--aset-navy-900);">@a.StudentCode – @a.StudentFullName</div>
+                        <div style="font-size: 11.5px; color: #6C757D;">
+                            Lớp biên chế: @a.SnapshotClassCode •
+                            <span style="color: @(a.IsStudentStatusValid ? "#2B8A3E" : "#C92A2A"); font-weight: 600;">
+                                @a.StudentStatusAtEvaluation.ToVietnamese()
+                            </span>
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+
+                <RadzenDataGridColumn TItem="EligibilityAssessmentItemDto" Title="Chuyên cần (Vắng / Kế hoạch)" Width="205px">
+                    <Template Context="a">
+                        @if (a.TotalPlannedPeriods > 0)
+                        {
+                            var pct = a.AttendanceRatePercentage ?? 0m;
+                            var color = a.IsAttendanceEligible == false ? "#C92A2A" : "#2B8A3E";
+                            <div style="font-size: 12.5px;">
+                                Vắng: <strong>@a.TotalAbsentPeriods / @a.TotalPlannedPeriods tiết</strong>
+                                (<strong style="color: @color;">@pct.ToString("0.##")%</strong>)
+                            </div>
+                            <div style="font-size: 11.5px; color: #6C757D;">
+                                Có phép: @a.ExcusedAbsentPeriods • Không phép: @a.UnexcusedAbsentPeriods
+                            </div>
+                        }
+                        else
+                        {
+                            <span style="font-size: 12px; color: #E67700; font-weight: 600;">Chưa có tổng tiết kế hoạch</span>
+                        }
+
+                        @if (a.UnconfirmedJournalSessionsCount > 0 || a.MissingScheduleJournalCount > 0)
+                        {
+                            <div style="font-size: 11px; color: #D9480F; margin-top: 2px;">
+                                @if (a.UnconfirmedJournalSessionsCount > 0)
+                                {
+                                    <span>Còn @a.UnconfirmedJournalSessionsCount sổ nháp/mở lại </span>
+                                }
+                                @if (a.MissingScheduleJournalCount > 0)
+                                {
+                                    <span>• Thiếu @a.MissingScheduleJournalCount sổ buổi đã qua</span>
+                                }
+                            </div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+
+                <RadzenDataGridColumn TItem="EligibilityAssessmentItemDto" Title="Điểm bộ phận (BP)" Width="155px" TextAlign="TextAlign.Center">
+                    <Template Context="a">
+                        @if (a.ComponentGradeBp.HasValue && a.IsComponentGradeConfirmed)
+                        {
+                            var bpColor = a.IsBpEligible == true ? "#2B8A3E" : "#C92A2A";
+                            <div style="font-weight: 700; font-size: 14px; color: @bpColor;">
+                                @a.ComponentGradeBp.Value.ToString("0.0")
+                            </div>
+                            <span class="aset-badge aset-badge-success">Khoa đã xác nhận</span>
+                        }
+                        else if (a.ComponentGradeBp.HasValue)
+                        {
+                            <div style="font-weight: 600; color: #E67700;">@a.ComponentGradeBp.Value.ToString("0.0")</div>
+                            <span class="aset-badge aset-badge-warning">Chưa xác nhận</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-warning">Chưa có điểm BP</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+
+                <RadzenDataGridColumn TItem="EligibilityAssessmentItemDto" Title="Kết luận tư cách" Width="175px">
+                    <Template Context="a">
+                        <span class="aset-badge @GetClassificationBadgeClass(a.Classification)">
+                            @a.Classification.ToVietnamese()
+                        </span>
+                    </Template>
+                </RadzenDataGridColumn>
+
+                <RadzenDataGridColumn TItem="EligibilityAssessmentItemDto" Title="Diễn giải chi tiết &amp; Ghi chú đối chiếu" MinWidth="270px">
+                    <Template Context="a">
+                        <div style="font-size: 12.5px; color: #343A40;">@a.ReasonDisplaySummary</div>
+
+                        @if (_editingNoteAssessmentId == a.Id && d.CanCurrentUserRefreshOrEditNotes)
+                        {
+                            <div style="margin-top: 6px; background: #F8F9FA; padding: 6px; border-radius: 4px; border: 1px solid #CED4DA;">
+                                <RadzenTextBox @bind-Value="_editingNoteText"
+                                               Placeholder="Nhập ghi chú đối chiếu (không làm thay đổi kết luận tự động)..."
+                                               Style="width: 100%; font-size: 12px;" />
+                                <div style="display: flex; gap: 6px; margin-top: 5px;">
+                                    <RadzenButton Text="Lưu ghi chú"
+                                                  Size="ButtonSize.ExtraSmall"
+                                                  ButtonStyle="ButtonStyle.Primary"
+                                                  Disabled="@_isBusy"
+                                                  Click="@(() => SaveReviewerNoteAsync(d.Id, a.Id))" />
+                                    <RadzenButton Text="Hủy"
+                                                  Size="ButtonSize.ExtraSmall"
+                                                  ButtonStyle="ButtonStyle.Light"
+                                                  Click="@CancelEditReviewerNote" />
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            @if (!string.IsNullOrWhiteSpace(a.ReviewerComparisonNote))
+                            {
+                                <div style="font-size: 12px; color: #1864AB; margin-top: 4px;">
+                                    <strong>Ghi chú đối chiếu:</strong> @a.ReviewerComparisonNote
+                                </div>
+                            }
+
+                            @if (d.CanCurrentUserRefreshOrEditNotes)
+                            {
+                                <div style="margin-top: 4px;">
+                                    <RadzenButton Text="@(string.IsNullOrWhiteSpace(a.ReviewerComparisonNote) ? "Thêm ghi chú đối chiếu" : "Sửa ghi chú")"
+                                                  Icon="edit_note"
+                                                  Size="ButtonSize.ExtraSmall"
+                                                  ButtonStyle="ButtonStyle.Light"
+                                                  Click="@(() => BeginEditReviewerNote(a.Id, a.ReviewerComparisonNote))" />
+                                </div>
+                            }
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+
+        <!-- 4F. Nhật ký luân chuyển & phê duyệt biên bản -->
+        <div style="margin-top: 18px; border-top: 1px solid #E9ECEF; padding-top: 14px;">
+            <h3 style="margin: 0 0 10px 0; font-size: 15px; color: var(--aset-navy-900);">
+                Nhật ký Luân chuyển &amp; Phê duyệt Biên bản
+            </h3>
+            <RadzenDataGrid Data="@d.WorkflowHistories"
+                            TItem="EligibilityWorkflowHistoryItemDto"
+                            AllowPaging="true"
+                            PageSize="6"
+                            EmptyText="Chưa có lịch sử thao tác.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="EligibilityWorkflowHistoryItemDto" Title="Thời điểm" Width="155px">
+                        <Template Context="h">
+                            @h.OccurredAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EligibilityWorkflowHistoryItemDto" Title="Phiên bản" Width="95px" TextAlign="TextAlign.Center">
+                        <Template Context="h">
+                            <span>v@(h.VersionNumber)</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EligibilityWorkflowHistoryItemDto" Title="Thao tác nghiệp vụ" Width="230px">
+                        <Template Context="h">
+                            <strong>@h.ActionType.ToVietnamese()</strong>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EligibilityWorkflowHistoryItemDto" Title="Chuyển trạng thái" Width="240px">
+                        <Template Context="h">
+                            <span>@(h.FromStatus.HasValue ? h.FromStatus.Value.ToVietnamese() : "Khởi tạo mới")</span>
+                            <span> &rarr; </span>
+                            <strong>@h.ToStatus.ToVietnamese()</strong>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EligibilityWorkflowHistoryItemDto" Property="ActorFullName" Title="Cán bộ thực hiện" Width="190px" />
+                    <RadzenDataGridColumn TItem="EligibilityWorkflowHistoryItemDto" Property="ReasonOrNote" Title="Ý kiến / Lý do ghi nhận" MinWidth="240px" />
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private static readonly IReadOnlyList<SelectOption<ClassType?>> _classTypeOptions =
+    [
+        new(ClassType.Platoon, ClassType.Platoon.ToVietnamese()),
+        new(ClassType.Custom, ClassType.Custom.ToVietnamese())
+    ];
+
+    private static readonly IReadOnlyList<SelectOption<EligibilityApprovalStatus?>> _statusFilterOptions =
+        Enum.GetValues<EligibilityApprovalStatus>()
+            .Select(s => new SelectOption<EligibilityApprovalStatus?>(s, s.ToVietnamese()))
+            .ToList();
+
+    private ActiveSessionValidationDto? _liveUser;
+    private bool _canManageEligibility;
+    private bool _canViewExams;
+    private bool _canViewComponentGrades;
+    private bool _canViewAttendance;
+    private bool _canViewClassJournals;
+
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    // Dropdown Lookups
+    private IReadOnlyList<SelectOption<Guid?>> _semesterOptions = [];
+    private IReadOnlyList<SelectOption<Guid?>> _facultyOptions = [];
+    private IReadOnlyList<EligibilityCourseCandidateOptionDto> _manageableOfferings = [];
+    private IReadOnlyList<SelectOption<Guid?>> _manageableOfferingOptions = [];
+    private Guid? _selectedOfferingForCreateId;
+
+    // Filters
+    private Guid? _semesterFilter;
+    private Guid? _facultyFilter;
+    private ClassType? _classTypeFilter;
+    private EligibilityApprovalStatus? _statusFilter;
+    private bool _onlyLatestVersion = true;
+    private string? _searchTerm;
+    private int _pageSize = 10;
+
+    // Main Data
+    private EligibilityOverviewKpiDto? _overview;
+    private IReadOnlyList<EligibilityApprovalListItemDto> _reviews = [];
+    private int _totalReviews;
+
+    // Detail Workspace State
+    private EligibilityApprovalDetailDto? _selectedDetail;
+    private EligibilityClassification? _detailClassificationFilter;
+    private string? _detailStudentSearch;
+    private string? _homeroomApprovalNoteInput;
+    private string? _homeroomReturnReasonInput;
+    private bool _showReevaluationForm;
+    private string? _reevaluationReasonInput;
+
+    // Reviewer Comparison Note Inline Edit
+    private Guid? _editingNoteAssessmentId;
+    private string? _editingNoteText;
+
+    // Frozen ApprovalSnapshot Modal/Card
+    private bool _showFrozenSnapshotModal;
+    private ApprovalSnapshotDetailDto? _snapshotDetail;
+
+    private IReadOnlyList<EligibilityAssessmentItemDto> FilteredDetailAssessments
+    {
+        get
+        {
+            if (_selectedDetail is null)
+            {
+                return [];
+            }
+
+            IEnumerable<EligibilityAssessmentItemDto> query = _selectedDetail.Assessments;
+            if (_detailClassificationFilter.HasValue)
+            {
+                query = query.Where(a => a.Classification == _detailClassificationFilter.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(_detailStudentSearch))
+            {
+                var kw = _detailStudentSearch.Trim();
+                query = query.Where(a =>
+                    a.StudentCode.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                    || a.StudentFullName.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                    || a.SnapshotClassCode.Contains(kw, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return query.ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canManageEligibility = _liveUser.Permissions.Contains(PermissionCatalog.Eligibility.Manage);
+        _canViewExams = _liveUser.Permissions.Contains(PermissionCatalog.Examination.ViewSchedule)
+                        || _liveUser.Permissions.Contains(PermissionCatalog.Examination.ManageExams);
+        _canViewComponentGrades = _liveUser.Permissions.Contains(PermissionCatalog.Grades.ViewGrades);
+        _canViewAttendance = _liveUser.Permissions.Contains(PermissionCatalog.Attendance.View);
+        _canViewClassJournals = _liveUser.Permissions.Contains(PermissionCatalog.ClassJournal.View);
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Academic.ViewCatalog))
+        {
+            var semRes = await Dispatcher.SendAsync(new GetSemestersQuery(null, false));
+            if (semRes.IsSuccess && semRes.Value is not null)
+            {
+                _semesterOptions = semRes.Value
+                    .Select(s => new SelectOption<Guid?>(s.Id, $"{s.Code} – {s.Name}"))
+                    .ToList();
+
+                var curSem = semRes.Value.FirstOrDefault(s => s.IsCurrent);
+                if (curSem is not null)
+                {
+                    _semesterFilter = curSem.Id;
+                }
+            }
+        }
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Personnel.ViewFacultiesAndLecturers))
+        {
+            var facRes = await Dispatcher.SendAsync(new GetFacultiesQuery(null, false));
+            if (facRes.IsSuccess && facRes.Value is not null)
+            {
+                _facultyOptions = facRes.Value
+                    .Select(f => new SelectOption<Guid?>(f.Id, $"{f.Code} – {f.Name}"))
+                    .ToList();
+            }
+        }
+
+        await LoadManageableOfferingsAsync();
+        await ReloadAllAsync();
+    }
+
+    private async Task OnSemesterFilterChangedAsync()
+    {
+        await LoadManageableOfferingsAsync();
+        await ReloadAllAsync();
+    }
+
+    private async Task LoadManageableOfferingsAsync()
+    {
+        if (!_canManageEligibility)
+        {
+            return;
+        }
+
+        var res = await Dispatcher.SendAsync(new GetEligibilityManageableOfferingsQuery(_semesterFilter));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _manageableOfferings = res.Value;
+            _manageableOfferingOptions = res.Value
+                .Select(o => new SelectOption<Guid?>(o.CourseOfferingId, o.DisplayLabel))
+                .ToList();
+        }
+    }
+
+    private async Task ReloadAllAsync()
+    {
+        await LoadOverviewAsync();
+        await FetchReviewsPageAsync(1, _pageSize);
+    }
+
+    private async Task LoadOverviewAsync()
+    {
+        var res = await Dispatcher.SendAsync(new GetEligibilityOverviewQuery(
+            SemesterIdFilter: _semesterFilter,
+            FacultyIdFilter: _facultyFilter));
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _overview = res.Value;
+        }
+    }
+
+    private async Task QuickFilterByStatusAsync(EligibilityApprovalStatus? status, bool onlyLatest)
+    {
+        _statusFilter = status;
+        _onlyLatestVersion = onlyLatest;
+        await FetchReviewsPageAsync(1, _pageSize);
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _facultyFilter = null;
+        _classTypeFilter = null;
+        _statusFilter = null;
+        _onlyLatestVersion = true;
+        _searchTerm = null;
+        await ReloadAllAsync();
+    }
+
+    private async Task OnReviewsGridLoadDataAsync(LoadDataArgs args)
+    {
+        int pageSize = args.Top ?? _pageSize;
+        int pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchReviewsPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task FetchReviewsPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetEligibilityReviewsPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SemesterIdFilter = _semesterFilter,
+            FacultyIdFilter = _facultyFilter,
+            ClassTypeFilter = _classTypeFilter,
+            StatusFilter = _statusFilter,
+            OnlyLatestVersion = _onlyLatestVersion,
+            SearchTerm = _searchTerm
+        });
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _reviews = res.Value.Items;
+            _totalReviews = res.Value.TotalCount;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task CreateOrOpenReviewForSelectedOfferingAsync()
+    {
+        if (!_selectedOfferingForCreateId.HasValue)
+        {
+            return;
+        }
+
+        _error = null;
+        _successMessage = null;
+
+        var chosen = _manageableOfferings.FirstOrDefault(o => o.CourseOfferingId == _selectedOfferingForCreateId.Value);
+        if (chosen?.LatestApprovalRecordId is { } existingRecordId
+            && chosen.LatestStatus is EligibilityApprovalStatus.Approved
+                or EligibilityApprovalStatus.Superseded)
+        {
+            await OpenReviewDetailAsync(existingRecordId);
+            _successMessage = $"Lớp học phần '{chosen.CourseOfferingCode}' đã có biên bản được phê duyệt chốt. Đồng chí có thể xem bản chốt hoặc bấm 'Lập phiên bản xét lại mới' ngay bên dưới.";
+            return;
+        }
+
+        _isBusy = true;
+        var res = await Dispatcher.SendAsync(new CreateOrRefreshEligibilityReviewCommand(_selectedOfferingForCreateId.Value));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã tổng hợp dữ liệu nguồn và cập nhật biên bản xét tư cách dự thi thành công.";
+            await LoadManageableOfferingsAsync();
+            await ReloadAllAsync();
+            await OpenReviewDetailAsync(res.Value);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task RefreshCurrentReviewAsync(Guid courseOfferingId)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new CreateOrRefreshEligibilityReviewCommand(courseOfferingId));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã tổng hợp lại dữ liệu chuyên cần, điểm bộ phận và trạng thái học tập mới nhất.";
+            await LoadManageableOfferingsAsync();
+            await ReloadAllAsync();
+            await OpenReviewDetailAsync(res.Value);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task OpenReviewDetailAsync(Guid approvalRecordId)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetEligibilityReviewDetailQuery(approvalRecordId));
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _selectedDetail = res.Value;
+            _detailClassificationFilter = null;
+            _detailStudentSearch = null;
+            _homeroomApprovalNoteInput = null;
+            _homeroomReturnReasonInput = null;
+            _showReevaluationForm = false;
+            _reevaluationReasonInput = null;
+            _editingNoteAssessmentId = null;
+            _editingNoteText = null;
+            _showFrozenSnapshotModal = false;
+            _snapshotDetail = null;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void CloseDetailPanel()
+    {
+        _selectedDetail = null;
+        _showFrozenSnapshotModal = false;
+        _snapshotDetail = null;
+    }
+
+    private void BeginEditReviewerNote(Guid assessmentId, string? existingNote)
+    {
+        _editingNoteAssessmentId = assessmentId;
+        _editingNoteText = existingNote;
+    }
+
+    private void CancelEditReviewerNote()
+    {
+        _editingNoteAssessmentId = null;
+        _editingNoteText = null;
+    }
+
+    private async Task SaveReviewerNoteAsync(Guid approvalRecordId, Guid assessmentId)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new UpdateAssessmentReviewerNoteCommand(
+            ApprovalRecordId: approvalRecordId,
+            AssessmentId: assessmentId,
+            ReviewerComparisonNote: _editingNoteText));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _editingNoteAssessmentId = null;
+            _editingNoteText = null;
+            _successMessage = "Đã lưu ghi chú đối chiếu cho học viên.";
+            await OpenReviewDetailAsync(approvalRecordId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ReturnCurrentReviewByHomeroomAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_homeroomReturnReasonInput))
+        {
+            _error = new UserFriendlyError(
+                "ELIGIBILITY_RETURN_REASON_REQUIRED",
+                "Vui lòng nhập rõ lý do yêu cầu bổ sung hoặc chỉnh sửa trước khi trả lại biên bản.",
+                null);
+            return;
+        }
+
+        var recordId = _selectedDetail.Id;
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new ReturnEligibilityReviewByHomeroomCommand(
+            ApprovalRecordId: recordId,
+            ReturnReason: _homeroomReturnReasonInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã trả lại biên bản kèm yêu cầu bổ sung để Phòng QLĐT và các đơn vị cập nhật.";
+            await LoadManageableOfferingsAsync();
+            await ReloadAllAsync();
+            await OpenReviewDetailAsync(recordId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ApproveCurrentReviewByHomeroomAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        var recordId = _selectedDetail.Id;
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new ApproveEligibilityReviewByHomeroomCommand(
+            ApprovalRecordId: recordId,
+            ApprovalNotes: _homeroomApprovalNoteInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã phê duyệt chính thức và khóa bản chốt danh sách tư cách dự thi thành công!";
+            await LoadManageableOfferingsAsync();
+            await ReloadAllAsync();
+            await OpenReviewDetailAsync(recordId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task CreateReevaluationVersionAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_reevaluationReasonInput))
+        {
+            _error = new UserFriendlyError(
+                "ELIGIBILITY_REEVALUATION_REASON_REQUIRED",
+                "Vui lòng nhập lý do trước khi khởi tạo phiên bản xét lại mới.",
+                null);
+            return;
+        }
+
+        var previousId = _selectedDetail.Id;
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new CreateReevaluationVersionCommand(
+            PreviousApprovalRecordId: previousId,
+            ReevaluationReason: _reevaluationReasonInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã khởi tạo phiên bản xét lại mới và giữ nguyên toàn bộ bản chốt đã phê duyệt trước đó.";
+            await LoadManageableOfferingsAsync();
+            await ReloadAllAsync();
+            await OpenReviewDetailAsync(res.Value);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ToggleFrozenSnapshotViewAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        if (_showFrozenSnapshotModal)
+        {
+            _showFrozenSnapshotModal = false;
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetApprovalSnapshotDetailQuery(_selectedDetail.Id));
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _snapshotDetail = res.Value;
+            _showFrozenSnapshotModal = true;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ExportRecordAsync(Guid approvalRecordId, EligibilityExportFormat format)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new ExportEligibilityApprovalRecordQuery(
+            ApprovalRecordId: approvalRecordId,
+            Format: format,
+            UseFrozenSnapshotWhenAvailable: true));
+
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            var base64 = Convert.ToBase64String(res.Value.FileBytes);
+            await JsRuntime.InvokeVoidAsync(
+                "asetDownloadBase64File",
+                res.Value.FileName,
+                res.Value.ContentType,
+                base64);
+            _successMessage = $"Đã kết xuất tệp biên bản '{res.Value.FileName}' thành công.";
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private static string FormatShortHash(string sha256)
+    {
+        if (string.IsNullOrWhiteSpace(sha256) || sha256.Length <= 16)
+        {
+            return sha256;
+        }
+
+        return $"{sha256[..10]}...{sha256[^6..]}";
+    }
+
+    private static string GetApprovalStatusBadgeClass(EligibilityApprovalStatus status) => status switch
+    {
+        EligibilityApprovalStatus.Approved => "aset-badge-success",
+        EligibilityApprovalStatus.PendingApproval => "aset-badge-info",
+        EligibilityApprovalStatus.Returned => "aset-badge-danger",
+        EligibilityApprovalStatus.Superseded => "aset-badge-neutral",
+        _ => "aset-badge-warning"
+    };
+
+    private static string GetClassificationBadgeClass(EligibilityClassification classification) => classification switch
+    {
+        EligibilityClassification.Eligible => "aset-badge-success",
+        EligibilityClassification.Ineligible => "aset-badge-danger",
+        _ => "aset-badge-warning"
+    };
+}

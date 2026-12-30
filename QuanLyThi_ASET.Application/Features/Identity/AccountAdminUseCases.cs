@@ -28,6 +28,26 @@ public sealed class GetAccountsPagedQueryHandler(IIdentityAccountService identit
         => identityService.GetAccountsPagedAsync(request, cancellationToken);
 }
 
+// 1b. Scoped Profile & Target Entity Lookups for Friendly Account Creation & Scope Assignment (No Raw GUIDs)
+[RequirePermission(
+    requireAll: false,
+    PermissionCatalog.Identity.ViewAccounts,
+    PermissionCatalog.Identity.ManageStaffAccounts,
+    PermissionCatalog.Identity.ManageFacultyAccounts,
+    PermissionCatalog.Identity.CreateStudentAccounts,
+    PermissionCatalog.Identity.AssignHomeroomRole,
+    PermissionCatalog.Identity.AssignInvigilatorRole)]
+public sealed record GetAccountManagementLookupsQuery : IQuery<AccountManagementLookupsDto>;
+
+public sealed class GetAccountManagementLookupsQueryHandler(IIdentityAccountService identityService)
+    : IRequestHandler<GetAccountManagementLookupsQuery, AccountManagementLookupsDto>
+{
+    public Task<AccountManagementLookupsDto> Handle(
+        GetAccountManagementLookupsQuery request,
+        CancellationToken cancellationToken)
+        => identityService.GetAccountManagementLookupsAsync(cancellationToken);
+}
+
 // 2. Create User Account (Staff, Student, or Technical — validated against AccountDelegationPolicy)
 [RequirePermission(
     requireAll: false,
@@ -46,7 +66,9 @@ public sealed record CreateUserAccountCommand(
     string? UnitOrClassName,
     string? PositionTitle,
     IReadOnlyList<string> RoleCodes,
-    IReadOnlyList<ScopeAssignmentSpec> Scopes) : ICommand<Guid>, ITransactionalCommand;
+    IReadOnlyList<ScopeAssignmentSpec> Scopes,
+    Guid? LinkedStudentId = null,
+    Guid? LinkedStaffId = null) : ICommand<Guid>, ITransactionalCommand;
 
 public sealed class CreateUserAccountCommandValidator : AbstractValidator<CreateUserAccountCommand>
 {
@@ -59,8 +81,14 @@ public sealed class CreateUserAccountCommandValidator : AbstractValidator<Create
             .Matches("^[a-zA-Z0-9._-]+$").WithMessage("Tên đăng nhập chỉ dùng chữ cái không dấu, số và ký tự . _ -");
 
         RuleFor(x => x.FullName)
-            .NotEmpty().WithMessage("Họ và tên không được để trống.")
+            .NotEmpty()
+            .When(x => !x.LinkedStudentId.HasValue && !x.LinkedStaffId.HasValue)
+            .WithMessage("Họ và tên không được để trống.")
             .MaximumLength(200);
+
+        RuleFor(x => x)
+            .Must(x => !(x.LinkedStudentId.HasValue && x.LinkedStaffId.HasValue))
+            .WithMessage("Một tài khoản không thể vừa gắn hồ sơ Học viên vừa gắn hồ sơ Cán bộ/Giảng viên.");
 
         RuleFor(x => x.Email)
             .EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email))
@@ -139,7 +167,7 @@ public sealed class ChangeAccountStatusCommandValidator : AbstractValidator<Chan
         RuleFor(x => x.TargetUserId).NotEmpty();
         RuleFor(x => x.NewStatus)
             .Must(s => s is AccountStatus.Active or AccountStatus.Disabled)
-            .WithMessage("Trạng thái cập nhật phải là Kích hoạt (Active) hoặc Vô hiệu hóa (Disabled).");
+            .WithMessage("Trạng thái cập nhật phải là Đang hoạt động hoặc Đã vô hiệu hóa.");
         RuleFor(x => x.Reason)
             .NotEmpty().WithMessage("Bắt buộc nhập lý do khi thay đổi trạng thái tài khoản.")
             .MaximumLength(500);

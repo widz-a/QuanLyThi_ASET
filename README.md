@@ -57,8 +57,10 @@ dotnet ef database update --context NotificationDbContext --project QuanLyThi_AS
 dotnet ef database update --context IdentityDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context PersonnelDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 dotnet ef database update --context AcademicDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
+dotnet ef database update --context GradeDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
+dotnet ef database update --context ExaminationDbContext --project QuanLyThi_ASET.Infrastructure --startup-project QuanLyThi_ASET.Web
 ```
-*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ, khởi tạo 9 vai trò + 38 quyền + `BusinessConfigurations`, và chỉ tạo dữ liệu mẫu [9 tài khoản, 3 Khoa, 4 Lớp, 4 Giảng viên, 8 Học viên, 2 Năm học, 3 Học kỳ, 4 Môn học, 3 Học phần kèm Snapshot Roster] khi chạy ở môi trường `Development`).*
+*(Khi `Database:AutoMigrateOnStartup = true`, ứng dụng tự động áp dụng các migrations đang chờ trên cả 7 DbContexts, khởi tạo 9 vai trò + 49 quyền + 8 cấu hình `BusinessConfigurations`, đồng bộ hồ sơ chuyên cần và chỉ tạo dữ liệu mẫu [9 tài khoản, 3 Khoa, 4 Lớp, 4 Giảng viên, 8 Học viên, 2 Năm học, 3 Học kỳ, 4 Môn học, 3 Học phần kèm Snapshot Roster, 3 Thời khóa biểu học phần, dữ liệu mẫu Sổ đầu bài điện tử / Tổng hợp Chuyên cần, Bảng điểm thành phần `KTTX/TH/GHP -> BP`, Biên bản Xét tư cách dự thi kèm `ApprovalSnapshot` bất biến, cùng Danh mục Phòng thi cố định & Kỳ thi mẫu đã công bố kèm SBD `001`.. và phân công Cán bộ coi thi] khi chạy ở môi trường `Development`).*
 
 ### Chạy ứng dụng và Kiểm thử
 ```powershell
@@ -70,6 +72,12 @@ dotnet run --project QuanLyThi_ASET.Web
 ```
 - Đăng nhập (Static SSR): `/dang-nhap` (Mật khẩu mẫu ở `Development`: `Aset@2026` cho `admin`, `bgd_demo`, `qldt_demo`, `pqlhv_demo`, `khoa_cntt`, `chunhiem_b1`, `giangvien_01`, `coithi_01`, `hocvien_01`)
 - Khởi tạo Admin lần đầu (chỉ mở khi chưa có `ADMIN`): `/khoi-tao-admin`
+- Tổ chức Kỳ thi, Lịch thi, Phân phòng tự động, Cấp SBD (`001`..), Phân công Coi thi / Vấn đáp & Xuất Excel/PDF: `/ky-thi/lich-thi-va-phan-phong`
+- Quản lý Điểm thành phần (`KTTX, TH, GHP -> BP`), Xác nhận Khoa, Phiếu sửa điểm & Tra cứu HV: `/diem/diem-thanh-phan`
+- Xét duyệt Tư cách Dự thi, Chủ nhiệm phê duyệt chốt danh sách & Xuất Excel/PDF: `/hoc-thuat/xet-tu-cach-du-thi`
+- Hồ sơ Chuyên cần Học viên, Cảnh báo Ngưỡng 20%, Thống kê & Xuất Excel/PDF: `/hoc-thuat/chuyen-can`
+- Sổ đầu bài điện tử, Điểm danh buổi học, Giám sát & Xuất Excel/PDF: `/hoc-thuat/so-dau-bai`
+- Thời khóa biểu Tuần/Tháng/Học kỳ & Tiến độ Số tiết: `/hoc-thuat/thoi-khoa-bieu`
 - Quản lý Học phần, Phân công Giảng viên & Snapshot Roster: `/hoc-thuat/hoc-phan`
 - Quản lý Năm học, Học kỳ & Danh mục Môn học: `/hoc-thuat/nam-hoc-va-mon-hoc`
 - Hồ sơ Học viên, Trạng thái & Chuyển lớp: `/nhan-su/hoc-vien`
@@ -88,3 +96,14 @@ Xem đầy đủ trong thư mục [`docs/`](docs/00_README.md), bao gồm:
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) – Nhật ký ADR đã chốt và các điểm nghiệp vụ đang chờ xác nhận.
 - [`docs/TEST_STATUS.md`](docs/TEST_STATUS.md) – Kết quả thực thi kiểm thử thực tế.
 - [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) – Lưu ý môi trường và giới hạn hiện tại.
+
+## 5. Triển khai production bằng Docker Compose
+
+Yêu cầu Docker Engine và Docker Compose v2 trên máy chủ Linux x64. Image SQL Server Developer phù hợp cho triển khai không thương mại; đặt `MSSQL_PID` theo edition/license SQL Server mà đơn vị sử dụng. Từ thư mục project, đặt mật khẩu SA mạnh trong môi trường triển khai (không commit vào Git), sau đó chạy:
+
+```powershell
+$env:MSSQL_SA_PASSWORD = "<mật-khẩu-mạnh-của-bạn>"
+docker compose up -d --build
+```
+
+Web mặc định lắng nghe cổng `8080`; có thể đổi cổng máy chủ bằng `WEB_PORT`. Cấu hình SMTP bằng các biến `SMTP_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USE_SSL`, `SMTP_FROM_ADDRESS`, `SMTP_FROM_DISPLAY_NAME`, `SMTP_USERNAME` và `SMTP_PASSWORD`. Đặt web sau reverse proxy có TLS khi đưa ra Internet. Compose bật migration lúc khởi động; SQL Server lưu dữ liệu trong volume `sqlserver_data`, cần đưa volume này vào chính sách backup/restore của máy chủ.

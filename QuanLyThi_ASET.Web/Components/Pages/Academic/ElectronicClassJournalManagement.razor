@@ -1,0 +1,1739 @@
+@page "/hoc-thuat/so-dau-bai"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Academic
+@using QuanLyThi_ASET.Application.Features.Identity
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Sổ đầu bài điện tử – QuanLyThi_ASET</PageTitle>
+
+<div class="aset-page-header">
+    <div>
+        <h1 class="aset-page-title">Sổ đầu bài Điện tử &amp; Thực thi Giảng dạy</h1>
+        <p class="aset-page-subtitle">
+            Ghi nhận buổi học thực tế, điểm danh học viên, xác nhận hai cấp của Giảng viên và Quản lý lớp, theo dõi cảnh báo tiến độ
+        </p>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <RadzenButton Text="Xuất Excel (.xlsx)"
+                      Icon="table_view"
+                      ButtonStyle="ButtonStyle.Light"
+                      Disabled="@_isBusy"
+                      Click="@(() => ExportReportAsync(ClassJournalExportFormat.ExcelXlsx, null))" />
+        <RadzenButton Text="Xuất PDF"
+                      Icon="picture_as_pdf"
+                      ButtonStyle="ButtonStyle.Secondary"
+                      Disabled="@_isBusy"
+                      Click="@(() => ExportReportAsync(ClassJournalExportFormat.Pdf, null))" />
+        @if (_canWriteJournal)
+        {
+            <RadzenButton Text="@(_showEditorPanel && !_editingJournalId.HasValue ? "Đóng biểu mẫu lập sổ" : "Lập Sổ đầu bài mới")"
+                          Icon="@(_showEditorPanel && !_editingJournalId.HasValue ? "close" : "note_add")"
+                          ButtonStyle="@(_showEditorPanel && !_editingJournalId.HasValue ? ButtonStyle.Light : ButtonStyle.Primary)"
+                          Click="@ToggleNewJournalPanelAsync" />
+        }
+    </div>
+</div>
+
+<ErrorBanner Error="@_error" />
+
+@if (!string.IsNullOrWhiteSpace(_successMessage))
+{
+    <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+        @_successMessage
+    </div>
+}
+
+<!-- Section 1: Monitoring KPI Summary & 4 Alert Categories (FR-LOG-006..010) -->
+@if (_monitoring is not null)
+{
+    <div class="aset-kpi-grid" style="margin-bottom: 16px;">
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #C92A2A;"
+             @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.MissingJournalForPastSchedule))">
+            <div class="aset-kpi-label">Quá ngày chưa lập sổ</div>
+            <div class="aset-kpi-value" style="color: #C92A2A;">@_monitoring.MissingJournalPastLessonsCount buổi</div>
+            <div class="aset-kpi-note">Bấm để xem các buổi dự kiến thiếu sổ</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #E67700;"
+             @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.UnconfirmedJournal))">
+            <div class="aset-kpi-label">Chưa xác nhận Giảng viên</div>
+            <div class="aset-kpi-value" style="color: #E67700;">@_monitoring.UnconfirmedJournalsCount sổ</div>
+            <div class="aset-kpi-note">Đang ở Bản nháp hoặc Đã mở lại</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #1971C2;"
+             @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.ScheduleDiscrepancy))">
+            <div class="aset-kpi-label">Khác biệt lịch dự kiến</div>
+            <div class="aset-kpi-value" style="color: #1971C2;">@_monitoring.ScheduleDiscrepancyJournalsCount sổ</div>
+            <div class="aset-kpi-note">Đổi ngày, tiết, phòng hoặc giảng viên</div>
+        </div>
+
+        <div class="aset-card" style="cursor: pointer; border-left: 4px solid #862E9C;"
+             @onclick="@(() => ToggleAlertFilterAsync(ClassJournalAlertKind.ExcessivePeriodVariance))">
+            <div class="aset-kpi-label">Vượt ngưỡng số tiết</div>
+            <div class="aset-kpi-value" style="color: #862E9C;">@_monitoring.ExcessivePeriodVarianceJournalsCount sổ</div>
+            <div class="aset-kpi-note">Buổi vượt tiết kèm giải trình</div>
+        </div>
+
+        <div class="aset-card" style="border-left: 4px solid #2B8A3E;">
+            <div class="aset-kpi-label">Đã xác nhận hiệu lực</div>
+            <div class="aset-kpi-value" style="color: #2B8A3E;">
+                @_monitoring.ConfirmedJournalsTotalCount buổi (@_monitoring.ConfirmedPeriodsTotalCount tiết)
+            </div>
+            <div class="aset-kpi-note">Chờ quản lý lớp kiểm tra: @_monitoring.PendingClassManagerVerificationCount sổ</div>
+        </div>
+    </div>
+
+    @if (_showAlertsPanel && _monitoring.Alerts.Count > 0)
+    {
+        <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid #E67700; background: #FFFDF9;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+                <h2 style="margin: 0; font-size: 15.5px; color: var(--aset-navy-900);">
+                    Danh sách Cảnh báo Giám sát Sổ đầu bài (@_monitoring.Alerts.Count mục @(_selectedAlertKind.HasValue ? $"– {_selectedAlertKind.Value.ToVietnamese()}" : ""))
+                </h2>
+                <div style="display: flex; gap: 6px;">
+                    @if (_selectedAlertKind.HasValue)
+                    {
+                        <RadzenButton Text="Xem tất cả cảnh báo"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Info"
+                                      Click="@(() => ToggleAlertFilterAsync(null, forceOpen: true))" />
+                    }
+                    <RadzenButton Text="Ẩn bảng cảnh báo"
+                                  Icon="expand_less"
+                                  Size="ButtonSize.ExtraSmall"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Click="@(() => _showAlertsPanel = false)" />
+                </div>
+            </div>
+
+            <RadzenDataGrid Data="@_monitoring.Alerts"
+                            TItem="ClassJournalMonitoringAlertItemDto"
+                            AllowPaging="true"
+                            PageSize="5"
+                            EmptyText="Không có cảnh báo bất thường nào.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ClassJournalMonitoringAlertItemDto" Title="Loại cảnh báo" Width="210px">
+                        <Template Context="a">
+                            <span class="aset-badge @GetAlertBadgeClass(a.AlertKind)">@a.AlertKind.ToVietnamese()</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ClassJournalMonitoringAlertItemDto" Title="Ngày &amp; Tiết" Width="135px">
+                        <Template Context="a">
+                            <strong>@a.ReferenceDate.ToString("dd/MM/yyyy")</strong>
+                            <div style="font-size: 11.5px; color: #495057;">Tiết @a.StartPeriod–@a.EndPeriod (@a.PeriodCount tiết)</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ClassJournalMonitoringAlertItemDto" Title="Học phần &amp; Lớp" Width="215px">
+                        <Template Context="a">
+                            <strong>@a.CourseOfferingCode</strong> · @a.ClassCode
+                            <div style="font-size: 12px;">@a.SubjectName</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ClassJournalMonitoringAlertItemDto" Title="Giảng viên &amp; Phòng" Width="185px">
+                        <Template Context="a">
+                            <div><strong>@a.LecturerName</strong></div>
+                            <div style="font-size: 11.5px; color: #495057;">@a.RoomOrLocationName</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ClassJournalMonitoringAlertItemDto" Title="Nội dung cảnh báo / Giải trình" MinWidth="240px">
+                        <Template Context="a">
+                            <div>@a.AlertDescription</div>
+                            @if (!string.IsNullOrWhiteSpace(a.ExplanationOrNote))
+                            {
+                                <div style="font-size: 11.5px; color: #862E9C; margin-top: 2px;">Ghi chú/Giải trình: @a.ExplanationOrNote</div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ClassJournalMonitoringAlertItemDto" Title="Xử lý" Width="135px" TextAlign="TextAlign.Center">
+                        <Template Context="a">
+                            @if (a.ElectronicClassJournalId.HasValue)
+                            {
+                                <RadzenButton Text="Mở chi tiết"
+                                              Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Secondary"
+                                              Click="@(() => OpenJournalDetailAsync(a.ElectronicClassJournalId.Value))" />
+                            }
+                            else if (_canWriteJournal && a.ScheduledLessonId.HasValue)
+                            {
+                                <RadzenButton Text="Lập sổ ngay"
+                                              Size="ButtonSize.ExtraSmall"
+                                              ButtonStyle="ButtonStyle.Primary"
+                                              Click="@(() => StartCreateFromAlertSlotAsync(a.CourseOfferingId, a.ScheduledLessonId.Value))" />
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+    }
+}
+
+<!-- Section 2: Create / Edit Electronic Class Journal & Student Attendance Grid -->
+@if (_showEditorPanel && _canWriteJournal)
+{
+    <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid @(_editingJournalId.HasValue ? "#E67700" : "var(--aset-navy-700)");">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h2 style="margin: 0; font-size: 16px; color: var(--aset-navy-900);">
+                @(_editingJournalId.HasValue
+                    ? $"Chỉnh sửa Sổ đầu bài ({_editingStatusLabel} – Lần lưu thứ {_editingVersionNumber}): {_editorContext?.CourseOfferingCode}"
+                    : "Lập Sổ đầu bài Điện tử cho Buổi học Thực tế")
+            </h2>
+            <RadzenButton Icon="close"
+                          Size="ButtonSize.ExtraSmall"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@CloseEditorPanel" />
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">1. Lớp học phần *</label>
+                <RadzenDropDown TValue="Guid"
+                                Data="@_writableOfferings"
+                                TextProperty="Code"
+                                ValueProperty="Id"
+                                @bind-Value="_formCourseOfferingId"
+                                Disabled="@_editingJournalId.HasValue"
+                                Change="@(_ => OnEditorOfferingChangedAsync(preselectSlotId: null))"
+                                AllowFiltering="true"
+                                Style="width: 100%;">
+                    <Template Context="co">
+                        @{
+                            var offering = (CourseOfferingListItemDto)co;
+                        }
+                        <span><strong>@offering.Code</strong> – @offering.SubjectName (@offering.ClassCode)</span>
+                    </Template>
+                </RadzenDropDown>
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">2. Nguồn buổi học thực tế *</label>
+                <RadzenDropDown TValue="ActualLessonOriginType"
+                                Data="@_originOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_formOriginType"
+                                Change="@(_ => OnOriginTypeChanged())"
+                                Style="width: 100%;" />
+            </div>
+
+            @if (_formOriginType == ActualLessonOriginType.ScheduledSlot)
+            {
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">3. Chọn buổi từ Thời khóa biểu dự kiến *</label>
+                    <RadzenDropDown TValue="Guid?"
+                                    Data="@AvailableScheduledSlotOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    @bind-Value="_formScheduledLessonId"
+                                    Change="@(_ => OnScheduledSlotSelected())"
+                                    Placeholder="Chọn buổi lịch dự kiến tương ứng..."
+                                    Style="width: 100%;" />
+                </div>
+            }
+        </div>
+
+        @if (_selectedPlannedSlotPreview is not null)
+        {
+            <div style="background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 6px; padding: 9px 12px; margin-bottom: 12px; font-size: 12.5px;">
+                <strong>Đối chiếu kế hoạch gốc:</strong>
+                Ngày @_selectedPlannedSlotPreview.LessonDate.ToString("dd/MM/yyyy") ·
+                Tiết @_selectedPlannedSlotPreview.StartPeriod–@_selectedPlannedSlotPreview.EndPeriod (@_selectedPlannedSlotPreview.PeriodCount tiết) ·
+                Phòng: @_selectedPlannedSlotPreview.RoomOrLocationName ·
+                GV dự kiến: @_selectedPlannedSlotPreview.MainLecturerName ·
+                Nội dung KH: <em>@_selectedPlannedSlotPreview.PlannedContent</em>
+            </div>
+        }
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ngày học thực tế *</label>
+                <RadzenDatePicker TValue="DateTime"
+                                  @bind-Value="_formActualDateDt"
+                                  DateFormat="dd/MM/yyyy"
+                                  Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">
+                    Tiết bắt đầu – kết thúc thực tế * (@ComputedActualPeriodCount tiết)
+                </label>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <RadzenNumeric TValue="int"
+                                   Min="1"
+                                   Max="16"
+                                   @bind-Value="_formStartPeriod"
+                                   Change="@(_ => SyncAttendanceRowsToNewPeriodCount())"
+                                   Style="width: 100%;" />
+                    <span>đến</span>
+                    <RadzenNumeric TValue="int"
+                                   Min="1"
+                                   Max="16"
+                                   @bind-Value="_formEndPeriod"
+                                   Change="@(_ => SyncAttendanceRowsToNewPeriodCount())"
+                                   Style="width: 100%;" />
+                </div>
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Phòng học / Địa điểm thực tế *</label>
+                <RadzenTextBox @bind-Value="_formRoomName" Placeholder="Ví dụ: P.201 - Giảng đường A1" Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giảng viên trực tiếp giảng dạy *</label>
+                <RadzenDropDown TValue="Guid"
+                                Data="@_authorizedEditorLecturers"
+                                TextProperty="FullName"
+                                ValueProperty="LecturerId"
+                                @bind-Value="_formTaughtByLecturerId"
+                                Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Giảng viên hỗ trợ cùng tham gia</label>
+                <RadzenDropDown TValue="IEnumerable<Guid>"
+                                Data="@_authorizedEditorLecturers.Where(l => l.LecturerId != _formTaughtByLecturerId)"
+                                TextProperty="FullName"
+                                ValueProperty="LecturerId"
+                                @bind-Value="_formSupportingLecturerIds"
+                                Multiple="true"
+                                Placeholder="Chọn GV hỗ trợ (nếu có)..."
+                                Style="width: 100%;" />
+            </div>
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mức độ hoàn thành nội dung *</label>
+                <RadzenDropDown TValue="LessonContentCompletionStatus"
+                                Data="@_completionOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_formCompletionStatus"
+                                Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nội dung bài giảng thực tế đã thực hiện *</label>
+                <RadzenTextArea @bind-Value="_formLessonContent"
+                                Rows="2"
+                                Placeholder="Ghi rõ tên bài, mục, nội dung lý thuyết/thực hành đã giảng dạy..."
+                                Style="width: 100%;" />
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Nhận xét tình hình học tập &amp; kỷ luật lớp</label>
+                <RadzenTextArea @bind-Value="_formRemarks"
+                                Rows="2"
+                                Placeholder="Nhận xét ý thức học tập, chuẩn bị bài, kỷ luật..."
+                                Style="width: 100%;" />
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                    <RadzenCheckBox @bind-Value="_formIsSubstitute" Name="chkSubTeach" />
+                    <label for="chkSubTeach" style="font-size: 13px; font-weight: 600;">Buổi dạy thay giảng viên khác (FR-LOG-003)</label>
+                </div>
+                @if (_formIsSubstitute || _formOriginType != ActualLessonOriginType.ScheduledSlot || IsDifferentFromPlannedMainLecturer)
+                {
+                    <RadzenTextBox @bind-Value="_formSubOrAdHocReason"
+                                   Placeholder="Nhập rõ lý do dạy thay / lý do buổi học phát sinh *"
+                                   Style="width: 100%;" />
+                }
+            </div>
+
+            @if (_formCompletionStatus != LessonContentCompletionStatus.Completed)
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px; color: #C92A2A;">
+                        Lý do chưa hoàn thành đầy đủ / chuyển nội dung (FR-LOG-003) *
+                    </label>
+                    <RadzenTextBox @bind-Value="_formIncompleteReason"
+                                   Placeholder="Nhập lý do điều chỉnh hoặc chuyển nội dung sang buổi sau *"
+                                   Style="width: 100%;" />
+                </div>
+            }
+
+            @if (RequiresPeriodVarianceExplanationInForm)
+            {
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px; color: #862E9C;">
+                        Giải trình vượt ngưỡng số tiết hợp lý (FR-LOG-010) *
+                    </label>
+                    <RadzenTextBox @bind-Value="_formVarianceExplanation"
+                                   Placeholder="Nhập giải trình lý do số tiết thực tế vượt ngưỡng *"
+                                   Style="width: 100%;" />
+                </div>
+            }
+
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Ghi chú bổ sung</label>
+                <RadzenTextBox @bind-Value="_formGeneralNotes" Placeholder="Ghi chú thiết bị, thảo luận..." Style="width: 100%;" />
+            </div>
+        </div>
+
+        <!-- Quick Student Attendance Grid -->
+        <div style="border: 1px solid #DEE2E6; border-radius: 6px; padding: 12px; background: #FAFBFC; margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+                <div>
+                    <strong style="font-size: 14px; color: var(--aset-navy-900);">
+                        Điểm danh Quân số Học viên tại Buổi học (Nguồn dữ liệu gốc chuyên cần – FR-LOG-002, FR-ATT-002)
+                    </strong>
+                    <div style="font-size: 12.5px; color: #495057; margin-top: 2px;">
+                        Sĩ số active: <strong>@_attendanceDraftRows.Count</strong> ·
+                        Có mặt: <strong style="color: #2B8A3E;">@_attendanceDraftRows.Count(r => r.Status == LessonAttendanceStatus.Present)</strong> ·
+                        Vắng có lý do: <strong style="color: #1971C2;">@_attendanceDraftRows.Count(r => r.Status == LessonAttendanceStatus.ExcusedAbsence)</strong> ·
+                        Vắng không lý do: <strong style="color: #C92A2A;">@_attendanceDraftRows.Count(r => r.Status == LessonAttendanceStatus.UnexcusedAbsence)</strong>
+                    </div>
+                </div>
+
+                <RadzenButton Text="Đánh dấu tất cả Có mặt"
+                              Icon="done_all"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Success"
+                              Click="@MarkAllStudentsPresent" />
+            </div>
+
+            <RadzenDataGrid Data="@_attendanceDraftRows"
+                            TItem="EditableAttendanceRow"
+                            AllowPaging="true"
+                            PageSize="15"
+                            EmptyText="Học phần chưa có học viên active trong Snapshot Roster.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Property="RosterOrderNumber" Title="STT" Width="60px" TextAlign="TextAlign.Center" />
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Property="StudentCode" Title="Mã HV" Width="115px" />
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Property="FullName" Title="Họ và tên Học viên" Width="205px" />
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Property="SnapshotClassCode" Title="Lớp" Width="105px" />
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Title="Trạng thái điểm danh" Width="185px">
+                        <Template Context="row">
+                            <RadzenDropDown TValue="LessonAttendanceStatus"
+                                            Data="@_attendanceStatusOptions"
+                                            TextProperty="Label"
+                                            ValueProperty="Value"
+                                            @bind-Value="row.Status"
+                                            Change="@(_ => OnRowAttendanceStatusChanged(row))"
+                                            Style="width: 100%;" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Title="Tiết có mặt" Width="105px">
+                        <Template Context="row">
+                            <RadzenNumeric TValue="int"
+                                           Min="0"
+                                           Max="@ComputedActualPeriodCount"
+                                           @bind-Value="row.AttendedPeriods"
+                                           Disabled="@(row.Status == LessonAttendanceStatus.Present)"
+                                           Style="width: 100%;" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Title="Vắng có phép" Width="110px">
+                        <Template Context="row">
+                            <RadzenNumeric TValue="int"
+                                           Min="0"
+                                           Max="@ComputedActualPeriodCount"
+                                           @bind-Value="row.ExcusedAbsentPeriods"
+                                           Disabled="@(row.Status == LessonAttendanceStatus.Present)"
+                                           Style="width: 100%;" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Title="Vắng không phép" Width="125px">
+                        <Template Context="row">
+                            <RadzenNumeric TValue="int"
+                                           Min="0"
+                                           Max="@ComputedActualPeriodCount"
+                                           @bind-Value="row.UnexcusedAbsentPeriods"
+                                           Disabled="@(row.Status != LessonAttendanceStatus.UnexcusedAbsence)"
+                                           Style="width: 100%;" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="EditableAttendanceRow" Title="Lý do vắng / Ghi chú" MinWidth="200px">
+                        <Template Context="row">
+                            <RadzenTextBox @bind-Value="row.AbsenceReasonOrNote"
+                                           Placeholder="Ghi rõ lý do nghỉ phép / đi trễ..."
+                                           Style="width: 100%;" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            @if (_editingJournalId.HasValue)
+            {
+                <RadzenButton Text="Lưu cập nhật Sổ đầu bài"
+                              Icon="save"
+                              ButtonStyle="ButtonStyle.Warning"
+                              IsBusy="@_isBusy"
+                              Click="@(() => SubmitJournalFormAsync(confirmImmediately: false))" />
+            }
+            else
+            {
+                <RadzenButton Text="Lưu Bản nháp"
+                              Icon="save_as"
+                              ButtonStyle="ButtonStyle.Secondary"
+                              IsBusy="@_isBusy"
+                              Click="@(() => SubmitJournalFormAsync(confirmImmediately: false))" />
+
+                @if (_editorContext?.CurrentUserLecturerId.HasValue == true
+                     && _editorContext.CurrentUserLecturerId.Value == _formTaughtByLecturerId)
+                {
+                    <RadzenButton Text="Lưu &amp; Giảng viên Xác nhận ngay"
+                                  Icon="verified"
+                                  ButtonStyle="ButtonStyle.Primary"
+                                  IsBusy="@_isBusy"
+                                  Click="@(() => SubmitJournalFormAsync(confirmImmediately: true))" />
+                }
+            }
+            <RadzenButton Text="Hủy"
+                          ButtonStyle="ButtonStyle.Light"
+                          Disabled="@_isBusy"
+                          Click="@CloseEditorPanel" />
+        </div>
+    </div>
+}
+
+<!-- Section 3: Main Paged Electronic Class Journals DataGrid -->
+<div class="aset-card" style="margin-bottom: 18px;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px;">
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <RadzenDropDown TValue="Guid?"
+                            Data="@_semesters"
+                            TextProperty="Name"
+                            ValueProperty="Id"
+                            @bind-Value="_semesterFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả Học kỳ"
+                            Change="@(_ => ReloadAllAsync())"
+                            Style="width: 210px;" />
+
+            <RadzenDropDown TValue="Guid?"
+                            Data="@_visibleOfferingsLookup"
+                            TextProperty="Code"
+                            ValueProperty="Id"
+                            @bind-Value="_offeringFilter"
+                            AllowClear="true"
+                            AllowFiltering="true"
+                            Placeholder="Lọc theo Học phần"
+                            Change="@(_ => ReloadAllAsync())"
+                            Style="width: 215px;" />
+
+            <RadzenDropDown TValue="ClassJournalStatus?"
+                            Data="@_statusFilterOptions"
+                            TextProperty="Label"
+                            ValueProperty="Value"
+                            @bind-Value="_statusFilter"
+                            AllowClear="true"
+                            Placeholder="Tất cả Trạng thái"
+                            Change="@(_ => FetchJournalsPageAsync(1, _pageSize))"
+                            Style="width: 200px;" />
+
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <RadzenCheckBox @bind-Value="_onlyDiscrepancyFilter" Name="chkOnlyDisc" TValue="bool" Change="@(_ => FetchJournalsPageAsync(1, _pageSize))" />
+                <label for="chkOnlyDisc" style="font-size: 12.5px;">Chỉ lệch lịch</label>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <RadzenCheckBox @bind-Value="_onlyVarianceFilter" Name="chkOnlyVar" TValue="bool" Change="@(_ => FetchJournalsPageAsync(1, _pageSize))" />
+                <label for="chkOnlyVar" style="font-size: 12.5px;">Chỉ vượt tiết</label>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+            <RadzenTextBox @bind-Value="_searchTerm"
+                           Placeholder="Tìm mã HP, môn, nội dung, phòng..."
+                           Style="width: 235px;" />
+            <RadzenButton Text="Tìm"
+                          Icon="search"
+                          Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Secondary"
+                          Click="@(() => FetchJournalsPageAsync(1, _pageSize))" />
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <LoadingIndicator Message="Đang tải danh sách Sổ đầu bài điện tử..." />
+    }
+    else
+    {
+        <RadzenDataGrid Data="@_journals"
+                        Count="@_totalJournals"
+                        LoadData="@OnJournalsGridLoadDataAsync"
+                        TItem="ClassJournalListItemDto"
+                        AllowPaging="true"
+                        PageSize="@_pageSize"
+                        EmptyText="Chưa có bản ghi Sổ đầu bài nào trong phạm vi dữ liệu đã chọn.">
+            <Columns>
+                <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Ngày &amp; Tiết dạy" Width="135px">
+                    <Template Context="j">
+                        <strong>@j.ActualDate.ToString("dd/MM/yyyy")</strong>
+                        <div style="font-size: 12px; color: #495057;">
+                            Tiết @j.ActualStartPeriod–@j.ActualEndPeriod (<strong>@j.ActualPeriodCount tiết</strong>)
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Học phần &amp; Lớp" Width="225px">
+                    <Template Context="j">
+                        <strong>@j.CourseOfferingCode</strong>
+                        <div style="font-size: 12.5px;">@j.SubjectName</div>
+                        <div style="font-size: 11.5px; color: #6C757D;">Lớp: <strong>@j.ClassCode</strong> (@j.ClassType.ToShortVietnamese())</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Giảng viên &amp; Phòng" Width="190px">
+                    <Template Context="j">
+                        <div><strong>@j.TaughtByLecturerName</strong></div>
+                        <div style="font-size: 11.5px; color: #495057;">@j.ActualRoomOrLocationName</div>
+                        @if (j.IsSubstituteTeaching)
+                        {
+                            <span class="aset-badge aset-badge-warning">Dạy thay</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Nội dung bài học thực tế" MinWidth="220px">
+                    <Template Context="j">
+                        <div>@j.LessonContent</div>
+                        <div style="margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap;">
+                            @if (j.OriginType != ActualLessonOriginType.ScheduledSlot)
+                            {
+                                <span class="aset-badge aset-badge-info">@j.OriginType.ToVietnamese()</span>
+                            }
+                            @if (j.ContentCompletionStatus != LessonContentCompletionStatus.Completed)
+                            {
+                                <span class="aset-badge aset-badge-warning">@j.ContentCompletionStatus.ToVietnamese()</span>
+                            }
+                            @if (j.HasScheduleDiscrepancy)
+                            {
+                                <span class="aset-badge aset-badge-warning" title="@j.DiscrepancySummary">Lệch lịch KH</span>
+                            }
+                            @if (j.ExceedsPeriodThreshold)
+                            {
+                                <span class="aset-badge aset-badge-danger" title="@j.PeriodVarianceExplanation">Vượt ngưỡng tiết</span>
+                            }
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Quân số" Width="145px">
+                    <Template Context="j">
+                        <div>Có mặt: <strong style="color: #2B8A3E;">@j.PresentCount / @j.RosterCount</strong></div>
+                        <div style="font-size: 11.5px; color: #495057;">
+                            Vắng CP: @j.ExcusedAbsentCount · KP: <strong style="color: @(j.UnexcusedAbsentCount > 0 ? "#C92A2A" : "#495057");">@j.UnexcusedAbsentCount</strong>
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Trạng thái &amp; Ver" Width="175px">
+                    <Template Context="j">
+                        <div>
+                            <span class="aset-badge @GetStatusBadgeClass(j.Status)">@j.Status.ToVietnamese()</span>
+                        </div>
+                        <div style="font-size: 11.5px; color: #6C757D; margin-top: 3px;">
+                            Phiên bản: <strong>v@(j.CurrentVersionNumber)</strong>
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ClassJournalListItemDto" Title="Thao tác" Width="140px" TextAlign="TextAlign.Center">
+                    <Template Context="j">
+                        <RadzenButton Text="Chi tiết / Duyệt"
+                                      Icon="visibility"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="ButtonStyle.Primary"
+                                      Click="@(() => OpenJournalDetailAsync(j.ElectronicClassJournalId))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    }
+</div>
+
+<!-- Section 4: Detailed Class Journal Inspection, Workflow Actions & Immutable Version Snapshots -->
+@if (_selectedDetail is not null)
+{
+    var h = _selectedDetail.Header;
+    <div class="aset-card" style="border-left: 4px solid var(--aset-navy-900);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+            <div>
+                <h2 style="margin: 0; font-size: 17px; color: var(--aset-navy-900);">
+                    Hồ sơ Sổ đầu bài: @h.CourseOfferingCode (@h.ClassCode) – Ngày @h.ActualDate.ToString("dd/MM/yyyy") (Tiết @h.ActualStartPeriod–@h.ActualEndPeriod)
+                </h2>
+                <div style="font-size: 13px; color: #495057; margin-top: 3px;">
+                    Môn học: <strong>@h.SubjectName</strong> · Khoa: @h.FacultyName ·
+                    Trạng thái: <span class="aset-badge @GetStatusBadgeClass(h.Status)">@h.Status.ToVietnamese()</span> ·
+                    Phiên bản hiện hành: <strong>v@(h.CurrentVersionNumber)</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <RadzenButton Text="Excel buổi này"
+                              Icon="table_view"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Light"
+                              Disabled="@_isBusy"
+                              Click="@(() => ExportReportAsync(ClassJournalExportFormat.ExcelXlsx, h.ElectronicClassJournalId))" />
+                <RadzenButton Text="PDF buổi này"
+                              Icon="picture_as_pdf"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Light"
+                              Disabled="@_isBusy"
+                              Click="@(() => ExportReportAsync(ClassJournalExportFormat.Pdf, h.ElectronicClassJournalId))" />
+                @if (_selectedDetail.CanCurrentUserEdit)
+                {
+                    <RadzenButton Text="Chỉnh sửa sổ"
+                                  Icon="edit"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Warning"
+                                  Click="@(() => OpenEditorForExistingDetail(_selectedDetail))" />
+                }
+                <RadzenButton Text="Đóng chi tiết"
+                              Icon="close"
+                              Size="ButtonSize.Small"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click="@(() => _selectedDetail = null)" />
+            </div>
+        </div>
+
+        <!-- Planned vs Actual Comparison Box -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            <div style="background: #F8F9FA; border: 1px solid #DEE2E6; border-radius: 6px; padding: 11px;">
+                <div style="font-weight: 700; font-size: 13px; color: var(--aset-navy-900); margin-bottom: 6px;">
+                    Thông tin Thực tế Đã thực hiện (`ActualLesson`)
+                </div>
+                <div style="font-size: 12.5px; line-height: 1.6;">
+                    <div><strong>Nguồn buổi học:</strong> @h.OriginType.ToVietnamese()</div>
+                    <div><strong>Thời gian &amp; Phòng:</strong> @h.ActualDate.ToString("dd/MM/yyyy") · Tiết @h.ActualStartPeriod–@h.ActualEndPeriod (@h.ActualPeriodCount tiết) · @h.ActualRoomOrLocationName</div>
+                    <div>
+                        <strong>Giảng viên trực tiếp:</strong> @h.TaughtByLecturerName (@h.TaughtByLecturerCode)
+                        @if (h.IsSubstituteTeaching)
+                        {
+                            <span style="color: #E67700;"> (Dạy thay @(_selectedDetail.ReplacedLecturerName ?? ""))</span>
+                        }
+                    </div>
+                    @if (_selectedDetail.SupportingLecturers.Count > 0)
+                    {
+                        <div><strong>GV hỗ trợ:</strong> @string.Join(", ", _selectedDetail.SupportingLecturers.Select(s => s.FullName))</div>
+                    }
+                    <div><strong>Nội dung đã dạy:</strong> @h.LessonContent (@h.ContentCompletionStatus.ToVietnamese())</div>
+                    @if (!string.IsNullOrWhiteSpace(_selectedDetail.ContentAdjustmentOrIncompleteReason))
+                    {
+                        <div style="color: #C92A2A;"><strong>Lý do điều chỉnh ND:</strong> @_selectedDetail.ContentAdjustmentOrIncompleteReason</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_selectedDetail.LearningAndDisciplineRemarks))
+                    {
+                        <div><strong>Nhận xét lớp:</strong> @_selectedDetail.LearningAndDisciplineRemarks</div>
+                    }
+                </div>
+            </div>
+
+            <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; padding: 11px;">
+                <div style="font-weight: 700; font-size: 13px; color: var(--aset-navy-900); margin-bottom: 6px;">
+                    Đối chiếu Lịch dự kiến (`ScheduledLesson`) &amp; Xác nhận
+                </div>
+                <div style="font-size: 12.5px; line-height: 1.6;">
+                    @if (_selectedDetail.PlannedComparison is { } pl)
+                    {
+                        <div><strong>Lịch gốc:</strong> @pl.PlannedDate.ToString("dd/MM/yyyy") · Tiết @pl.PlannedStartPeriod–@pl.PlannedEndPeriod (@pl.PlannedPeriodCount tiết) · @pl.PlannedRoomOrLocationName</div>
+                        <div><strong>GV dự kiến:</strong> @pl.PlannedMainLecturerName · Loại: @pl.LessonKind.ToVietnamese()</div>
+                    }
+                    else
+                    {
+                        <div><em>Buổi học phát sinh độc lập (không gắn slot dự kiến – không sinh lịch dự kiến giả theo FR-TT-010).</em></div>
+                        <div><strong>Lý do phát sinh:</strong> @_selectedDetail.SubstituteOrAdHocReason</div>
+                    }
+
+                    @if (h.HasScheduleDiscrepancy)
+                    {
+                        <div style="color: #E67700;"><strong>Khác biệt lịch:</strong> @h.DiscrepancySummary</div>
+                    }
+                    @if (h.ExceedsPeriodThreshold)
+                    {
+                        <div style="color: #862E9C;"><strong>Giải trình vượt tiết:</strong> @h.PeriodVarianceExplanation</div>
+                    }
+                    <div>
+                        <strong>GV xác nhận:</strong>
+                        @(h.LecturerConfirmedAt.HasValue ? $"{h.LecturerConfirmedBy} lúc {BusinessTime.FormatDateTime(h.LecturerConfirmedAt.Value)}" : "Chưa xác nhận")
+                    </div>
+                    <div>
+                        <strong>Quản lý lớp kiểm tra:</strong>
+                        @(h.ClassManagerVerifiedAt.HasValue ? $"{h.ClassManagerVerifiedBy} lúc {BusinessTime.FormatDateTime(h.ClassManagerVerifiedAt.Value)} ({_selectedDetail.ClassManagerVerificationNote ?? "Đã khớp"})" : "Chưa kiểm tra")
+                    </div>
+                    @if (_selectedDetail.LastReopenedAt.HasValue)
+                    {
+                        <div style="color: #C92A2A;">
+                            <strong>Lần mở lại gần nhất:</strong> @_selectedDetail.LastReopenedBy lúc @BusinessTime.FormatDateTime(_selectedDetail.LastReopenedAt.Value) – Lý do: @_selectedDetail.LastReopenReason
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Authorized Workflow Action Controls -->
+        @if (_selectedDetail.CanCurrentUserConfirmAsLecturer
+             || _selectedDetail.CanCurrentUserVerifyAsClassManager
+             || _selectedDetail.CanCurrentUserReopen
+             || _selectedDetail.CanCurrentUserDeleteDraft)
+        {
+            <div style="background: #F1F3F5; border: 1px solid #CED4DA; border-radius: 6px; padding: 12px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px;">
+                @if (_selectedDetail.CanCurrentUserConfirmAsLecturer)
+                {
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                        <div style="font-size: 13px;">
+                            <strong>Xác nhận của Giảng viên trực tiếp đứng lớp (FR-LOG-004):</strong>
+                            Sau khi xác nhận, hệ thống chụp Snapshot bất biến v@(h.Status == ClassJournalStatus.Reopened ? h.CurrentVersionNumber + 1 : h.CurrentVersionNumber) và khóa chỉnh sửa trực tiếp.
+                        </div>
+                        <RadzenButton Text="Giảng viên Xác nhận Buổi dạy"
+                                      Icon="verified"
+                                      ButtonStyle="ButtonStyle.Success"
+                                      IsBusy="@_isBusy"
+                                      Click="@ConfirmSelectedJournalByLecturerAsync" />
+                    </div>
+                }
+
+                @if (_selectedDetail.CanCurrentUserVerifyAsClassManager)
+                {
+                    <div style="display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 280px;">
+                            <label style="display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px;">
+                                Ghi chú kiểm tra của Chủ nhiệm / Cán bộ quản lý lớp (FR-LOG-005)
+                            </label>
+                            <RadzenTextBox @bind-Value="_verifyClassNote"
+                                           Placeholder="Ghi chú đối chiếu sĩ số, giấy phép nghỉ học (tùy chọn)..."
+                                           Style="width: 100%;" />
+                        </div>
+                        <RadzenButton Text="Xác nhận Kiểm tra Quản lý Lớp"
+                                      Icon="fact_check"
+                                      ButtonStyle="ButtonStyle.Info"
+                                      IsBusy="@_isBusy"
+                                      Click="@VerifySelectedJournalByClassManagerAsync" />
+                    </div>
+                }
+
+                @if (_selectedDetail.CanCurrentUserReopen)
+                {
+                    <div style="display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 300px;">
+                            <label style="display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; color: #C92A2A;">
+                                Lý do Mở lại Sổ đầu bài đã xác nhận (Chỉ QLĐT – FR-LOG-011) *
+                            </label>
+                            <RadzenTextBox @bind-Value="_reopenReason"
+                                           Placeholder="Nhập rõ lý do mở lại để lưu Audit và giữ nguyên Snapshot cũ *"
+                                           Style="width: 100%;" />
+                        </div>
+                        <RadzenButton Text="Mở lại Sổ đầu bài có kiểm soát"
+                                      Icon="lock_open"
+                                      ButtonStyle="ButtonStyle.Danger"
+                                      IsBusy="@_isBusy"
+                                      Click="@ReopenSelectedJournalAsync" />
+                    </div>
+                }
+
+                @if (_selectedDetail.CanCurrentUserDeleteDraft)
+                {
+                    <div style="display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 260px;">
+                            <label style="display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px;">
+                                Xóa mềm bản nháp tạo nhầm (chỉ áp dụng khi chưa xác nhận lần nào) *
+                            </label>
+                            <RadzenTextBox @bind-Value="_deleteDraftReason"
+                                           Placeholder="Nhập lý do xóa bản nháp..."
+                                           Style="width: 100%;" />
+                        </div>
+                        <RadzenButton Text="Xóa bản nháp"
+                                      Icon="delete_outline"
+                                      ButtonStyle="ButtonStyle.Danger"
+                                      Size="ButtonSize.Small"
+                                      IsBusy="@_isBusy"
+                                      Click="@DeleteSelectedDraftJournalAsync" />
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Detail Attendance Records Grid -->
+        <h3 style="margin: 0 0 8px; font-size: 14.5px; color: var(--aset-navy-900);">
+            1. Danh sách Điểm danh Học viên (@_selectedDetail.AttendanceRecords.Count HV)
+        </h3>
+        <RadzenDataGrid Data="@_selectedDetail.AttendanceRecords"
+                        TItem="AttendanceRecordItemDto"
+                        AllowPaging="true"
+                        PageSize="10"
+                        Style="margin-bottom: 16px;">
+            <Columns>
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="RosterOrderNumber" Title="STT" Width="60px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="SnapshotStudentCode" Title="Mã HV" Width="120px" />
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="SnapshotStudentFullName" Title="Họ và tên Học viên" Width="220px" />
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="SnapshotClassCode" Title="Lớp" Width="110px" />
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Title="Trạng thái" Width="155px">
+                    <Template Context="r">
+                        <span class="aset-badge @(r.Status == LessonAttendanceStatus.Present ? "aset-badge-success" : r.Status == LessonAttendanceStatus.ExcusedAbsence ? "aset-badge-info" : "aset-badge-danger")">
+                            @r.Status.ToVietnamese()
+                        </span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="AttendedPeriods" Title="Tiết có mặt" Width="105px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="ExcusedAbsentPeriods" Title="Vắng có phép" Width="110px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="UnexcusedAbsentPeriods" Title="Vắng không phép" Width="125px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="AttendanceRecordItemDto" Property="AbsenceReasonOrNote" Title="Lý do / Ghi chú" />
+            </Columns>
+        </RadzenDataGrid>
+
+        <!-- Immutable Version Snapshots & Workflow Events -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px;">
+            <div>
+                <h3 style="margin: 0 0 8px; font-size: 14.5px; color: var(--aset-navy-900);">
+                    2. Các Phiên bản Snapshot Bất biến Đã chụp (@_selectedDetail.VersionSnapshots.Count bản chụp – FR-LOG-012)
+                </h3>
+                <RadzenDataGrid Data="@_selectedDetail.VersionSnapshots"
+                                TItem="ClassJournalVersionSnapshotItemDto"
+                                AllowPaging="true"
+                                PageSize="5"
+                                EmptyText="Chưa có phiên bản Snapshot nào (sổ chưa xác nhận).">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="ClassJournalVersionSnapshotItemDto" Title="Ver" Width="65px">
+                            <Template Context="s"><strong>v@(s.VersionNumber)</strong></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ClassJournalVersionSnapshotItemDto" Title="Mốc chụp" Width="150px">
+                            <Template Context="s">@s.SnapshotStage.ToVietnamese()</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ClassJournalVersionSnapshotItemDto" Title="Thời điểm &amp; Người xác nhận" Width="180px">
+                            <Template Context="s">
+                                <div>@BusinessTime.FormatDateTime(s.CapturedAt)</div>
+                                <div style="font-size: 11.5px; color: #6C757D;">@s.CapturedBy</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ClassJournalVersionSnapshotItemDto" Title="Dữ liệu đóng băng">
+                            <Template Context="s">
+                                <div style="font-size: 11px; color: #0B7285; word-break: break-all; max-height: 55px; overflow-y: auto;">
+                                    @s.SnapshotPayloadJson
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+
+            <div>
+                <h3 style="margin: 0 0 8px; font-size: 14.5px; color: var(--aset-navy-900);">
+                    3. Nhật ký Tạo, Xác nhận, Mở lại &amp; Chỉnh sửa (@_selectedDetail.ConfirmationEvents.Count sự kiện)
+                </h3>
+                <RadzenDataGrid Data="@_selectedDetail.ConfirmationEvents"
+                                TItem="ClassJournalConfirmationEventItemDto"
+                                AllowPaging="true"
+                                PageSize="5"
+                                EmptyText="Chưa có sự kiện lịch sử.">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="ClassJournalConfirmationEventItemDto" Title="Thời điểm" Width="135px">
+                            <Template Context="e">@BusinessTime.FormatDateTime(e.OccurredAt)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ClassJournalConfirmationEventItemDto" Title="Thao tác (Ver)" Width="175px">
+                            <Template Context="e">
+                                <strong>@e.EventType.ToVietnamese()</strong> (v@(e.VersionNumber))
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ClassJournalConfirmationEventItemDto" Property="ActorUserName" Title="Người thực hiện" Width="125px" />
+                        <RadzenDataGridColumn TItem="ClassJournalConfirmationEventItemDto" Property="ReasonOrNote" Title="Lý do / Ghi chú" />
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed class EditableAttendanceRow
+    {
+        public Guid StudentId { get; init; }
+        public int RosterOrderNumber { get; init; }
+        public string StudentCode { get; init; } = string.Empty;
+        public string FullName { get; init; } = string.Empty;
+        public string SnapshotClassCode { get; init; } = string.Empty;
+        public LessonAttendanceStatus Status { get; set; } = LessonAttendanceStatus.Present;
+        public int AttendedPeriods { get; set; }
+        public int ExcusedAbsentPeriods { get; set; }
+        public int UnexcusedAbsentPeriods { get; set; }
+        public string? AbsenceReasonOrNote { get; set; }
+    }
+
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private static readonly IReadOnlyList<SelectOption<ActualLessonOriginType>> _originOptions =
+        Enum.GetValues<ActualLessonOriginType>()
+            .Select(v => new SelectOption<ActualLessonOriginType>(v, v.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<LessonContentCompletionStatus>> _completionOptions =
+        Enum.GetValues<LessonContentCompletionStatus>()
+            .Select(v => new SelectOption<LessonContentCompletionStatus>(v, v.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<LessonAttendanceStatus>> _attendanceStatusOptions =
+        Enum.GetValues<LessonAttendanceStatus>()
+            .Select(v => new SelectOption<LessonAttendanceStatus>(v, v.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<ClassJournalStatus?>> _statusFilterOptions =
+        Enum.GetValues<ClassJournalStatus>()
+            .Select(v => new SelectOption<ClassJournalStatus?>(v, v.ToVietnamese()))
+            .ToList();
+
+    private ActiveSessionValidationDto? _liveUser;
+    private bool _canWriteJournal;
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+
+    // Lookups & Filters
+    private IReadOnlyList<SemesterItemDto> _semesters = [];
+    private IReadOnlyList<CourseOfferingListItemDto> _visibleOfferingsLookup = [];
+    private IReadOnlyList<CourseOfferingListItemDto> _writableOfferings = [];
+
+    private Guid? _semesterFilter;
+    private Guid? _offeringFilter;
+    private ClassJournalStatus? _statusFilter;
+    private bool _onlyDiscrepancyFilter;
+    private bool _onlyVarianceFilter;
+    private string? _searchTerm;
+    private int _pageSize = 10;
+
+    // Monitoring & Alerts
+    private ClassJournalMonitoringSummaryDto? _monitoring;
+    private ClassJournalAlertKind? _selectedAlertKind;
+    private bool _showAlertsPanel = true;
+
+    // Paged Journals
+    private IReadOnlyList<ClassJournalListItemDto> _journals = [];
+    private int _totalJournals;
+
+    // Detail Drawer State
+    private ClassJournalDetailDto? _selectedDetail;
+    private string? _verifyClassNote;
+    private string _reopenReason = string.Empty;
+    private string _deleteDraftReason = string.Empty;
+
+    // Create / Edit Form State
+    private bool _showEditorPanel;
+    private Guid? _editingJournalId;
+    private string _editingStatusLabel = string.Empty;
+    private int _editingVersionNumber = 1;
+    private CourseJournalCreationContextDto? _editorContext;
+    private IReadOnlyList<PendingScheduledLessonSlotDto> _availableScheduledSlots = [];
+    private IReadOnlyList<JournalLecturerItemDto> _authorizedEditorLecturers = [];
+    private PendingScheduledLessonSlotDto? _selectedPlannedSlotPreview;
+
+    private Guid _formCourseOfferingId;
+    private ActualLessonOriginType _formOriginType = ActualLessonOriginType.ScheduledSlot;
+    private Guid? _formScheduledLessonId;
+    private DateTime _formActualDateDt = DateTime.Today;
+    private int _formStartPeriod = 1;
+    private int _formEndPeriod = 4;
+    private string _formRoomName = string.Empty;
+    private Guid _formTaughtByLecturerId;
+    private IEnumerable<Guid> _formSupportingLecturerIds = [];
+    private bool _formIsSubstitute;
+    private string? _formSubOrAdHocReason;
+    private string _formLessonContent = string.Empty;
+    private LessonContentCompletionStatus _formCompletionStatus = LessonContentCompletionStatus.Completed;
+    private string? _formIncompleteReason;
+    private string? _formRemarks;
+    private string? _formGeneralNotes;
+    private string? _formVarianceExplanation;
+    private List<EditableAttendanceRow> _attendanceDraftRows = [];
+
+    private int ComputedActualPeriodCount => Math.Max(1, _formEndPeriod - _formStartPeriod + 1);
+
+    private IReadOnlyList<SelectOption<Guid?>> AvailableScheduledSlotOptions =>
+        _availableScheduledSlots
+            .Select(sl => new SelectOption<Guid?>(
+                sl.ScheduledLessonId,
+                $"{sl.LessonDate:dd/MM/yyyy} (Tiết {sl.StartPeriod}–{sl.EndPeriod} · {sl.PeriodCount} tiết) – {sl.RoomOrLocationName} – GV: {sl.MainLecturerName}{(sl.IsPastDue ? " [Đã qua ngày]" : "")}"))
+            .ToList();
+
+    private bool IsDifferentFromPlannedMainLecturer =>
+        _selectedPlannedSlotPreview is not null
+        && _formTaughtByLecturerId != Guid.Empty
+        && _formTaughtByLecturerId != _selectedPlannedSlotPreview.MainLecturerId;
+
+    private bool RequiresPeriodVarianceExplanationInForm
+    {
+        get
+        {
+            var policy = _editorContext?.PeriodVariancePolicy ?? ClassJournalPeriodVariancePolicy.Default;
+            int? plannedPeriods = _formOriginType == ActualLessonOriginType.ScheduledSlot
+                ? _selectedPlannedSlotPreview?.PeriodCount
+                : null;
+            return policy.EvaluateVariance(ComputedActualPeriodCount, plannedPeriods).ExceedsThreshold;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canWriteJournal = _liveUser.Permissions.Contains(PermissionCatalog.ClassJournal.WriteAndConfirm);
+
+        var semRes = await Dispatcher.SendAsync(new GetSemestersQuery(null, false));
+        if (semRes.IsSuccess && semRes.Value is not null)
+        {
+            _semesters = semRes.Value;
+            var curSem = _semesters.FirstOrDefault(s => s.IsCurrent);
+            if (curSem is not null)
+            {
+                _semesterFilter = curSem.Id;
+            }
+        }
+
+        var coRes = await Dispatcher.SendAsync(new GetCourseOfferingsPagedQuery { PageIndex = 1, PageSize = 100 });
+        if (coRes.IsSuccess && coRes.Value is not null)
+        {
+            _visibleOfferingsLookup = coRes.Value.Items;
+            _writableOfferings = _visibleOfferingsLookup
+                .Where(x => x.Status is not CourseOfferingStatus.Draft and not CourseOfferingStatus.Closed)
+                .ToList();
+        }
+
+        await ReloadAllAsync();
+    }
+
+    private async Task ReloadAllAsync()
+    {
+        await LoadMonitoringSummaryAsync();
+        await FetchJournalsPageAsync(1, _pageSize);
+    }
+
+    private async Task LoadMonitoringSummaryAsync()
+    {
+        var res = await Dispatcher.SendAsync(new GetClassJournalMonitoringSummaryQuery(
+            SemesterIdFilter: _semesterFilter,
+            CourseOfferingIdFilter: _offeringFilter,
+            AlertKindFilter: _selectedAlertKind));
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _monitoring = res.Value;
+        }
+    }
+
+    private async Task ToggleAlertFilterAsync(ClassJournalAlertKind? kind, bool forceOpen = false)
+    {
+        if (!forceOpen && _selectedAlertKind == kind && _showAlertsPanel)
+        {
+            _selectedAlertKind = null;
+        }
+        else
+        {
+            _selectedAlertKind = kind;
+            _showAlertsPanel = true;
+        }
+
+        await LoadMonitoringSummaryAsync();
+    }
+
+    private async Task OnJournalsGridLoadDataAsync(LoadDataArgs args)
+    {
+        int pageSize = args.Top ?? _pageSize;
+        int pageIndex = ((args.Skip ?? 0) / pageSize) + 1;
+        await FetchJournalsPageAsync(pageIndex, pageSize);
+    }
+
+    private async Task FetchJournalsPageAsync(int pageIndex, int pageSize)
+    {
+        _isLoading = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetClassJournalsPagedQuery
+        {
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            SemesterIdFilter = _semesterFilter,
+            CourseOfferingIdFilter = _offeringFilter,
+            StatusFilter = _statusFilter,
+            OnlyScheduleDiscrepancies = _onlyDiscrepancyFilter,
+            OnlyExceedingPeriodThreshold = _onlyVarianceFilter,
+            SearchTerm = _searchTerm
+        });
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _journals = res.Value.Items;
+            _totalJournals = res.Value.TotalCount;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task ToggleNewJournalPanelAsync()
+    {
+        if (_showEditorPanel && !_editingJournalId.HasValue)
+        {
+            CloseEditorPanel();
+            return;
+        }
+
+        _editingJournalId = null;
+        _showEditorPanel = true;
+        _error = null;
+        _successMessage = null;
+
+        if (_writableOfferings.Count > 0)
+        {
+            _formCourseOfferingId = _offeringFilter.HasValue && _writableOfferings.Any(o => o.Id == _offeringFilter.Value)
+                ? _offeringFilter.Value
+                : _writableOfferings[0].Id;
+
+            await OnEditorOfferingChangedAsync(preselectSlotId: null);
+        }
+    }
+
+    private async Task StartCreateFromAlertSlotAsync(Guid courseOfferingId, Guid scheduledLessonId)
+    {
+        _editingJournalId = null;
+        _showEditorPanel = true;
+        _error = null;
+        _formCourseOfferingId = courseOfferingId;
+        await OnEditorOfferingChangedAsync(preselectSlotId: scheduledLessonId);
+    }
+
+    private async Task OnEditorOfferingChangedAsync(Guid? preselectSlotId)
+    {
+        if (_formCourseOfferingId == Guid.Empty)
+        {
+            return;
+        }
+
+        var ctxRes = await Dispatcher.SendAsync(new GetCourseJournalCreationContextQuery(_formCourseOfferingId));
+        if (!ctxRes.IsSuccess || ctxRes.Value is null)
+        {
+            _error = ctxRes.Error;
+            return;
+        }
+
+        _editorContext = ctxRes.Value;
+        _availableScheduledSlots = _editorContext.PendingScheduledLessons;
+        _authorizedEditorLecturers = _editorContext.OfferingAssignedLecturers;
+
+        if (_availableScheduledSlots.Count > 0)
+        {
+            _formOriginType = ActualLessonOriginType.ScheduledSlot;
+            var chosen = preselectSlotId.HasValue
+                ? _availableScheduledSlots.FirstOrDefault(s => s.ScheduledLessonId == preselectSlotId.Value) ?? _availableScheduledSlots[0]
+                : _availableScheduledSlots[0];
+
+            _formScheduledLessonId = chosen.ScheduledLessonId;
+            ApplyScheduledSlotDefaultsToForm(chosen);
+        }
+        else
+        {
+            _formOriginType = ActualLessonOriginType.UnscheduledMakeUp;
+            _formScheduledLessonId = null;
+            _selectedPlannedSlotPreview = null;
+            _formActualDateDt = DateTime.Today;
+            _formStartPeriod = 1;
+            _formEndPeriod = 4;
+            _formRoomName = string.Empty;
+            _formLessonContent = string.Empty;
+            _formTaughtByLecturerId = _editorContext.CurrentUserLecturerId
+                ?? _authorizedEditorLecturers.FirstOrDefault()?.LecturerId
+                ?? Guid.Empty;
+            _formSupportingLecturerIds = [];
+        }
+
+        _formIsSubstitute = false;
+        _formSubOrAdHocReason = null;
+        _formCompletionStatus = LessonContentCompletionStatus.Completed;
+        _formIncompleteReason = null;
+        _formRemarks = null;
+        _formGeneralNotes = null;
+        _formVarianceExplanation = null;
+
+        var periods = ComputedActualPeriodCount;
+        _attendanceDraftRows = _editorContext.ActiveRosterStudents
+            .Select(st => new EditableAttendanceRow
+            {
+                StudentId = st.StudentId,
+                RosterOrderNumber = st.RosterOrderNumber,
+                StudentCode = st.StudentCode,
+                FullName = st.FullName,
+                SnapshotClassCode = st.SnapshotClassCode,
+                Status = LessonAttendanceStatus.Present,
+                AttendedPeriods = periods,
+                ExcusedAbsentPeriods = 0,
+                UnexcusedAbsentPeriods = 0
+            })
+            .ToList();
+    }
+
+    private void OnOriginTypeChanged()
+    {
+        if (_formOriginType != ActualLessonOriginType.ScheduledSlot)
+        {
+            _formScheduledLessonId = null;
+            _selectedPlannedSlotPreview = null;
+            if (_editorContext is not null)
+            {
+                _authorizedEditorLecturers = _editorContext.OfferingAssignedLecturers;
+            }
+        }
+        else if (_availableScheduledSlots.Count > 0)
+        {
+            _formScheduledLessonId = _availableScheduledSlots[0].ScheduledLessonId;
+            OnScheduledSlotSelected();
+        }
+    }
+
+    private void OnScheduledSlotSelected()
+    {
+        var slot = _availableScheduledSlots.FirstOrDefault(s => s.ScheduledLessonId == _formScheduledLessonId);
+        if (slot is not null)
+        {
+            ApplyScheduledSlotDefaultsToForm(slot);
+            SyncAttendanceRowsToNewPeriodCount();
+        }
+    }
+
+    private void ApplyScheduledSlotDefaultsToForm(PendingScheduledLessonSlotDto slot)
+    {
+        _selectedPlannedSlotPreview = slot;
+        _authorizedEditorLecturers = slot.AuthorizedSlotLecturers;
+        _formActualDateDt = slot.LessonDate.ToDateTime(TimeOnly.MinValue);
+        _formStartPeriod = slot.StartPeriod;
+        _formEndPeriod = slot.EndPeriod;
+        _formRoomName = slot.RoomOrLocationName;
+        _formLessonContent = slot.PlannedContent;
+
+        if (_editorContext?.CurrentUserLecturerId.HasValue == true
+            && slot.AuthorizedSlotLecturers.Any(l => l.LecturerId == _editorContext.CurrentUserLecturerId.Value))
+        {
+            _formTaughtByLecturerId = _editorContext.CurrentUserLecturerId.Value;
+        }
+        else
+        {
+            _formTaughtByLecturerId = slot.MainLecturerId;
+        }
+
+        _formSupportingLecturerIds = slot.AuthorizedSlotLecturers
+            .Where(l => l.Role == LecturerAssignmentRole.Supporting && l.LecturerId != _formTaughtByLecturerId)
+            .Select(l => l.LecturerId)
+            .ToList();
+    }
+
+    private void OpenEditorForExistingDetail(ClassJournalDetailDto detail)
+    {
+        var h = detail.Header;
+        _editingJournalId = h.ElectronicClassJournalId;
+        _editingStatusLabel = h.Status.ToVietnamese();
+        _editingVersionNumber = h.CurrentVersionNumber;
+        _showEditorPanel = true;
+        _error = null;
+
+        _formCourseOfferingId = h.CourseOfferingId;
+        _formOriginType = h.OriginType;
+        _formScheduledLessonId = h.ScheduledLessonId;
+        _formActualDateDt = h.ActualDate.ToDateTime(TimeOnly.MinValue);
+        _formStartPeriod = h.ActualStartPeriod;
+        _formEndPeriod = h.ActualEndPeriod;
+        _formRoomName = h.ActualRoomOrLocationName;
+        _formTaughtByLecturerId = h.TaughtByLecturerId;
+        _formSupportingLecturerIds = detail.SupportingLecturers.Select(x => x.LecturerId).ToList();
+        _formIsSubstitute = h.IsSubstituteTeaching;
+        _formSubOrAdHocReason = detail.SubstituteOrAdHocReason;
+        _formLessonContent = h.LessonContent;
+        _formCompletionStatus = h.ContentCompletionStatus;
+        _formIncompleteReason = detail.ContentAdjustmentOrIncompleteReason;
+        _formRemarks = detail.LearningAndDisciplineRemarks;
+        _formGeneralNotes = detail.GeneralNotes;
+        _formVarianceExplanation = h.PeriodVarianceExplanation;
+
+        _authorizedEditorLecturers = detail.AuthorizedLecturersForEdit;
+
+        if (detail.PlannedComparison is { } pl)
+        {
+            var currentSlotDto = new PendingScheduledLessonSlotDto(
+                pl.ScheduledLessonId,
+                pl.PlannedDate,
+                pl.PlannedStartPeriod,
+                pl.PlannedEndPeriod,
+                pl.PlannedPeriodCount,
+                pl.LessonKind,
+                pl.PlannedMainLecturerId,
+                "—",
+                pl.PlannedMainLecturerName,
+                detail.AuthorizedLecturersForEdit,
+                pl.PlannedRoomOrLocationName,
+                pl.PlannedContent,
+                IsPastDue: false);
+
+            _selectedPlannedSlotPreview = currentSlotDto;
+            _availableScheduledSlots = [currentSlotDto];
+        }
+        else
+        {
+            _selectedPlannedSlotPreview = null;
+            _availableScheduledSlots = [];
+        }
+
+        _attendanceDraftRows = detail.AttendanceRecords
+            .Select(r => new EditableAttendanceRow
+            {
+                StudentId = r.StudentId,
+                RosterOrderNumber = r.RosterOrderNumber,
+                StudentCode = r.SnapshotStudentCode,
+                FullName = r.SnapshotStudentFullName,
+                SnapshotClassCode = r.SnapshotClassCode,
+                Status = r.Status,
+                AttendedPeriods = r.AttendedPeriods,
+                ExcusedAbsentPeriods = r.ExcusedAbsentPeriods,
+                UnexcusedAbsentPeriods = r.UnexcusedAbsentPeriods,
+                AbsenceReasonOrNote = r.AbsenceReasonOrNote
+            })
+            .ToList();
+    }
+
+    private void CloseEditorPanel()
+    {
+        _showEditorPanel = false;
+        _editingJournalId = null;
+    }
+
+    private void SyncAttendanceRowsToNewPeriodCount()
+    {
+        var periods = ComputedActualPeriodCount;
+        foreach (var row in _attendanceDraftRows)
+        {
+            if (row.Status == LessonAttendanceStatus.Present)
+            {
+                row.AttendedPeriods = periods;
+                row.ExcusedAbsentPeriods = 0;
+                row.UnexcusedAbsentPeriods = 0;
+            }
+            else if (row.Status == LessonAttendanceStatus.ExcusedAbsence && row.AttendedPeriods == 0)
+            {
+                row.ExcusedAbsentPeriods = periods;
+                row.UnexcusedAbsentPeriods = 0;
+            }
+            else if (row.Status == LessonAttendanceStatus.UnexcusedAbsence && row.AttendedPeriods == 0 && row.ExcusedAbsentPeriods == 0)
+            {
+                row.UnexcusedAbsentPeriods = periods;
+            }
+        }
+    }
+
+    private void OnRowAttendanceStatusChanged(EditableAttendanceRow row)
+    {
+        var periods = ComputedActualPeriodCount;
+        switch (row.Status)
+        {
+            case LessonAttendanceStatus.Present:
+                row.AttendedPeriods = periods;
+                row.ExcusedAbsentPeriods = 0;
+                row.UnexcusedAbsentPeriods = 0;
+                break;
+            case LessonAttendanceStatus.ExcusedAbsence:
+                row.AttendedPeriods = 0;
+                row.ExcusedAbsentPeriods = periods;
+                row.UnexcusedAbsentPeriods = 0;
+                break;
+            case LessonAttendanceStatus.UnexcusedAbsence:
+                row.AttendedPeriods = 0;
+                row.ExcusedAbsentPeriods = 0;
+                row.UnexcusedAbsentPeriods = periods;
+                break;
+        }
+    }
+
+    private void MarkAllStudentsPresent()
+    {
+        var periods = ComputedActualPeriodCount;
+        foreach (var row in _attendanceDraftRows)
+        {
+            row.Status = LessonAttendanceStatus.Present;
+            row.AttendedPeriods = periods;
+            row.ExcusedAbsentPeriods = 0;
+            row.UnexcusedAbsentPeriods = 0;
+        }
+    }
+
+    private async Task SubmitJournalFormAsync(bool confirmImmediately)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var attendanceInputs = _attendanceDraftRows
+            .Select(r => new StudentAttendanceInputDto(
+                r.StudentId,
+                r.Status,
+                r.AttendedPeriods,
+                r.ExcusedAbsentPeriods,
+                r.UnexcusedAbsentPeriods,
+                r.AbsenceReasonOrNote))
+            .ToList();
+
+        var effectiveScheduledId = _formOriginType == ActualLessonOriginType.ScheduledSlot
+            ? _formScheduledLessonId
+            : null;
+
+        var effectiveIsSubstitute = _formIsSubstitute || IsDifferentFromPlannedMainLecturer;
+
+        if (_editingJournalId.HasValue)
+        {
+            var targetId = _editingJournalId.Value;
+            var updateRes = await Dispatcher.SendAsync(new UpdateClassJournalCommand(
+                ElectronicClassJournalId: targetId,
+                ScheduledLessonId: effectiveScheduledId,
+                OriginType: _formOriginType,
+                ActualDate: DateOnly.FromDateTime(_formActualDateDt),
+                ActualStartPeriod: _formStartPeriod,
+                ActualEndPeriod: _formEndPeriod,
+                TaughtByLecturerId: _formTaughtByLecturerId,
+                SupportingLecturerIds: _formSupportingLecturerIds.ToList(),
+                IsSubstituteTeaching: effectiveIsSubstitute,
+                ReplacedLecturerId: _selectedPlannedSlotPreview?.MainLecturerId,
+                SubstituteOrAdHocReason: _formSubOrAdHocReason,
+                ActualRoomOrLocationName: _formRoomName,
+                LessonContent: _formLessonContent,
+                ContentCompletionStatus: _formCompletionStatus,
+                ContentAdjustmentOrIncompleteReason: _formIncompleteReason,
+                LearningAndDisciplineRemarks: _formRemarks,
+                GeneralNotes: _formGeneralNotes,
+                PeriodVarianceExplanation: _formVarianceExplanation,
+                AttendanceInputs: attendanceInputs));
+
+            _isBusy = false;
+
+            if (updateRes.IsSuccess)
+            {
+                _successMessage = "Đã cập nhật Sổ đầu bài và danh sách điểm danh học viên thành công.";
+                CloseEditorPanel();
+                await ReloadAllAsync();
+                await OpenJournalDetailAsync(targetId);
+            }
+            else
+            {
+                _error = updateRes.Error;
+            }
+        }
+        else
+        {
+            var createRes = await Dispatcher.SendAsync(new CreateClassJournalCommand(
+                CourseOfferingId: _formCourseOfferingId,
+                ScheduledLessonId: effectiveScheduledId,
+                OriginType: _formOriginType,
+                ActualDate: DateOnly.FromDateTime(_formActualDateDt),
+                ActualStartPeriod: _formStartPeriod,
+                ActualEndPeriod: _formEndPeriod,
+                TaughtByLecturerId: _formTaughtByLecturerId,
+                SupportingLecturerIds: _formSupportingLecturerIds.ToList(),
+                IsSubstituteTeaching: effectiveIsSubstitute,
+                ReplacedLecturerId: _selectedPlannedSlotPreview?.MainLecturerId,
+                SubstituteOrAdHocReason: _formSubOrAdHocReason,
+                ActualRoomOrLocationName: _formRoomName,
+                LessonContent: _formLessonContent,
+                ContentCompletionStatus: _formCompletionStatus,
+                ContentAdjustmentOrIncompleteReason: _formIncompleteReason,
+                LearningAndDisciplineRemarks: _formRemarks,
+                GeneralNotes: _formGeneralNotes,
+                PeriodVarianceExplanation: _formVarianceExplanation,
+                AttendanceInputs: attendanceInputs,
+                ConfirmImmediately: confirmImmediately));
+
+            _isBusy = false;
+
+            if (createRes.IsSuccess && createRes.Value != Guid.Empty)
+            {
+                _successMessage = confirmImmediately
+                    ? "Đã lập Sổ đầu bài, chụp phiên bản Snapshot v1 và xác nhận buổi dạy thành công."
+                    : "Đã lưu Bản nháp Sổ đầu bài thành công.";
+                CloseEditorPanel();
+                await ReloadAllAsync();
+                await OpenJournalDetailAsync(createRes.Value);
+            }
+            else
+            {
+                _error = createRes.Error;
+            }
+        }
+    }
+
+    private async Task OpenJournalDetailAsync(Guid journalId)
+    {
+        _error = null;
+        var res = await Dispatcher.SendAsync(new GetClassJournalDetailQuery(journalId));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _selectedDetail = res.Value;
+            _verifyClassNote = _selectedDetail.ClassManagerVerificationNote;
+            _reopenReason = string.Empty;
+            _deleteDraftReason = string.Empty;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ConfirmSelectedJournalByLecturerAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var id = _selectedDetail.Header.ElectronicClassJournalId;
+        var res = await Dispatcher.SendAsync(new ConfirmClassJournalByLecturerCommand(id));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Giảng viên đã xác nhận buổi học thành công. Dữ liệu đã được chụp Snapshot bất biến và khóa sửa trực tiếp.";
+            await ReloadAllAsync();
+            await OpenJournalDetailAsync(id);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task VerifySelectedJournalByClassManagerAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var id = _selectedDetail.Header.ElectronicClassJournalId;
+        var res = await Dispatcher.SendAsync(new VerifyClassJournalByClassManagerCommand(id, _verifyClassNote));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã ghi nhận xác nhận kiểm tra Sổ đầu bài cấp quản lý lớp.";
+            await ReloadAllAsync();
+            await OpenJournalDetailAsync(id);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ReopenSelectedJournalAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var id = _selectedDetail.Header.ElectronicClassJournalId;
+        var res = await Dispatcher.SendAsync(new ReopenClassJournalCommand(id, _reopenReason));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã mở lại Sổ đầu bài có kiểm soát. Toàn bộ Snapshot phiên bản cũ vẫn được bảo toàn nguyên vẹn.";
+            await ReloadAllAsync();
+            await OpenJournalDetailAsync(id);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task DeleteSelectedDraftJournalAsync()
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var id = _selectedDetail.Header.ElectronicClassJournalId;
+        var res = await Dispatcher.SendAsync(new DeleteDraftClassJournalCommand(id, _deleteDraftReason));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _selectedDetail = null;
+            _successMessage = "Đã xóa mềm bản nháp Sổ đầu bài chưa xác nhận.";
+            await ReloadAllAsync();
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ExportReportAsync(ClassJournalExportFormat format, Guid? singleJournalId)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new ExportClassJournalsReportQuery(
+            Format: format,
+            ElectronicClassJournalId: singleJournalId,
+            SemesterIdFilter: _semesterFilter,
+            CourseOfferingIdFilter: _offeringFilter,
+            StatusFilter: _statusFilter));
+
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            var base64 = Convert.ToBase64String(res.Value.Content);
+            await JsRuntime.InvokeVoidAsync(
+                "asetDownloadBase64File",
+                res.Value.FileName,
+                res.Value.ContentType,
+                base64);
+            _successMessage = $"Đã kết xuất báo cáo '{res.Value.FileName}' thành công.";
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private static string GetStatusBadgeClass(ClassJournalStatus status) => status switch
+    {
+        ClassJournalStatus.ClassManagerVerified => "aset-badge-success",
+        ClassJournalStatus.LecturerConfirmed => "aset-badge-info",
+        ClassJournalStatus.Reopened => "aset-badge-danger",
+        _ => "aset-badge-warning"
+    };
+
+    private static string GetAlertBadgeClass(ClassJournalAlertKind kind) => kind switch
+    {
+        ClassJournalAlertKind.MissingJournalForPastSchedule => "aset-badge-danger",
+        ClassJournalAlertKind.UnconfirmedJournal => "aset-badge-warning",
+        ClassJournalAlertKind.ScheduleDiscrepancy => "aset-badge-info",
+        _ => "aset-badge-neutral"
+    };
+}

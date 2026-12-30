@@ -6,13 +6,13 @@
 @inject IAppDispatcher Dispatcher
 @inject NavigationManager Navigation
 
-<PageTitle>Lớp, Membership &amp; Chủ nhiệm – QuanLyThi_ASET</PageTitle>
+<PageTitle>Lớp học, Biên chế &amp; Chủ nhiệm – QuanLyThi_ASET</PageTitle>
 
 <div class="aset-page-header">
     <div>
-        <h1 class="aset-page-title">Quản lý Lớp (PLATOON / CUSTOM), Thành viên &amp; Chủ nhiệm</h1>
+        <h1 class="aset-page-title">Quản lý Lớp học, Biên chế &amp; Cán bộ Chủ nhiệm</h1>
         <p class="aset-page-subtitle">
-            Danh mục lớp thống nhất, lưu toàn bộ lịch sử membership và lịch sử phân công chủ nhiệm (FR-DATA-005..009)
+            Quản lý các lớp Trung đội và lớp chuyên đề, theo dõi quân số và lịch sử phân công cán bộ chủ nhiệm
         </p>
     </div>
 
@@ -39,16 +39,21 @@
 {
     <div class="aset-card" style="margin-bottom: 18px; border-left: 4px solid var(--aset-navy-700);">
         <h2 style="margin: 0 0 12px; font-size: 16px; color: var(--aset-navy-900);">
-            Tạo Lớp mới (Trung đội PLATOON hoặc Lớp chuyên đề CUSTOM)
+            Tạo Lớp học mới (Lớp quản lý / Trung đội hoặc Lớp chuyên đề)
         </h2>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px;">
             <div>
                 <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Loại lớp *</label>
-                <RadzenDropDown TValue="ClassType" Data="@_classTypes" @bind-Value="_newType" Style="width: 100%;" />
+                <RadzenDropDown TValue="ClassType"
+                                Data="@_classTypeOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                @bind-Value="_newType"
+                                Style="width: 100%;" />
             </div>
             <div>
-                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã lớp (để trống để tự sinh theo FR-DATA-009)</label>
+                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Mã lớp (để trống nếu muốn hệ thống tự sinh)</label>
                 <RadzenTextBox @bind-Value="_newCode" Style="width: 100%;" Placeholder="Ví dụ: B3-D48 hoặc để trống" />
             </div>
             <div>
@@ -85,13 +90,15 @@
             <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Tìm kiếm lớp</label>
             <RadzenTextBox @bind-Value="_searchTerm" Style="width: 100%;" Placeholder="Mã lớp, tên lớp, khóa..." />
         </div>
-        <div style="width: 240px;">
+        <div style="width: 250px;">
             <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Phân loại lớp</label>
             <RadzenDropDown TValue="ClassType?"
                             Data="@_classTypeFilterOptions"
+                            TextProperty="Label"
+                            ValueProperty="Value"
                             @bind-Value="_typeFilter"
                             AllowClear="true"
-                            Placeholder="Tất cả (PLATOON & CUSTOM)"
+                            Placeholder="Tất cả loại lớp"
                             Style="width: 100%;" />
         </div>
         <RadzenButton Text="Lọc"
@@ -116,15 +123,15 @@
                 <Template Context="c"><code>@c.Code</code></Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="SchoolClassListItemDto" Property="Name" Title="Tên lớp" />
-            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Title="Loại lớp" Width="135px">
+            <RadzenDataGridColumn TItem="SchoolClassListItemDto" Title="Loại lớp" Width="165px">
                 <Template Context="c">
                     @if (c.Type == ClassType.Platoon)
                     {
-                        <span class="aset-badge aset-badge-success">PLATOON</span>
+                        <span class="aset-badge aset-badge-success">@c.Type.ToShortVietnamese()</span>
                     }
                     else
                     {
-                        <span class="aset-badge aset-badge-warning">CUSTOM</span>
+                        <span class="aset-badge aset-badge-warning">@c.Type.ToShortVietnamese()</span>
                     }
                 </Template>
             </RadzenDataGridColumn>
@@ -161,7 +168,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
             <div>
                 <h2 style="margin: 0; font-size: 18px; color: var(--aset-navy-900);">
-                    Chi tiết Lớp: @_selectedDetail.ClassInfo.Name (<code>@_selectedDetail.ClassInfo.Code</code> – @_selectedDetail.ClassInfo.Type)
+                    Chi tiết Lớp: @_selectedDetail.ClassInfo.Name (<code>@_selectedDetail.ClassInfo.Code</code> – @_selectedDetail.ClassInfo.Type.ToVietnamese())
                 </h2>
                 <p style="margin: 4px 0 0; font-size: 13px; color: var(--aset-text-secondary);">
                     Quân số đang hiệu lực: <strong>@_selectedDetail.ActiveMembers.Count</strong> học viên ·
@@ -180,19 +187,20 @@
         {
             <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
                 <div style="font-weight: 700; font-size: 14px; color: var(--aset-navy-900); margin-bottom: 10px;">
-                    Phân công / Thay đổi Cán bộ Chủ nhiệm (1 chủ nhiệm/lớp tại một thời điểm – FR-DATA-008)
+                    Phân công / Thay đổi Cán bộ Chủ nhiệm (mỗi lớp có tối đa 1 chủ nhiệm đương nhiệm)
                 </div>
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end;">
                     <div>
                         <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Chọn Cán bộ chủ nhiệm *</label>
                         <RadzenDropDown TValue="Guid"
-                                        Data="@_staffLookup"
-                                        TextProperty="FullName"
-                                        ValueProperty="Id"
+                                        Data="@StaffDropdownOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
                                         @bind-Value="_selectedHomeroomStaffId"
                                         AllowFiltering="true"
-                                        Placeholder="Chọn cán bộ..."
+                                        FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                        Placeholder="Gõ mã hoặc họ tên cán bộ..."
                                         Style="width: 100%;" />
                     </div>
                     <div>
@@ -222,19 +230,20 @@
         {
             <div style="background-color: var(--aset-bg); border: 1px solid var(--aset-border); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
                 <div style="font-weight: 700; font-size: 14px; color: var(--aset-navy-900); margin-bottom: 10px;">
-                    Bổ sung Học viên vào lớp chuyên đề CUSTOM (FR-DATA-006)
+                    Bổ sung Học viên vào lớp chuyên đề
                 </div>
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end;">
                     <div>
                         <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 12.5px;">Chọn Học viên *</label>
                         <RadzenDropDown TValue="Guid"
-                                        Data="@_studentsLookup"
-                                        TextProperty="FullName"
-                                        ValueProperty="Id"
+                                        Data="@StudentDropdownOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
                                         @bind-Value="_customEnrollStudentId"
                                         AllowFiltering="true"
-                                        Placeholder="Tìm và chọn học viên..."
+                                        FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                        Placeholder="Gõ mã học viên hoặc họ tên..."
                                         Style="width: 100%;" />
                     </div>
                     <div>
@@ -242,7 +251,7 @@
                         <RadzenTextBox @bind-Value="_customMembershipReason" Style="width: 100%;" Placeholder="Xếp nhóm ngoại ngữ..." />
                     </div>
                     <div>
-                        <RadzenButton Text="Thêm vào lớp CUSTOM"
+                        <RadzenButton Text="Thêm vào lớp chuyên đề"
                                       Icon="person_add"
                                       ButtonStyle="ButtonStyle.Primary"
                                       Disabled="@_isBusy"
@@ -254,7 +263,7 @@
 
         <!-- Membership History Grid -->
         <h3 style="margin: 0 0 10px; font-size: 15px; color: var(--aset-navy-900);">
-            1. Danh sách Thành viên &amp; Lịch sử Membership (@_selectedDetail.MembershipHistory.Count bản ghi)
+            1. Danh sách Học viên &amp; Lịch sử Biên chế Lớp (@_selectedDetail.MembershipHistory.Count bản ghi)
         </h3>
         <RadzenDataGrid Data="@_selectedDetail.MembershipHistory"
                         TItem="ClassMemberHistoryItemDto"
@@ -343,8 +352,27 @@
 }
 
 @code {
-    private static readonly IReadOnlyList<ClassType> _classTypes = Enum.GetValues<ClassType>();
-    private static readonly IReadOnlyList<ClassType?> _classTypeFilterOptions = [ClassType.Platoon, ClassType.Custom];
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private static readonly IReadOnlyList<SelectOption<ClassType>> _classTypeOptions =
+        Enum.GetValues<ClassType>()
+            .Select(t => new SelectOption<ClassType>(t, t.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<ClassType?>> _classTypeFilterOptions =
+        Enum.GetValues<ClassType>()
+            .Select(t => new SelectOption<ClassType?>(t, t.ToVietnamese()))
+            .ToList();
+
+    private IReadOnlyList<SelectOption<Guid>> StaffDropdownOptions =>
+        _staffLookup
+            .Select(s => new SelectOption<Guid>(s.Id, $"{s.StaffCode} – {s.FullName} ({s.UnitName})"))
+            .ToList();
+
+    private IReadOnlyList<SelectOption<Guid>> StudentDropdownOptions =>
+        _studentsLookup
+            .Select(s => new SelectOption<Guid>(s.Id, $"{s.StudentCode} – {s.FullName} (Lớp {s.CurrentPlatoonCode})"))
+            .ToList();
 
     private ActiveSessionValidationDto? _liveUser;
     private RadzenDataGrid<SchoolClassListItemDto>? _classesGrid;

@@ -6,7 +6,7 @@
 **Tên trường:** Học viện Kỹ thuật và Công nghệ An ninh
 
 
-**Phiên bản:** 1.1 – 16/12/2026  
+**Phiên bản:** 1.4 – 17/12/2026  
 **Nguồn yêu cầu:** `SOURCE_REQUIREMENTS.md`
 
 ## Mục đích

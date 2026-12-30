@@ -12,11 +12,13 @@
 
 1. Identity & Authorization
 2. Personnel
-3. Academic
-4. Examination
-5. Grade
-6. Notification
-7. Audit
+3. Academic & Timetable
+4. Teaching Log & Attendance
+5. Eligibility Review
+6. Examination
+7. Grade
+8. Notification
+9. Audit
 
 ## 2. Thực thể chính
 
@@ -46,6 +48,24 @@
 - `CourseOfferings`: Subject + Semester + Class.
 - `CourseOfferingStudents`: roster snapshot/enrollment của học phần.
 - `CourseOfferingLecturers`: một Main Lecturer và nhiều Supporting Lecturer.
+- `TeachingScheduleEntries`: lịch học dự kiến theo Course Offering, lớp, ngày, tiết, phòng/địa điểm, giảng viên, nội dung dự kiến và trạng thái.
+- `TeachingScheduleChangeHistories`: lịch cũ/mới, actor, timestamp, reason và snapshot lớp/học viên chịu ảnh hưởng.
+- `TeachingScheduleExceptions`: nghỉ, học bù, học thay, đổi phòng/giảng viên; có liên kết lịch gốc nếu áp dụng.
+
+### Teaching Log & Attendance
+- `TeachingSessions`: buổi học thực tế; tách biệt `TeachingScheduleEntries`; có thể tham chiếu lịch dự kiến hoặc đánh dấu buổi phát sinh.
+- `TeachingLogs`: nội dung giảng dạy, số tiết thực tế, sĩ số, có mặt, ghi chú, tình trạng hoàn thành nội dung, giảng viên trực tiếp/dạy thay.
+- `TeachingLogAbsences`: danh sách học viên vắng theo buổi, số tiết và loại vắng có lý do/không lý do.
+- `TeachingLogVersions`: snapshot các phiên bản trước/sau khi mở lại và chỉnh sửa.
+- `TeachingLogConfirmations`: xác nhận của giảng viên và các bước kiểm tra/xác nhận theo thẩm quyền.
+- `StudentCourseAttendanceSummaries`: số buổi/tiết tham gia, vắng có lý do/không lý do theo Student + Course Offering; có thể tính từ dữ liệu nguồn, nhưng phải lưu snapshot khi lập biên bản.
+
+### Eligibility Review
+- `EligibilityReviewCases`: đợt/phiên xét tư cách theo Course Offering.
+- `EligibilityReviewItems`: kết quả theo học viên: ELIGIBLE, INELIGIBLE, NEEDS_DATA; lý do và nguồn dữ liệu.
+- `EligibilityReviewApprovals`: người lập và người phê duyệt cuối cùng (Chủ nhiệm lớp), trạng thái, thời gian, lý do trả lại/từ chối; lưu tham chiếu phân công Chủ nhiệm/Data Scope có hiệu lực tại thời điểm phê duyệt.
+- `EligibilityReviewSnapshots`: snapshot bất biến dữ liệu nguồn và kết quả tại thời điểm phê duyệt; gắn version.
+- `EligibilityReviewHistory`: lịch sử gửi Chủ nhiệm, trả lại, phê duyệt, từ chối và tạo phiên bản mới.
 
 ### Examination
 - `Exams`: kỳ/đợt thi.
@@ -107,6 +127,17 @@ erDiagram
     STUDENT ||--o{ COURSE_OFFERING_STUDENT : enrolled
     COURSE_OFFERING ||--o{ COURSE_OFFERING_LECTURER : taught_by
     LECTURER ||--o{ COURSE_OFFERING_LECTURER : assigned
+    COURSE_OFFERING ||--o{ TEACHING_SCHEDULE_ENTRY : planned
+    TEACHING_SCHEDULE_ENTRY ||--o{ TEACHING_SCHEDULE_CHANGE_HISTORY : changed
+    COURSE_OFFERING ||--o{ TEACHING_SESSION : actual
+    TEACHING_SCHEDULE_ENTRY o|--o{ TEACHING_SESSION : may_generate
+    TEACHING_SESSION ||--o| TEACHING_LOG : documented
+    TEACHING_LOG ||--o{ TEACHING_LOG_ABSENCE : records
+    STUDENT ||--o{ TEACHING_LOG_ABSENCE : absent
+    COURSE_OFFERING ||--o{ ELIGIBILITY_REVIEW_CASE : reviewed
+    ELIGIBILITY_REVIEW_CASE ||--o{ ELIGIBILITY_REVIEW_ITEM : contains
+    STUDENT ||--o{ ELIGIBILITY_REVIEW_ITEM : evaluated
+    ELIGIBILITY_REVIEW_CASE ||--o{ ELIGIBILITY_REVIEW_SNAPSHOT : snapshots
 
     EXAM ||--o{ SUBJECT_EXAM : includes
     COURSE_OFFERING ||--o{ SUBJECT_EXAM : assessed
@@ -139,6 +170,10 @@ erDiagram
 | Một học viên có một PLATOON active | Domain validation + filtered unique index phù hợp SQL Server |
 | Học viên có thể thuộc nhiều CUSTOM | Nhiều ClassMembership active cho CUSTOM |
 | Một lớp có một chủ nhiệm tại một thời điểm | HomeroomAssignments với khoảng thời gian không overlap |
+| Lịch dự kiến và buổi học thực tế tách biệt | `TeachingScheduleEntries` và `TeachingSessions/TeachingLogs` là thực thể riêng; chỉ liên kết tham chiếu, không dùng chung một bản ghi |
+| Thay đổi lịch phải truy vết | `TeachingScheduleChangeHistories` lưu before/after, actor, timestamp, reason và đối tượng ảnh hưởng |
+| Sổ đầu bài đã xác nhận không sửa trực tiếp | `TeachingLogVersions` + quy trình reopen/confirmation; giữ phiên bản cũ |
+| Biên bản tư cách đã duyệt bất biến | `EligibilityReviewSnapshots` lưu dữ liệu nguồn/kết quả theo version; tạo phiên bản mới khi xét lại |
 | Course Offering giữ roster snapshot | CourseOfferingStudents được tạo khi mở; membership thay đổi không cascade sang roster |
 | Một Course Offering có một giảng viên chính | Unique constraint/validation cho role Main |
 | Có thể có nhiều giảng viên hỗ trợ | CourseOfferingLecturers |
@@ -157,6 +192,10 @@ erDiagram
 - Chi tiết bảng Permission/Data Scope.
 - Cách biểu diễn thành phần điểm không áp dụng/không có TH.
 - Snapshot chính xác của roster, tên lớp, SBD và thông tin thí sinh tại thời điểm công bố.
+- Cấu trúc snapshot biên bản xét tư cách và chính sách lưu dữ liệu nguồn chi tiết.
+- Quy tắc quy đổi buổi học/tiết học và ngưỡng vắng chính xác.
+- Ngưỡng “số tiết thực tế vượt giới hạn hợp lý” và người có thẩm quyền duyệt giải trình.
+- Ma trận người lập/kiểm tra/xác nhận sổ đầu bài; người phê duyệt biên bản tư cách đã chốt là Chủ nhiệm lớp trong phạm vi được giao.
 - Cơ chế SQL-backed BackgroundJobs/Outbox.
 - Chính sách concurrency token cho chỉnh sửa điểm và phân phòng.
 

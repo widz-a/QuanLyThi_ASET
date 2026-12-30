@@ -319,6 +319,106 @@ public sealed class Slice2PersonnelAndOrganizationIntegrationTests : IAsyncLifet
             var peekPeerAct = async () => await mediator.Send(new GetStudentDetailQuery(student2Id));
             await peekPeerAct.Should().ThrowAsync<ForbiddenAccessException>();
         }
+
+        // 7. Verify Profile-Linked Account Creation (Selecting Student / Lecturer without manual GUIDs or re-typing names)
+        Guid student2UserId;
+        await using (var hr2AccountScope = await CreateAuthenticatedScopeAsync(hr2Auth))
+        {
+            var mediator = hr2AccountScope.ServiceProvider.GetRequiredService<IMediator>();
+
+            var hrLookups = await mediator.Send(new GetAccountManagementLookupsQuery());
+            var unlinkedStu2 = hrLookups.UnlinkedStudents.Should().ContainSingle().Subject;
+            unlinkedStu2.StudentId.Should().Be(student2Id);
+            unlinkedStu2.SuggestedUserName.Should().Be("hv480101");
+
+            student2UserId = await mediator.Send(new CreateUserAccountCommand(
+                UserName: unlinkedStu2.SuggestedUserName,
+                FullName: string.Empty,
+                Email: null,
+                PhoneNumber: null,
+                InitialPassword: "Aset@480101",
+                Category: AccountCategory.Student,
+                OrganizationCode: null,
+                UnitOrClassCode: null,
+                UnitOrClassName: null,
+                PositionTitle: null,
+                RoleCodes: [SystemRoles.Student],
+                Scopes: [],
+                LinkedStudentId: student2Id));
+
+            student2UserId.Should().NotBeEmpty();
+
+            var hrLookupsAfter = await mediator.Send(new GetAccountManagementLookupsQuery());
+            hrLookupsAfter.UnlinkedStudents.Should().BeEmpty();
+
+            var duplicateLinkAct = async () => await mediator.Send(new CreateUserAccountCommand(
+                UserName: "hv480101_dup",
+                FullName: string.Empty,
+                Email: null,
+                PhoneNumber: null,
+                InitialPassword: "Aset@480101",
+                Category: AccountCategory.Student,
+                OrganizationCode: null,
+                UnitOrClassCode: null,
+                UnitOrClassName: null,
+                PositionTitle: null,
+                RoleCodes: [SystemRoles.Student],
+                Scopes: [],
+                LinkedStudentId: student2Id));
+            await duplicateLinkAct.Should().ThrowAsync<DomainException>()
+                .Where(e => e.ErrorCode == "STUDENT_ALREADY_HAS_ACCOUNT");
+        }
+
+        // Student 2 logs in immediately and sees their own linked Student profile
+        var stu2Auth = await LoginAsync("hv480101", "Aset@480101");
+        await using (var stu2Scope = await CreateAuthenticatedScopeAsync(stu2Auth))
+        {
+            var mediator = stu2Scope.ServiceProvider.GetRequiredService<IMediator>();
+            var stu2Own = await mediator.Send(new GetStudentsPagedQuery { PageIndex = 1, PageSize = 10 });
+            var stu2Row = stu2Own.Items.Should().ContainSingle().Subject;
+            stu2Row.Id.Should().Be(student2Id);
+            stu2Row.UserId.Should().Be(student2UserId);
+        }
+
+        // Faculty Head K-CNTT selects unlinked Lecturer GV-CNTT-10 and creates their account without manual GUIDs
+        await using (var tkAccountScope = await CreateAuthenticatedScopeAsync(tkCnttAuth))
+        {
+            var mediator = tkAccountScope.ServiceProvider.GetRequiredService<IMediator>();
+
+            var tkLookups = await mediator.Send(new GetAccountManagementLookupsQuery());
+            var unlinkedLec = tkLookups.UnlinkedStaff.Should().ContainSingle().Subject;
+            unlinkedLec.StaffCode.Should().Be("GV-CNTT-10");
+            unlinkedLec.IsLecturer.Should().BeTrue();
+            unlinkedLec.SuggestedUserName.Should().Be("gv_cntt_10");
+
+            var lecUserId = await mediator.Send(new CreateUserAccountCommand(
+                UserName: unlinkedLec.SuggestedUserName,
+                FullName: string.Empty,
+                Email: null,
+                PhoneNumber: null,
+                InitialPassword: "Aset@102030",
+                Category: AccountCategory.Staff,
+                OrganizationCode: null,
+                UnitOrClassCode: null,
+                UnitOrClassName: null,
+                PositionTitle: null,
+                RoleCodes: [SystemRoles.Lecturer],
+                Scopes: [],
+                LinkedStaffId: unlinkedLec.StaffId));
+
+            lecUserId.Should().NotBeEmpty();
+
+            var tkLookupsAfter = await mediator.Send(new GetAccountManagementLookupsQuery());
+            tkLookupsAfter.UnlinkedStaff.Should().BeEmpty();
+        }
+
+        var lecAuth = await LoginAsync("gv_cntt_10", "Aset@102030");
+        await using (var lecScope = await CreateAuthenticatedScopeAsync(lecAuth))
+        {
+            var mediator = lecScope.ServiceProvider.GetRequiredService<IMediator>();
+            var ownLecturers = await mediator.Send(new GetLecturersPagedQuery { PageIndex = 1, PageSize = 10 });
+            ownLecturers.Items.Should().ContainSingle().Which.StaffCode.Should().Be("GV-CNTT-10");
+        }
     }
 
     private async Task<AuthenticationOutcomeDto> LoginAsync(string identifier, string password)

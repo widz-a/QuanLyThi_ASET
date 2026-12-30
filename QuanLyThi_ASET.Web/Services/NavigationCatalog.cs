@@ -30,7 +30,53 @@ public static class NavigationCatalog
                 MatchAll: true),
 
             new(
-                Title: "Học phần & Snapshot Roster",
+                Title: "Thời khóa biểu & Tiến độ tiết",
+                Href: "/hoc-thuat/thoi-khoa-bieu",
+                Icon: "event_note",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.TeachingSchedule.View,
+                    PermissionCatalog.TeachingSchedule.Manage
+                ]),
+
+            new(
+                Title: "Sổ đầu bài điện tử",
+                Href: "/hoc-thuat/so-dau-bai",
+                Icon: "fact_check",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.ClassJournal.View,
+                    PermissionCatalog.ClassJournal.WriteAndConfirm,
+                    PermissionCatalog.ClassJournal.VerifyClass,
+                    PermissionCatalog.ClassJournal.Reopen
+                ]),
+
+            new(
+                Title: "Chuyên cần & Cảnh báo 20%",
+                Href: "/hoc-thuat/chuyen-can",
+                Icon: "how_to_reg",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Attendance.View
+                ]),
+
+            new(
+                Title: "Xét tư cách dự thi",
+                Href: "/hoc-thuat/xet-tu-cach-du-thi",
+                Icon: "assignment_turned_in",
+                GroupName: "QUẢN LÝ HỌC THUẬT",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Eligibility.View,
+                    PermissionCatalog.Eligibility.Manage,
+                    PermissionCatalog.Eligibility.Approve
+                ]),
+
+            new(
+                Title: "Lớp học phần & Danh sách HV",
                 Href: "/hoc-thuat/hoc-phan",
                 Icon: "menu_book",
                 GroupName: "QUẢN LÝ HỌC THUẬT",
@@ -53,6 +99,31 @@ public static class NavigationCatalog
                 ]),
 
             new(
+                Title: "Kỳ thi, Lịch thi & Phân phòng",
+                Href: "/ky-thi/lich-thi-va-phan-phong",
+                Icon: "event_seat",
+                GroupName: "TỔ CHỨC KỲ THI & LỊCH THI",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Examination.ViewSchedule,
+                    PermissionCatalog.Examination.ManageExams,
+                    PermissionCatalog.Examination.RecordAttendanceAndIncidents
+                ]),
+
+            new(
+                Title: "Điểm thành phần (KTTX, TH, GHP)",
+                Href: "/diem/diem-thanh-phan",
+                Icon: "grading",
+                GroupName: "QUẢN LÝ ĐIỂM & PHÚC KHẢO",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Grades.ViewGrades,
+                    PermissionCatalog.Grades.EnterComponentGrades,
+                    PermissionCatalog.Grades.ConfirmComponentGrades,
+                    PermissionCatalog.Grades.LockOrUnlockGradeSheet
+                ]),
+
+            new(
                 Title: "Hồ sơ & Trạng thái Học viên",
                 Href: "/nhan-su/hoc-vien",
                 Icon: "school",
@@ -64,7 +135,7 @@ public static class NavigationCatalog
                 ]),
 
             new(
-                Title: "Lớp, Membership & Chủ nhiệm",
+                Title: "Lớp học, Biên chế & Chủ nhiệm",
                 Href: "/nhan-su/lop-va-chu-nhiem",
                 Icon: "groups",
                 GroupName: "NHÂN SỰ & TỔ CHỨC HỌC VIÊN",
@@ -103,7 +174,7 @@ public static class NavigationCatalog
                 AnyOfPermissions: [PermissionCatalog.Audit.ViewOwnHistory]),
 
             new(
-                Title: "Quản lý tài khoản & Phạm vi",
+                Title: "Quản lý tài khoản & Phân quyền",
                 Href: "/quan-tri/tai-khoan",
                 Icon: "manage_accounts",
                 GroupName: "QUẢN TRỊ & PHÂN QUYỀN",
@@ -125,7 +196,7 @@ public static class NavigationCatalog
                 AnyOfPermissions: [PermissionCatalog.Identity.ManageRolesAndPermissions]),
 
             new(
-                Title: "Trạng thái kỹ thuật & CSDL",
+                Title: "Giám sát trạng thái hệ thống",
                 Href: "/he-thong/trang-thai",
                 Icon: "monitor_heart",
                 GroupName: "QUẢN TRỊ KỸ THUẬT",

@@ -52,8 +52,15 @@ public static class PersonnelEnumLabels
 
     public static string ToVietnamese(this ClassType type) => type switch
     {
-        ClassType.Platoon => "Trung đội / Lớp quản lý (PLATOON)",
-        ClassType.Custom => "Lớp chuyên đề / Giảng dạy (CUSTOM)",
+        ClassType.Platoon => "Lớp quản lý / Trung đội",
+        ClassType.Custom => "Lớp chuyên đề / Học phần",
+        _ => type.ToString()
+    };
+
+    public static string ToShortVietnamese(this ClassType type) => type switch
+    {
+        ClassType.Platoon => "Trung đội",
+        ClassType.Custom => "Lớp chuyên đề",
         _ => type.ToString()
     };
 }
