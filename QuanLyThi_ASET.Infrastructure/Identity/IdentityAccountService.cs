@@ -10,6 +10,7 @@ using QuanLyThi_ASET.Domain.Identity;
 using QuanLyThi_ASET.Domain.Personnel;
 using QuanLyThi_ASET.Infrastructure.Persistence.Academic;
 using QuanLyThi_ASET.Infrastructure.Persistence.Audit;
+using QuanLyThi_ASET.Infrastructure.Persistence.Examination;
 using QuanLyThi_ASET.Infrastructure.Persistence.Identity;
 using QuanLyThi_ASET.Infrastructure.Persistence.Personnel;
 
@@ -20,6 +21,7 @@ public sealed class IdentityAccountService(
     AuditDbContext auditDb,
     PersonnelDbContext personnelDb,
     AcademicDbContext academicDb,
+    ExaminationDbContext examinationDb,
     IPasswordHasher<ApplicationUser> passwordHasher,
     ICurrentUserService currentUser,
     IDataScopeService dataScopeService,
@@ -907,12 +909,66 @@ public sealed class IdentityAccountService(
                 .ToList();
         }
 
+        List<ScopeTargetLookupDto> sessionRoomLookups = [];
+        if (canManageStaff || canAssignInvigilator)
+        {
+            var rawSessionRooms = await (
+                from sr in examinationDb.SessionRooms.AsNoTracking()
+                join ses in examinationDb.ExamSessions.AsNoTracking() on sr.ExamSessionId equals ses.Id
+                join se in examinationDb.SubjectExams.AsNoTracking() on sr.SubjectExamId equals se.Id
+                join ex in examinationDb.Exams.AsNoTracking() on sr.ExamId equals ex.Id
+                where !ex.IsCancelled
+                orderby ses.SessionDate descending, ses.StartTime, sr.SnapshotRoomCode
+                select new
+                {
+                    sr.Id,
+                    sr.SnapshotRoomCode,
+                    sr.SnapshotRoomName,
+                    ex.Code,
+                    se.SubjectId,
+                    se.ClassId,
+                    ses.SessionDate,
+                    ses.StartTime,
+                    ses.EndTime
+                })
+                .Take(200)
+                .ToListAsync(cancellationToken);
+
+            if (rawSessionRooms.Count > 0)
+            {
+                var srSubIds = rawSessionRooms.Select(x => x.SubjectId).Distinct().ToList();
+                var srClsIds = rawSessionRooms.Select(x => x.ClassId).Distinct().ToList();
+
+                var srSubjects = await academicDb.Subjects.AsNoTracking().IgnoreQueryFilters().Where(s => srSubIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, cancellationToken);
+                var srClasses = await personnelDb.Classes.AsNoTracking().IgnoreQueryFilters().Where(c => srClsIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
+                sessionRoomLookups = rawSessionRooms.Select(x =>
+                {
+                    var subCode = srSubjects.GetValueOrDefault(x.SubjectId, "MH");
+                    var clsCode = srClasses.GetValueOrDefault(x.ClassId, "LOP");
+                    var label = ExaminationService.BuildSessionRoomScopeDisplayLabel(
+                        x.SnapshotRoomCode,
+                        subCode,
+                        clsCode,
+                        x.SessionDate,
+                        x.StartTime,
+                        x.EndTime);
+                    return new ScopeTargetLookupDto(
+                        x.Id,
+                        x.SnapshotRoomCode,
+                        label,
+                        $"{x.Code} · {label}");
+                }).ToList();
+            }
+        }
+
         return new AccountManagementLookupsDto(
             UnlinkedStudents: unlinkedStudents,
             UnlinkedStaff: unlinkedStaff,
             Faculties: facultyLookups,
             Classes: classLookups,
-            CourseOfferings: offeringsLookups);
+            CourseOfferings: offeringsLookups,
+            SessionRooms: sessionRoomLookups);
     }
 
     public async Task<Guid> CreateAccountAsync(
@@ -1097,6 +1153,65 @@ public sealed class IdentityAccountService(
                             co.Id,
                             co.Code,
                             $"{co.Code} – {co.SubjectName}"));
+                    }
+                }
+            }
+
+            // Automatically sync any active Invigilator SessionRoom assignments already recorded on this Staff profile (DEC-ADR-022 #4)
+            if ((currentUser.HasPermission(PermissionCatalog.Identity.ManageStaffAccounts)
+                 || currentUser.HasPermission(PermissionCatalog.Identity.AssignInvigilatorRole))
+                && !distinctRoles.Contains(SystemRoles.SystemAdmin, StringComparer.OrdinalIgnoreCase))
+            {
+                var activeInvigRooms = await (
+                    from ia in examinationDb.InvigilatorAssignments.AsNoTracking()
+                    join sr in examinationDb.SessionRooms.AsNoTracking() on ia.SessionRoomId equals sr.Id
+                    join ses in examinationDb.ExamSessions.AsNoTracking() on sr.ExamSessionId equals ses.Id
+                    join se in examinationDb.SubjectExams.AsNoTracking() on sr.SubjectExamId equals se.Id
+                    join ex in examinationDb.Exams.AsNoTracking() on sr.ExamId equals ex.Id
+                    where ia.StaffId == linkedStaff.Id && ia.IsActive && !ex.IsCancelled
+                    select new
+                    {
+                        sr.Id,
+                        sr.SnapshotRoomCode,
+                        se.SubjectId,
+                        se.ClassId,
+                        ses.SessionDate,
+                        ses.StartTime,
+                        ses.EndTime
+                    })
+                    .ToListAsync(cancellationToken);
+
+                if (activeInvigRooms.Count > 0)
+                {
+                    if (!distinctRoles.Contains(SystemRoles.Invigilator, StringComparer.OrdinalIgnoreCase))
+                    {
+                        distinctRoles.Add(SystemRoles.Invigilator);
+                    }
+
+                    var invSubIds = activeInvigRooms.Select(x => x.SubjectId).Distinct().ToList();
+                    var invClsIds = activeInvigRooms.Select(x => x.ClassId).Distinct().ToList();
+                    var invSubjects = await academicDb.Subjects.AsNoTracking().IgnoreQueryFilters().Where(s => invSubIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, cancellationToken);
+                    var invClasses = await personnelDb.Classes.AsNoTracking().IgnoreQueryFilters().Where(c => invClsIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, cancellationToken);
+
+                    foreach (var rm in activeInvigRooms)
+                    {
+                        if (!effectiveScopes.Any(s => s.ScopeType == DataScopeType.SessionRoom && s.TargetEntityId == rm.Id)
+                            && !assignmentScopes.Any(s => s.ScopeType == DataScopeType.SessionRoom && s.TargetEntityId == rm.Id))
+                        {
+                            var displayLabel = ExaminationService.BuildSessionRoomScopeDisplayLabel(
+                                rm.SnapshotRoomCode,
+                                invSubjects.GetValueOrDefault(rm.SubjectId, "MH"),
+                                invClasses.GetValueOrDefault(rm.ClassId, "LOP"),
+                                rm.SessionDate,
+                                rm.StartTime,
+                                rm.EndTime);
+
+                            assignmentScopes.Add(new ScopeAssignmentSpec(
+                                DataScopeType.SessionRoom,
+                                rm.Id,
+                                rm.SnapshotRoomCode,
+                                displayLabel));
+                        }
                     }
                 }
             }

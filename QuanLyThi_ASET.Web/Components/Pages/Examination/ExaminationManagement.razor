@@ -1,0 +1,2503 @@
+@page "/ky-thi/lich-thi-va-phan-phong"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using QuanLyThi_ASET.Application.Features.Academic
+@using QuanLyThi_ASET.Application.Features.Examination
+@using QuanLyThi_ASET.Application.Features.Identity
+@using QuanLyThi_ASET.Application.Features.Personnel
+@inject IAppDispatcher Dispatcher
+@inject NavigationManager Navigation
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Lịch thi &amp; Phân phòng thi – QuanLyThi_ASET</PageTitle>
+
+@if (_overview?.IsStudentSelfView == true)
+{
+    <!-- =========================================================================
+         CHẾ ĐỘ TRA CỨU LỊCH THI, PHÒNG THI & SBD CÁ NHÂN DÀNH CHO HỌC VIÊN
+         ========================================================================= -->
+    <div class="aset-page-header">
+        <div>
+            <h1 class="aset-page-title">Tra cứu Lịch thi, Phòng thi &amp; Số báo danh Cá nhân</h1>
+            <p class="aset-page-subtitle">
+                Hiển thị lịch thi chính thức, phòng thi được phân bổ và số báo danh (SBD) của cá nhân học viên sau khi Phòng Quản lý đào tạo công bố lịch thi
+            </p>
+        </div>
+    </div>
+
+    <ErrorBanner Error="@_error" />
+
+    <div class="aset-kpi-grid" style="margin-bottom: 16px;">
+        <div class="aset-card" style="border-left: 4px solid var(--aset-navy-700);">
+            <div class="aset-kpi-label">Kỳ thi đã công bố có tên bạn</div>
+            <div class="aset-kpi-value">@_overview.PublishedOrInProgressExamsCount kỳ thi</div>
+            <div class="aset-kpi-note">Chỉ hiển thị kỳ thi đã công bố chính thức</div>
+        </div>
+        <div class="aset-card" style="border-left: 4px solid #2B8A3E;">
+            <div class="aset-kpi-label">Môn thi đủ điều kiện dự thi</div>
+            <div class="aset-kpi-value" style="color: #2B8A3E;">@_overview.TotalActiveCandidatesCount môn thi</div>
+            <div class="aset-kpi-note">Đã cấp Số báo danh &amp; phân phòng thi</div>
+        </div>
+        <div class="aset-card" style="border-left: 4px solid #C92A2A;">
+            <div class="aset-kpi-label">Môn thi bị rút khỏi danh sách</div>
+            <div class="aset-kpi-value" style="color: #C92A2A;">@_overview.TotalRemovedIneligibleCandidatesCount môn thi</div>
+            <div class="aset-kpi-note">Do thay đổi trạng thái học tập / mất tư cách dự thi</div>
+        </div>
+    </div>
+
+    <div class="aset-card" style="margin-bottom: 16px; background: #F8FAFC; border-left: 4px solid #1971C2; font-size: 13px; color: #334155;">
+        <strong>Lưu ý khi đi thi:</strong>
+        Học viên có mặt tại phòng thi trước giờ bắt đầu ca thi ít nhất <strong>15 phút</strong>, mang theo thẻ học viên và đối chiếu đúng
+        <strong>Phòng thi</strong> cùng <strong>Số báo danh (SBD 3 chữ số, ví dụ: 001, 002...)</strong> hiển thị dưới đây.
+    </div>
+
+    <div class="aset-card">
+        @if (_semesterOptions.Count > 0)
+        {
+            <div style="max-width: 340px; margin-bottom: 14px;">
+                <label class="aset-form-label">Lọc theo Học kỳ</label>
+                <RadzenDropDown @bind-Value="_semesterFilter"
+                                Data="@_semesterOptions"
+                                TextProperty="Label"
+                                ValueProperty="Value"
+                                AllowClear="true"
+                                Placeholder="Tất cả học kỳ"
+                                Change="@(_ => OnFilterChangedAsync())"
+                                Style="width: 100%;" />
+            </div>
+        }
+
+        <RadzenDataGrid Data="@_studentSelfSchedules"
+                        TItem="StudentSelfExamScheduleItemDto"
+                        IsLoading="@_isLoading"
+                        AllowSorting="true"
+                        EmptyText="Hiện chưa có lịch thi chính thức nào của bạn được công bố trong học kỳ đang chọn.">
+            <Columns>
+                <RadzenDataGridColumn TItem="StudentSelfExamScheduleItemDto" Title="Kỳ thi &amp; Học kỳ" Width="210px">
+                    <Template Context="item">
+                        <div style="font-weight: 600; color: var(--aset-navy-900);">@item.ExamName</div>
+                        <div style="font-size: 12px; color: #64748B;">@item.ExamType.ToVietnamese() • @item.SemesterCode</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfExamScheduleItemDto" Title="Môn thi / Lớp học phần" MinWidth="230px">
+                    <Template Context="item">
+                        <div style="font-weight: 600;">@item.SubjectCode – @item.SubjectName</div>
+                        <div style="font-size: 12px; color: #475569;">Lớp HP: @item.CourseOfferingCode</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfExamScheduleItemDto" Title="Hình thức &amp; Thời lượng" Width="175px">
+                    <Template Context="item">
+                        <div>@item.ExamFormat.ToVietnamese()</div>
+                        <div style="font-size: 12px; color: #64748B;">@item.DurationMinutes phút</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfExamScheduleItemDto" Title="Ngày &amp; Giờ thi" Width="165px">
+                    <Template Context="item">
+                        @if (item.SessionDate.HasValue && item.StartTime.HasValue && item.EndTime.HasValue)
+                        {
+                            <div style="font-weight: 700; color: var(--aset-navy-900);">@item.SessionDate.Value.ToString("dd/MM/yyyy")</div>
+                            <div style="font-size: 12.5px; color: #1971C2;">
+                                @item.StartTime.Value.ToString("HH:mm") – @item.EndTime.Value.ToString("HH:mm")
+                            </div>
+                        }
+                        else
+                        {
+                            <span style="color: #94A3B8;">Chưa xếp ca</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfExamScheduleItemDto" Title="Phòng thi &amp; Vị trí" Width="190px">
+                    <Template Context="item">
+                        <div style="font-weight: 600;">@item.RoomDisplay</div>
+                        @if (!string.IsNullOrWhiteSpace(item.BuildingOrLocation))
+                        {
+                            <div style="font-size: 12px; color: #64748B;">@item.BuildingOrLocation</div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfExamScheduleItemDto" Title="Số báo danh" Width="125px" TextAlign="TextAlign.Center">
+                    <Template Context="item">
+                        <span style="display: inline-block; padding: 4px 12px; border-radius: 6px; background: #EFF6FF; border: 1px solid #BFDBFE; font-weight: 800; font-size: 15px; color: #1D4ED8; letter-spacing: 0.5px;">
+                            @item.CandidateNumberSbd
+                        </span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StudentSelfExamScheduleItemDto" Title="Tình trạng dự thi" MinWidth="200px">
+                    <Template Context="item">
+                        @if (item.EligibilityStatus == ExamCandidateStatus.EligibleActive)
+                        {
+                            <span class="aset-badge aset-badge-success">Đủ điều kiện dự thi</span>
+                        }
+                        else
+                        {
+                            <span class="aset-badge aset-badge-danger">Đã rút khỏi DS dự thi</span>
+                            @if (!string.IsNullOrWhiteSpace(item.RemovalReason))
+                            {
+                                <div style="font-size: 12px; color: #C92A2A; margin-top: 4px;">@item.RemovalReason</div>
+                            }
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+else
+{
+    <!-- =========================================================================
+         CHẾ ĐỘ ĐIỀU PHỐI LỊCH THI, PHÂN PHÒNG, SBD & TRA CỨU NHIỆM VỤ COI THI
+         ========================================================================= -->
+    <div class="aset-page-header">
+        <div>
+            <h1 class="aset-page-title">Tổ chức Kỳ thi, Lịch thi, Phân phòng &amp; Số báo danh</h1>
+            <p class="aset-page-subtitle">
+                Phòng QLĐT tiếp nhận biên bản tư cách dự thi đã được Chủ nhiệm lớp phê duyệt chốt, cấp Số báo danh (001, 002...), xếp ca thi kiểm tra xung đột 4 chiều, phân phòng tuần tự không ghép chung nhiều lớp và phân công 2 cán bộ coi thi / phòng
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            @if (_canViewEligibility)
+            {
+                <RadzenButton Text="Xem Biên bản Tư cách dự thi"
+                              Icon="assignment_turned_in"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click="@(() => Navigation.NavigateTo("/hoc-thuat/xet-tu-cach-du-thi"))" />
+            }
+            @if (_canViewSchedule)
+            {
+                <RadzenButton Text="Xem Thời khóa biểu giảng dạy"
+                              Icon="calendar_month"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click="@(() => Navigation.NavigateTo("/hoc-thuat/thoi-khoa-bieu"))" />
+            }
+        </div>
+    </div>
+
+    <ErrorBanner Error="@_error" />
+
+    @if (!string.IsNullOrWhiteSpace(_successMessage))
+    {
+        <div style="background-color: var(--aset-success-bg); color: var(--aset-success-text); border: 1px solid #B7E4C7; border-radius: 6px; padding: 11px 14px; margin-bottom: 16px; font-size: 13.5px;">
+            @_successMessage
+        </div>
+    }
+
+    <!-- 1. Thẻ chỉ số tổng quan (KPI) -->
+    @if (_overview is not null)
+    {
+        <div class="aset-kpi-grid" style="margin-bottom: 16px;">
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid var(--aset-navy-700);"
+                 @onclick="@(() => QuickFilterByStatusAsync(null))">
+                <div class="aset-kpi-label">Tổng số kỳ thi</div>
+                <div class="aset-kpi-value">@_overview.TotalExamsCount kỳ thi</div>
+                <div class="aset-kpi-note">Đã xếp ca: @_overview.TotalScheduledSubjectExamsCount môn thi</div>
+            </div>
+
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid #E67700;"
+                 @onclick="@(() => QuickFilterByStatusAsync(ExamStatus.Draft))">
+                <div class="aset-kpi-label">Bản nháp đang lập lịch</div>
+                <div class="aset-kpi-value" style="color: #E67700;">@_overview.DraftExamsCount kỳ thi</div>
+                <div class="aset-kpi-note">Đang phân phòng &amp; gán cán bộ coi thi</div>
+            </div>
+
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid #2B8A3E;"
+                 @onclick="@(() => QuickFilterByStatusAsync(ExamStatus.Published))">
+                <div class="aset-kpi-label">Đã công bố / Đang tổ chức thi</div>
+                <div class="aset-kpi-value" style="color: #2B8A3E;">@_overview.PublishedOrInProgressExamsCount kỳ thi</div>
+                <div class="aset-kpi-note">Hiển thị chính thức tới Học viên &amp; CB coi thi</div>
+            </div>
+
+            <div class="aset-card" style="border-left: 4px solid #1971C2;">
+                <div class="aset-kpi-label">Thí sinh dự thi hợp lệ</div>
+                <div class="aset-kpi-value" style="color: #1971C2;">@_overview.TotalActiveCandidatesCount lượt thí sinh</div>
+                <div class="aset-kpi-note">Đã rút tại chỗ do mất ĐK: @_overview.TotalRemovedIneligibleCandidatesCount lượt</div>
+            </div>
+
+            <div class="aset-card" style="cursor: pointer; border-left: 4px solid #0B7285;"
+                 @onclick="@(() => SwitchMainTabAsync(3))">
+                <div class="aset-kpi-label">Phòng thi cố định đang mở</div>
+                <div class="aset-kpi-value" style="color: #0B7285;">@_overview.TotalActiveRoomsCount phòng thi</div>
+                <div class="aset-kpi-note">Bấm để quản lý danh mục phòng thi</div>
+            </div>
+        </div>
+    }
+
+    <!-- 2. Thanh chuyển đổi 3 phân mục chức năng -->
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+        <RadzenButton Text="1. Danh sách Kỳ thi &amp; Phân phòng"
+                      Icon="event_note"
+                      ButtonStyle="@(_activeTab == 1 ? ButtonStyle.Primary : ButtonStyle.Light)"
+                      Click="@(() => SwitchMainTabAsync(1))" />
+
+        <RadzenButton Text="@($"2. Lịch coi thi & Vấn đáp của tôi ({_myDuties.Count})")"
+                      Icon="badge"
+                      ButtonStyle="@(_activeTab == 2 ? ButtonStyle.Primary : ButtonStyle.Light)"
+                      Click="@(() => SwitchMainTabAsync(2))" />
+
+        <RadzenButton Text="@($"3. Danh mục Phòng thi cố định ({_examRooms.Count})")"
+                      Icon="meeting_room"
+                      ButtonStyle="@(_activeTab == 3 ? ButtonStyle.Primary : ButtonStyle.Light)"
+                      Click="@(() => SwitchMainTabAsync(3))" />
+    </div>
+
+    @if (_activeTab == 1)
+    {
+        <!-- =========================================================================
+             TAB 1: DANH SÁCH KỲ THI & KHÔNG GIAN ĐIỀU PHỐI CA THI / PHÂN PHÒNG / SBD
+             ========================================================================= -->
+        @if (_canManageExams)
+        {
+            <div class="aset-card" style="margin-bottom: 16px; border-left: 4px solid var(--aset-navy-700); background: #F8FAFC;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <div>
+                        <strong style="color: var(--aset-navy-900); font-size: 14.5px;">
+                            Khởi tạo Kỳ thi mới (Dành cho Phòng Quản lý đào tạo)
+                        </strong>
+                        <div style="font-size: 12.5px; color: #475569;">
+                            Tạo đợt thi kết thúc học phần, thi lại, thi cải thiện điểm hoặc thi bổ sung để tiếp nhận danh sách thí sinh đã duyệt tư cách dự thi
+                        </div>
+                    </div>
+                    <RadzenButton Text="@(_showCreateExamForm ? "Thu gọn biểu mẫu" : "Tạo Kỳ thi mới")"
+                                  Icon="@(_showCreateExamForm ? "expand_less" : "add_circle")"
+                                  ButtonStyle="@(_showCreateExamForm ? ButtonStyle.Light : ButtonStyle.Primary)"
+                                  Click="@ToggleCreateExamForm" />
+                </div>
+
+                @if (_showCreateExamForm)
+                {
+                    <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+                            <div>
+                                <label class="aset-form-label">Mã kỳ thi *</label>
+                                <RadzenTextBox @bind-Value="_newExamCode"
+                                               Placeholder="VD: KT-HK1-2026-D1"
+                                               Style="width: 100%;" />
+                            </div>
+                            <div style="grid-column: span 2;">
+                                <label class="aset-form-label">Tên kỳ thi *</label>
+                                <RadzenTextBox @bind-Value="_newExamName"
+                                               Placeholder="VD: Kỳ thi kết thúc học phần Học kỳ 1 năm học 2026–2027 (Đợt 1)"
+                                               Style="width: 100%;" />
+                            </div>
+                            <div>
+                                <label class="aset-form-label">Học kỳ tổ chức *</label>
+                                <RadzenDropDown @bind-Value="_newExamSemesterId"
+                                                Data="@_semesterOptions"
+                                                TextProperty="Label"
+                                                ValueProperty="Value"
+                                                Placeholder="-- Chọn học kỳ --"
+                                                Style="width: 100%;" />
+                            </div>
+                            <div>
+                                <label class="aset-form-label">Loại kỳ thi *</label>
+                                <RadzenDropDown @bind-Value="_newExamType"
+                                                Data="@_examTypeRequiredOptions"
+                                                TextProperty="Label"
+                                                ValueProperty="Value"
+                                                Style="width: 100%;" />
+                            </div>
+                            <div>
+                                <label class="aset-form-label">Từ ngày *</label>
+                                <RadzenDatePicker @bind-Value="_newExamStartDate"
+                                                  DateFormat="dd/MM/yyyy"
+                                                  Style="width: 100%;" />
+                            </div>
+                            <div>
+                                <label class="aset-form-label">Đến ngày *</label>
+                                <RadzenDatePicker @bind-Value="_newExamEndDate"
+                                                  DateFormat="dd/MM/yyyy"
+                                                  Style="width: 100%;" />
+                            </div>
+                            <div style="grid-column: 1 / -1;">
+                                <label class="aset-form-label">Ghi chú / Căn cứ kế hoạch thi</label>
+                                <RadzenTextBox @bind-Value="_newExamDescription"
+                                               Placeholder="VD: Theo Kế hoạch tổ chức thi số 125/KH-ĐT ngày 20/12/2026 của Học viện"
+                                               Style="width: 100%;" />
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px;">
+                            <RadzenButton Text="Hủy bỏ"
+                                          ButtonStyle="ButtonStyle.Light"
+                                          Click="@(() => _showCreateExamForm = false)" />
+                            <RadzenButton Text="Lưu &amp; Mở điều phối kỳ thi"
+                                          Icon="save"
+                                          ButtonStyle="ButtonStyle.Primary"
+                                          Disabled="@_isBusy"
+                                          Click="@CreateExamAsync" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Bộ lọc & Bảng danh sách kỳ thi -->
+        <div class="aset-card" style="margin-bottom: 18px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; align-items: end;">
+                @if (_semesterOptions.Count > 0)
+                {
+                    <div>
+                        <label class="aset-form-label">Học kỳ</label>
+                        <RadzenDropDown @bind-Value="_semesterFilter"
+                                        Data="@_semesterOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
+                                        AllowClear="true"
+                                        Placeholder="Tất cả học kỳ"
+                                        Change="@(_ => OnFilterChangedAsync())"
+                                        Style="width: 100%;" />
+                    </div>
+                }
+
+                @if (_facultyOptions.Count > 0)
+                {
+                    <div>
+                        <label class="aset-form-label">Khoa chuyên môn</label>
+                        <RadzenDropDown @bind-Value="_facultyFilter"
+                                        Data="@_facultyOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
+                                        AllowClear="true"
+                                        Placeholder="Tất cả các khoa"
+                                        Change="@(_ => OnFilterChangedAsync())"
+                                        Style="width: 100%;" />
+                    </div>
+                }
+
+                <div>
+                    <label class="aset-form-label">Loại kỳ thi</label>
+                    <RadzenDropDown @bind-Value="_examTypeFilter"
+                                    Data="@_examTypeFilterOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    AllowClear="true"
+                                    Placeholder="Tất cả loại kỳ thi"
+                                    Change="@(_ => OnFilterChangedAsync())"
+                                    Style="width: 100%;" />
+                </div>
+
+                <div>
+                    <label class="aset-form-label">Trạng thái kỳ thi</label>
+                    <RadzenDropDown @bind-Value="_statusFilter"
+                                    Data="@_examStatusFilterOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Value"
+                                    AllowClear="true"
+                                    Placeholder="Tất cả trạng thái"
+                                    Change="@(_ => OnFilterChangedAsync())"
+                                    Style="width: 100%;" />
+                </div>
+
+                <div>
+                    <label class="aset-form-label">Tìm kiếm</label>
+                    <div style="display: flex; gap: 6px;">
+                        <RadzenTextBox @bind-Value="_searchTerm"
+                                       Placeholder="Mã hoặc tên kỳ thi..."
+                                       Style="width: 100%;" />
+                        <RadzenButton Icon="search"
+                                      ButtonStyle="ButtonStyle.Secondary"
+                                      Click="@OnFilterChangedAsync" />
+                    </div>
+                </div>
+            </div>
+
+            <RadzenDataGrid Data="@_exams"
+                            Count="@_totalExams"
+                            TItem="ExamListItemDto"
+                            IsLoading="@_isLoading"
+                            AllowPaging="true"
+                            PageSize="@_pageSize"
+                            LoadData="@LoadExamsGridAsync"
+                            EmptyText="Chưa có kỳ thi nào phù hợp với điều kiện lọc hiện tại.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ExamListItemDto" Title="Mã &amp; Tên kỳ thi" MinWidth="250px">
+                        <Template Context="ex">
+                            <div style="font-weight: 700; color: var(--aset-navy-900);">@ex.Code – @ex.Name</div>
+                            <div style="font-size: 12px; color: #64748B;">
+                                @ex.SemesterCode (@ex.AcademicYearCode) • @ex.ExamType.ToVietnamese()
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamListItemDto" Title="Thời gian tổ chức" Width="175px">
+                        <Template Context="ex">
+                            <div style="font-weight: 600;">@ex.StartDate.ToString("dd/MM/yyyy") &rarr; @ex.EndDate.ToString("dd/MM/yyyy")</div>
+                            @if (ex.PublishedAt.HasValue)
+                            {
+                                <div style="font-size: 11.5px; color: #2B8A3E;">
+                                    Công bố: @ex.PublishedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamListItemDto" Title="Quy mô ca &amp; phòng" Width="175px">
+                        <Template Context="ex">
+                            <div><strong>@ex.ScheduledSessionsCount</strong> / @ex.SubjectExamsCount môn đã xếp ca</div>
+                            <div style="font-size: 12px; color: #475569;">@ex.AllocatedRoomsCount phòng thi phân bổ</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamListItemDto" Title="Thí sinh" Width="155px">
+                        <Template Context="ex">
+                            <div style="font-weight: 600; color: #1971C2;">@ex.ActiveCandidatesCount đủ điều kiện</div>
+                            @if (ex.RemovedCandidatesCount > 0)
+                            {
+                                <div style="font-size: 11.5px; color: #C92A2A;">Đã rút: @ex.RemovedCandidatesCount</div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamListItemDto" Title="Trạng thái" Width="175px">
+                        <Template Context="ex">
+                            @if (ex.IsCancelled)
+                            {
+                                <span class="aset-badge aset-badge-danger">Đã hủy kỳ thi</span>
+                            }
+                            else
+                            {
+                                <span class="aset-badge @GetExamStatusBadgeClass(ex.Status)">@ex.Status.ToVietnamese()</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamListItemDto" Title="Thao tác" Width="265px" TextAlign="TextAlign.Right">
+                        <Template Context="ex">
+                            <div style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+                                <RadzenButton Text="@(ex.CanCurrentUserManage ? "Điều phối" : "Xem lịch")"
+                                              Icon="@(ex.CanCurrentUserManage ? "tune" : "visibility")"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="@(_selectedExam?.Id == ex.Id ? ButtonStyle.Success : ButtonStyle.Primary)"
+                                              Click="@(() => OpenExamDetailAsync(ex.Id))" />
+                                <RadzenButton Text="Excel"
+                                              Icon="table_view"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportExamFileAsync(ex.Id, null, null, ExamExportFormat.ExcelXlsx))" />
+                                <RadzenButton Text="PDF"
+                                              Icon="picture_as_pdf"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportExamFileAsync(ex.Id, null, null, ExamExportFormat.Pdf))" />
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+    }
+    else if (_activeTab == 2)
+    {
+        <!-- =========================================================================
+             TAB 2: LỊCH COI THI & DỰ THI VẤN ĐÁP ĐƯỢC PHÂN CÔNG CỦA TÔI
+             ========================================================================= -->
+        <div class="aset-card" style="margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+                <div>
+                    <h2 style="margin: 0; font-size: 16px; color: var(--aset-navy-900);">
+                        Lịch Coi thi &amp; Giảng viên Dự thi Vấn đáp Được phân công của Tôi
+                    </h2>
+                    <div style="font-size: 12.5px; color: #475569;">
+                        Chỉ hiển thị các phòng thi thuộc các kỳ thi đã được Phòng Quản lý đào tạo công bố chính thức
+                    </div>
+                </div>
+
+                @if (_semesterOptions.Count > 0)
+                {
+                    <div style="min-width: 260px;">
+                        <RadzenDropDown @bind-Value="_semesterFilter"
+                                        Data="@_semesterOptions"
+                                        TextProperty="Label"
+                                        ValueProperty="Value"
+                                        AllowClear="true"
+                                        Placeholder="Tất cả học kỳ"
+                                        Change="@(_ => OnFilterChangedAsync())"
+                                        Style="width: 100%;" />
+                    </div>
+                }
+            </div>
+
+            <RadzenDataGrid Data="@_myDuties"
+                            TItem="StaffAssignedExamDutyItemDto"
+                            IsLoading="@_isLoading"
+                            AllowSorting="true"
+                            EmptyText="Hiện đồng chí chưa có lịch phân công coi thi hoặc dự thi vấn đáp ở kỳ thi đã công bố nào trong học kỳ đang chọn.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="StaffAssignedExamDutyItemDto" Title="Ngày &amp; Ca thi" Width="165px">
+                        <Template Context="d">
+                            <div style="font-weight: 700; color: var(--aset-navy-900);">@d.SessionDate.ToString("dd/MM/yyyy")</div>
+                            <div style="font-size: 12.5px; color: #1971C2;">
+                                @d.StartTime.ToString("HH:mm") – @d.EndTime.ToString("HH:mm")
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StaffAssignedExamDutyItemDto" Title="Phòng thi &amp; Vị trí" Width="195px">
+                        <Template Context="d">
+                            <div style="font-weight: 700; color: #0B7285;">@d.RoomCode – @d.RoomName</div>
+                            <div style="font-size: 12px; color: #64748B;">@d.BuildingOrLocation</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StaffAssignedExamDutyItemDto" Title="Môn thi &amp; Lớp dự thi" MinWidth="230px">
+                        <Template Context="d">
+                            <div style="font-weight: 600;">@d.SubjectCode – @d.SubjectName</div>
+                            <div style="font-size: 12px; color: #475569;">
+                                Lớp: <strong>@d.ClassCode</strong> • @d.ExamFormat.ToVietnamese() • Kỳ thi: @d.ExamCode
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StaffAssignedExamDutyItemDto" Title="Sĩ số phòng" Width="115px" TextAlign="TextAlign.Center">
+                        <Template Context="d">
+                            <strong>@d.AssignedCandidateCount thí sinh</strong>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StaffAssignedExamDutyItemDto" Title="Nhiệm vụ phân công" Width="195px">
+                        <Template Context="d">
+                            <span class="aset-badge aset-badge-info">@d.DutyRoleLabel</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StaffAssignedExamDutyItemDto" Title="Danh sách phòng &amp; SBD" Width="250px" TextAlign="TextAlign.Right">
+                        <Template Context="d">
+                            <div style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+                                <RadzenButton Text="Xem DS phòng"
+                                              Icon="groups"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Primary"
+                                              Click="@(() => OpenAssignedRoomFromDutyAsync(d))" />
+                                <RadzenButton Text="Excel"
+                                              Icon="table_view"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportExamFileAsync(d.ExamId, d.SubjectExamId, d.SessionRoomId, ExamExportFormat.ExcelXlsx))" />
+                                <RadzenButton Text="PDF"
+                                              Icon="picture_as_pdf"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportExamFileAsync(d.ExamId, d.SubjectExamId, d.SessionRoomId, ExamExportFormat.Pdf))" />
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+    }
+    else if (_activeTab == 3)
+    {
+        <!-- =========================================================================
+             TAB 3: QUẢN LÝ DANH MỤC PHÒNG THI CỐ ĐỊNH
+             ========================================================================= -->
+        @if (_canManageExams)
+        {
+            <div class="aset-card" style="margin-bottom: 16px; border-left: 4px solid #0B7285; background: #F8FAFC;">
+                <h3 style="margin: 0 0 10px 0; font-size: 15px; color: var(--aset-navy-900);">
+                    @(_editingRoomId.HasValue ? $"Cập nhật Phòng thi cố định ({_roomFormCode})" : "Thêm Phòng thi cố định mới")
+                </h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; align-items: end;">
+                    <div>
+                        <label class="aset-form-label">Mã phòng thi *</label>
+                        <RadzenTextBox @bind-Value="_roomFormCode"
+                                       Disabled="@_editingRoomId.HasValue"
+                                       Placeholder="VD: P.101"
+                                       Style="width: 100%;" />
+                    </div>
+                    <div>
+                        <label class="aset-form-label">Tên phòng thi *</label>
+                        <RadzenTextBox @bind-Value="_roomFormName"
+                                       Placeholder="VD: Phòng thi lý thuyết 101"
+                                       Style="width: 100%;" />
+                    </div>
+                    <div>
+                        <label class="aset-form-label">Vị trí / Tòa nhà *</label>
+                        <RadzenTextBox @bind-Value="_roomFormLocation"
+                                       Placeholder="VD: Tầng 1 – Giảng đường H1"
+                                       Style="width: 100%;" />
+                    </div>
+                    <div>
+                        <label class="aset-form-label">Sức chứa tối đa (thí sinh) *</label>
+                        <RadzenNumeric TValue="int"
+                                       @bind-Value="_roomFormCapacity"
+                                       Min="1"
+                                       Max="1000"
+                                       Style="width: 100%;" />
+                    </div>
+                    @if (_editingRoomId.HasValue)
+                    {
+                        <div>
+                            <label class="aset-form-label">Trạng thái sử dụng</label>
+                            <RadzenDropDown @bind-Value="_roomFormIsActive"
+                                            Data="@_roomActiveOptions"
+                                            TextProperty="Label"
+                                            ValueProperty="Value"
+                                            Style="width: 100%;" />
+                        </div>
+                    }
+                    <div>
+                        <label class="aset-form-label">Ghi chú trang thiết bị</label>
+                        <RadzenTextBox @bind-Value="_roomFormNotes"
+                                       Placeholder="VD: Có camera giám sát, 30 bàn đơn"
+                                       Style="width: 100%;" />
+                    </div>
+                </div>
+                <div style="margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px;">
+                    @if (_editingRoomId.HasValue)
+                    {
+                        <RadzenButton Text="Hủy chỉnh sửa"
+                                      ButtonStyle="ButtonStyle.Light"
+                                      Click="@ResetRoomForm" />
+                    }
+                    <RadzenButton Text="@(_editingRoomId.HasValue ? "Lưu cập nhật phòng thi" : "Thêm phòng thi")"
+                                  Icon="save"
+                                  ButtonStyle="ButtonStyle.Primary"
+                                  Disabled="@_isBusy"
+                                  Click="@SaveExamRoomAsync" />
+                </div>
+            </div>
+        }
+
+        <div class="aset-card" style="margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+                <h2 style="margin: 0; font-size: 16px; color: var(--aset-navy-900);">Danh mục Phòng thi Cố định Toàn Học viện</h2>
+                <div style="display: flex; gap: 6px; min-width: 280px;">
+                    <RadzenTextBox @bind-Value="_roomSearchTerm"
+                                   Placeholder="Tìm mã phòng, tên phòng, tòa nhà..."
+                                   Style="width: 100%;" />
+                    <RadzenButton Icon="search"
+                                  ButtonStyle="ButtonStyle.Secondary"
+                                  Click="@LoadExamRoomsAsync" />
+                </div>
+            </div>
+
+            <RadzenDataGrid Data="@_examRooms"
+                            TItem="ExamRoomItemDto"
+                            AllowPaging="true"
+                            PageSize="12"
+                            EmptyText="Chưa có phòng thi cố định nào trong danh mục.">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ExamRoomItemDto" Property="Code" Title="Mã phòng" Width="120px" />
+                    <RadzenDataGridColumn TItem="ExamRoomItemDto" Property="Name" Title="Tên phòng thi" MinWidth="200px" />
+                    <RadzenDataGridColumn TItem="ExamRoomItemDto" Property="BuildingOrLocation" Title="Vị trí / Tòa nhà" MinWidth="200px" />
+                    <RadzenDataGridColumn TItem="ExamRoomItemDto" Title="Sức chứa tối đa" Width="145px" TextAlign="TextAlign.Center">
+                        <Template Context="r">
+                            <strong>@r.Capacity chỗ</strong>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamRoomItemDto" Title="Số ca đang xếp" Width="135px" TextAlign="TextAlign.Center">
+                        <Template Context="r">
+                            <span>@r.ActiveSessionAllocationsCount ca thi</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamRoomItemDto" Title="Trạng thái" Width="140px">
+                        <Template Context="r">
+                            @if (r.IsActive)
+                            {
+                                <span class="aset-badge aset-badge-success">Đang mở sử dụng</span>
+                            }
+                            else
+                            {
+                                <span class="aset-badge aset-badge-neutral">Tạm ngưng sử dụng</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ExamRoomItemDto" Property="Notes" Title="Ghi chú" MinWidth="180px" />
+                    @if (_canManageExams)
+                    {
+                        <RadzenDataGridColumn TItem="ExamRoomItemDto" Title="Thao tác" Width="115px" TextAlign="TextAlign.Right">
+                            <Template Context="r">
+                                <RadzenButton Text="Sửa"
+                                              Icon="edit"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Click="@(() => BeginEditExamRoom(r))" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                    }
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+    }
+
+    <!-- =========================================================================
+         4. KHÔNG GIAN CHI TIẾT ĐIỀU PHỐI KỲ THI, CA THI, PHÂN PHÒNG & DANH SÁCH SBD
+         ========================================================================= -->
+    @if (_selectedExam is not null)
+    {
+        var exam = _selectedExam;
+        <div class="aset-card" style="border-top: 4px solid var(--aset-navy-700); margin-top: 10px;">
+            <!-- 4A. Tiêu đề & Thanh công cụ Kỳ thi -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid #E2E8F0;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                        <span class="aset-badge @(exam.IsCancelled ? "aset-badge-danger" : GetExamStatusBadgeClass(exam.Status))">
+                            @(exam.IsCancelled ? "Đã hủy kỳ thi" : exam.Status.ToVietnamese())
+                        </span>
+                        <span class="aset-badge aset-badge-info">@exam.ExamType.ToVietnamese()</span>
+                        <span style="font-size: 12.5px; color: #475569;">
+                            Học kỳ: <strong>@exam.SemesterCode – @exam.SemesterName</strong> (@exam.AcademicYearCode)
+                        </span>
+                    </div>
+                    <h2 style="margin: 0; font-size: 18px; color: var(--aset-navy-900);">
+                        @exam.Code – @exam.Name
+                    </h2>
+                    <div style="font-size: 13px; color: #475569; margin-top: 4px;">
+                        Khung thời gian tổ chức: <strong>@exam.StartDate.ToString("dd/MM/yyyy") &rarr; @exam.EndDate.ToString("dd/MM/yyyy")</strong>
+                        @if (exam.PublishedAt.HasValue)
+                        {
+                            <span> • Đã công bố lúc <strong>@exam.PublishedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong> bởi <strong>@(exam.PublishedByFullName ?? "Phòng QLĐT")</strong></span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(exam.Description))
+                    {
+                        <div style="font-size: 12.5px; color: #64748B; margin-top: 3px;">Căn cứ / Ghi chú: @exam.Description</div>
+                    }
+                    @if (exam.IsCancelled && !string.IsNullOrWhiteSpace(exam.CancellationReason))
+                    {
+                        <div style="font-size: 13px; color: #C92A2A; margin-top: 6px; font-weight: 600;">
+                            Lý do hủy kỳ thi: @exam.CancellationReason
+                        </div>
+                    }
+                </div>
+
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                    @if (exam.CanCurrentUserManage && !exam.IsCancelled && exam.Status != ExamStatus.Completed && exam.Status != ExamStatus.Locked)
+                    {
+                        <RadzenButton Text="Sửa thông tin kỳ thi"
+                                      Icon="edit"
+                                      Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Light"
+                                      Click="@BeginEditExamHeader" />
+
+                        <RadzenButton Text="Đối soát lại ĐK dự thi"
+                                      Icon="sync"
+                                      Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Secondary"
+                                      Disabled="@_isBusy"
+                                      Click="@(() => ReconcileExamEligibilityAsync(exam.Id))" />
+
+                        @if (exam.Status == ExamStatus.Draft)
+                        {
+                            <RadzenButton Text="Công bố chính thức lịch thi"
+                                          Icon="campaign"
+                                          Size="ButtonSize.Small"
+                                          ButtonStyle="ButtonStyle.Success"
+                                          Disabled="@(_isBusy || !exam.CanCurrentUserPublish)"
+                                          Click="@(() => PublishExamAsync(exam.Id))" />
+                        }
+                        else if (exam.Status == ExamStatus.Published)
+                        {
+                            <RadzenButton Text="Chuyển sang Đang tổ chức thi"
+                                          Icon="play_circle"
+                                          Size="ButtonSize.Small"
+                                          ButtonStyle="ButtonStyle.Info"
+                                          Disabled="@_isBusy"
+                                          Click="@(() => StartExamInProgressAsync(exam.Id))" />
+                        }
+
+                        <RadzenButton Text="Hủy kỳ thi"
+                                      Icon="cancel"
+                                      Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Danger"
+                                      Click="@(() => _showCancelExamBox = !_showCancelExamBox)" />
+                    }
+
+                    <RadzenButton Text="Xuất Excel toàn kỳ"
+                                  Icon="table_view"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Disabled="@_isBusy"
+                                  Click="@(() => ExportExamFileAsync(exam.Id, null, null, ExamExportFormat.ExcelXlsx))" />
+
+                    <RadzenButton Text="Xuất PDF toàn kỳ"
+                                  Icon="picture_as_pdf"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Disabled="@_isBusy"
+                                  Click="@(() => ExportExamFileAsync(exam.Id, null, null, ExamExportFormat.Pdf))" />
+
+                    <RadzenButton Text="Đóng chi tiết"
+                                  Icon="close"
+                                  Size="ButtonSize.Small"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Click="@(() => _selectedExam = null)" />
+                </div>
+            </div>
+
+            <!-- Form sửa thông tin chung kỳ thi -->
+            @if (_showEditExamHeaderForm && exam.CanCurrentUserManage)
+            {
+                <div style="margin-top: 14px; padding: 14px; border-radius: 6px; background: #F8FAFC; border: 1px solid #CBD5E1;">
+                    <h4 style="margin: 0 0 10px 0; font-size: 14px; color: var(--aset-navy-900);">Cập nhật thông tin chung Kỳ thi</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+                        <div style="grid-column: span 2;">
+                            <label class="aset-form-label">Tên kỳ thi *</label>
+                            <RadzenTextBox @bind-Value="_editExamName" Style="width: 100%;" />
+                        </div>
+                        <div>
+                            <label class="aset-form-label">Từ ngày *</label>
+                            <RadzenDatePicker @bind-Value="_editExamStartDate" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+                        </div>
+                        <div>
+                            <label class="aset-form-label">Đến ngày *</label>
+                            <RadzenDatePicker @bind-Value="_editExamEndDate" DateFormat="dd/MM/yyyy" Style="width: 100%;" />
+                        </div>
+                        <div style="grid-column: 1 / -1;">
+                            <label class="aset-form-label">Ghi chú / Mô tả</label>
+                            <RadzenTextBox @bind-Value="_editExamDescription" Style="width: 100%;" />
+                        </div>
+                        @if (exam.Status != ExamStatus.Draft)
+                        {
+                            <div style="grid-column: 1 / -1;">
+                                <label class="aset-form-label" style="color: #C92A2A; font-weight: 600;">
+                                    Lý do điều chỉnh sau khi đã công bố lịch thi (Bắt buộc lưu vết lịch sử) *
+                                </label>
+                                <RadzenTextBox @bind-Value="_editExamPostPublishReason"
+                                               Placeholder="Nhập rõ lý do điều chỉnh khung ngày / tên kỳ thi sau công bố..."
+                                               Style="width: 100%;" />
+                            </div>
+                        }
+                    </div>
+                    <div style="margin-top: 10px; display: flex; justify-content: flex-end; gap: 8px;">
+                        <RadzenButton Text="Đóng" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => _showEditExamHeaderForm = false)" />
+                        <RadzenButton Text="Lưu thay đổi" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Disabled="@_isBusy" Click="@UpdateExamHeaderAsync" />
+                    </div>
+                </div>
+            }
+
+            <!-- Form xác nhận hủy kỳ thi -->
+            @if (_showCancelExamBox && exam.CanCurrentUserManage && !exam.IsCancelled)
+            {
+                <div style="margin-top: 14px; padding: 14px; border-radius: 6px; background: #FFF5F5; border: 1px solid #FFA8A8;">
+                    <strong style="color: #C92A2A; font-size: 13.5px;">Xác nhận hủy Kỳ thi (Kỳ thi đã công bố không xóa cứng mà lưu trạng thái hủy kèm lý do):</strong>
+                    <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+                        <RadzenTextBox @bind-Value="_cancelExamReasonInput"
+                                       Placeholder="Nhập lý do hủy kỳ thi (bắt buộc)..."
+                                       Style="flex: 1; min-width: 280px;" />
+                        <RadzenButton Text="Xác nhận Hủy kỳ thi"
+                                      Icon="delete_forever"
+                                      ButtonStyle="ButtonStyle.Danger"
+                                      Size="ButtonSize.Small"
+                                      Disabled="@_isBusy"
+                                      Click="@ConfirmCancelExamAsync" />
+                    </div>
+                </div>
+            }
+
+            <!-- 4B. Cảnh báo các hạng mục còn thiếu trước khi Công bố chính thức -->
+            @if (exam.CanCurrentUserManage && exam.Status == ExamStatus.Draft && !exam.IsCancelled && exam.PublishBlockingIssues.Count > 0)
+            {
+                <div style="margin-top: 14px; padding: 12px 14px; border-radius: 6px; background: #FFF9DB; border: 1px solid #FFE066; color: #7C2D12; font-size: 13px;">
+                    <strong>Các hạng mục cần hoàn tất trước khi Công bố chính thức lịch thi (@exam.PublishBlockingIssues.Count mục):</strong>
+                    <ul style="margin: 6px 0 0 18px; padding: 0;">
+                        @foreach (var issue in exam.PublishBlockingIssues)
+                        {
+                            <li>@issue</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <!-- 4C. Đưa Lớp học phần đã được Chủ nhiệm phê duyệt tư cách dự thi vào Kỳ thi -->
+            @if (exam.CanCurrentUserManage && exam.Status == ExamStatus.Draft && !exam.IsCancelled)
+            {
+                <div style="margin-top: 16px; padding: 14px; border-radius: 6px; background: #F8FAFC; border: 1px solid #CBD5E1;">
+                    <h3 style="margin: 0 0 6px 0; font-size: 15px; color: var(--aset-navy-900);">
+                        Đưa Môn học phần vào Kỳ thi &amp; Tự động Cấp Số báo danh (001, 002...)
+                    </h3>
+                    <div style="font-size: 12.5px; color: #475569; margin-bottom: 10px;">
+                        Danh sách dưới đây chỉ gồm các lớp học phần đã có <strong>Biên bản xét tư cách dự thi do Chủ nhiệm lớp phê duyệt chốt</strong>.
+                        Mỗi lớp học phần được bố trí trọn vẹn trong 1 ca thi của kỳ thi (không chia 1 lớp thành nhiều ca thi của cùng môn).
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end;">
+                        <div style="grid-column: span 2;">
+                            <label class="aset-form-label">Lớp học phần đã được Chủ nhiệm phê duyệt tư cách dự thi *</label>
+                            <RadzenDropDown @bind-Value="_addSubjectOfferingId"
+                                            Data="@_approvedOfferingSelectOptions"
+                                            TextProperty="Label"
+                                            ValueProperty="Value"
+                                            AllowClear="true"
+                                            AllowFiltering="true"
+                                            FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                            Placeholder="-- Chọn lớp học phần đã chốt danh sách đủ điều kiện dự thi --"
+                                            Style="width: 100%;" />
+                        </div>
+                        <div>
+                            <label class="aset-form-label">Hình thức thi *</label>
+                            <RadzenDropDown @bind-Value="_addSubjectFormat"
+                                            Data="@_examFormatOptions"
+                                            TextProperty="Label"
+                                            ValueProperty="Value"
+                                            Style="width: 100%;" />
+                        </div>
+                        <div>
+                            <label class="aset-form-label">Thời lượng làm bài (phút) *</label>
+                            <RadzenNumeric TValue="int"
+                                           @bind-Value="_addSubjectDurationMinutes"
+                                           Min="15"
+                                           Max="1440"
+                                           Style="width: 100%;" />
+                        </div>
+                        <div>
+                            <label class="aset-form-label">Ghi chú đề / yêu cầu phòng</label>
+                            <RadzenTextBox @bind-Value="_addSubjectNotes"
+                                           Placeholder="VD: Đề đóng, không dùng tài liệu"
+                                           Style="width: 100%;" />
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <div style="font-size: 12px; color: #0B7285;">
+                            @if (_approvedOfferingSelectOptions.Count == 0)
+                            {
+                                <span style="color: #D9480F;">
+                                    Hiện chưa còn lớp học phần nào đã được Chủ nhiệm lớp phê duyệt tư cách dự thi trong học kỳ @exam.SemesterCode (hoặc tất cả đã được đưa vào kỳ thi này).
+                                </span>
+                            }
+                            else if (!_addSubjectFormat.RequiresPhysicalRoom())
+                            {
+                                <span>Hình thức <strong>Tiểu luận</strong> không sử dụng phòng thi vật lý; hệ thống vẫn cấp SBD và ấn định hạn/ca nộp bài.</span>
+                            }
+                            else if (_addSubjectFormat.RequiresFacultyLecturerPresence())
+                            {
+                                <span>Hình thức <strong>Vấn đáp</strong> yêu cầu phân công tối thiểu 01 Giảng viên thuộc Khoa chuyên môn dự tại mỗi phòng thi.</span>
+                            }
+                        </div>
+
+                        <RadzenButton Text="Đưa vào Kỳ thi &amp; Cấp SBD"
+                                      Icon="person_add"
+                                      ButtonStyle="ButtonStyle.Primary"
+                                      Disabled="@(_isBusy || !_addSubjectOfferingId.HasValue)"
+                                      Click="@AddSubjectExamAsync" />
+                    </div>
+                </div>
+            }
+
+            <!-- 4D. Danh sách các Môn thi / Lớp học phần trong Kỳ thi -->
+            <div style="margin-top: 18px;">
+                <h3 style="margin: 0 0 12px 0; font-size: 16px; color: var(--aset-navy-900);">
+                    Danh sách Môn thi, Ca thi, Phân phòng &amp; Thí sinh (@exam.SubjectExams.Count môn học phần)
+                </h3>
+
+                @if (exam.SubjectExams.Count == 0)
+                {
+                    <div style="padding: 20px; text-align: center; color: #64748B; background: #F8FAFC; border-radius: 6px; border: 1px dashed #CBD5E1;">
+                        Kỳ thi này hiện chưa có môn thi nào (hoặc phạm vi tài khoản của đồng chí không phụ trách phòng thi nào trong kỳ thi này).
+                    </div>
+                }
+
+                @foreach (var se in exam.SubjectExams)
+                {
+                    <div style="margin-bottom: 16px; padding: 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFFFFF;">
+                        <!-- Tiêu đề từng môn thi -->
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                                    <span class="aset-badge @(se.IsReadyForPublish ? "aset-badge-success" : "aset-badge-warning")">
+                                        @se.ReadinessMessage
+                                    </span>
+                                    <span class="aset-badge aset-badge-neutral">@se.ExamFormat.ToVietnamese() (@se.DurationMinutes phút)</span>
+                                    <span class="aset-badge aset-badge-info">Lớp @se.ClassCode (@se.ClassType.ToVietnamese())</span>
+                                </div>
+                                <div style="font-size: 15.5px; font-weight: 700; color: var(--aset-navy-900);">
+                                    @se.SubjectCode – @se.SubjectName
+                                    <span style="font-weight: 500; font-size: 13.5px; color: #475569;">(Lớp HP: @se.CourseOfferingCode • @se.FacultyName)</span>
+                                </div>
+                                <div style="font-size: 12.5px; color: #475569; margin-top: 3px;">
+                                    Thí sinh dự thi: <strong style="color: #1971C2;">@se.ActiveCandidateCount học viên</strong>
+                                    @if (se.RemovedCandidateCount > 0)
+                                    {
+                                        <span> • Đã rút tại chỗ: <strong style="color: #C92A2A;">@se.RemovedCandidateCount học viên</strong></span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(se.SourceApprovalDocumentCode))
+                                    {
+                                        <span> • Nguồn chốt: <strong>@se.SourceApprovalDocumentCode (v@(se.SourceApprovalVersionNumber))</strong></span>
+                                    }
+                                    @if (se.SessionDate.HasValue && se.StartTime.HasValue && se.EndTime.HasValue)
+                                    {
+                                        <span>
+                                            • Ca thi:
+                                            <strong style="color: #0B7285;">
+                                                Ngày @se.SessionDate.Value.ToString("dd/MM/yyyy") (@se.StartTime.Value.ToString("HH:mm") – @se.EndTime.Value.ToString("HH:mm"))
+                                            </strong>
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                @if (exam.CanCurrentUserManage && !exam.IsCancelled && exam.Status != ExamStatus.Completed && exam.Status != ExamStatus.Locked)
+                                {
+                                    <RadzenButton Text="@(se.SessionId.HasValue ? "Đổi Ca thi & Phân phòng" : "Xếp Ca thi & Phân phòng")"
+                                                  Icon="schedule"
+                                                  Size="ButtonSize.Small"
+                                                  ButtonStyle="ButtonStyle.Primary"
+                                                  Click="@(() => OpenScheduleSessionEditor(se))" />
+
+                                    @if (se.RequiresPhysicalRoom && se.Rooms.Count > 0)
+                                    {
+                                        <RadzenButton Text="Phân công Coi thi / Vấn đáp"
+                                                      Icon="supervisor_account"
+                                                      Size="ButtonSize.Small"
+                                                      ButtonStyle="ButtonStyle.Secondary"
+                                                      Click="@(() => OpenStaffingEditorAsync(se))" />
+                                    }
+                                }
+
+                                <RadzenButton Text="@(_expandedCandidatesSubjectExamId == se.Id ? "Ẩn DS thí sinh & SBD" : $"Xem DS thí sinh & SBD ({se.Candidates.Count})")"
+                                              Icon="format_list_numbered"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Click="@(() => ToggleCandidatesPanel(se.Id, null))" />
+
+                                <RadzenButton Text="Excel môn"
+                                              Icon="table_view"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportExamFileAsync(exam.Id, se.Id, null, ExamExportFormat.ExcelXlsx))" />
+
+                                <RadzenButton Text="PDF môn"
+                                              Icon="picture_as_pdf"
+                                              Size="ButtonSize.Small"
+                                              ButtonStyle="ButtonStyle.Light"
+                                              Disabled="@_isBusy"
+                                              Click="@(() => ExportExamFileAsync(exam.Id, se.Id, null, ExamExportFormat.Pdf))" />
+                            </div>
+                        </div>
+
+                        <!-- Cảnh báo tham khảo trùng ngày Thời khóa biểu Slice 3A (Không chặn lưu theo DEC-ADR-023 #2) -->
+                        @if (se.TimetableAdvisoryWarnings.Count > 0)
+                        {
+                            <div style="margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 12.5px;">
+                                <strong>Lưu ý tham khảo đối chiếu Thời khóa biểu giảng dạy (không chặn xếp ca thi):</strong>
+                                <ul style="margin: 4px 0 0 18px; padding: 0;">
+                                    @foreach (var warn in se.TimetableAdvisoryWarnings)
+                                    {
+                                        <li>@warn</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+
+                        <!-- Biểu mẫu Xếp Ca thi & Tự động phân phòng tuần tự -->
+                        @if (_editingSessionSubjectExamId == se.Id && exam.CanCurrentUserManage)
+                        {
+                            var selectedCapacity = CalculateSelectedRoomsCapacity();
+                            <div style="margin-top: 12px; padding: 14px; border-radius: 6px; background: #F0F9FF; border: 1px solid #BAE6FD;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                                    <strong style="color: var(--aset-navy-900); font-size: 14px;">
+                                        Ấn định Ca thi &amp; Tự động Phân phòng Tuần tự theo SBD (Tuyệt đối không ghép nhiều lớp chung 1 phòng)
+                                    </strong>
+                                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                        <span style="font-size: 12px; color: #475569; align-self: center;">Chọn nhanh khung giờ:</span>
+                                        <RadzenButton Text="07:30 – 09:00" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="@(() => ApplyPresetTime("07:30", se.DurationMinutes))" />
+                                        <RadzenButton Text="09:30 – 11:00" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="@(() => ApplyPresetTime("09:30", se.DurationMinutes))" />
+                                        <RadzenButton Text="13:30 – 15:00" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="@(() => ApplyPresetTime("13:30", se.DurationMinutes))" />
+                                        <RadzenButton Text="15:30 – 17:00" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="@(() => ApplyPresetTime("15:30", se.DurationMinutes))" />
+                                    </div>
+                                </div>
+
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end;">
+                                    <div>
+                                        <label class="aset-form-label">Ngày thi (trong khung kỳ thi) *</label>
+                                        <RadzenDatePicker @bind-Value="_sessionDateInput"
+                                                          DateFormat="dd/MM/yyyy"
+                                                          Style="width: 100%;" />
+                                    </div>
+                                    <div>
+                                        <label class="aset-form-label">Giờ bắt đầu (GG:PP) *</label>
+                                        <RadzenTextBox @bind-Value="_sessionStartTimeText"
+                                                       Placeholder="VD: 07:30"
+                                                       Style="width: 100%;" />
+                                    </div>
+                                    <div>
+                                        <label class="aset-form-label">Giờ kết thúc (GG:PP) *</label>
+                                        <RadzenTextBox @bind-Value="_sessionEndTimeText"
+                                                       Placeholder="VD: 09:00"
+                                                       Style="width: 100%;" />
+                                    </div>
+                                    <div>
+                                        <label class="aset-form-label">Ghi chú ca thi</label>
+                                        <RadzenTextBox @bind-Value="_sessionNotesInput"
+                                                       Placeholder="VD: Mở đề lúc 07:25"
+                                                       Style="width: 100%;" />
+                                    </div>
+
+                                    @if (se.RequiresPhysicalRoom)
+                                    {
+                                        <div style="grid-column: 1 / -1;">
+                                            <label class="aset-form-label">
+                                                Chọn (các) Phòng thi cố định theo thứ tự ưu tiên lấp đầy tuần tự SBD 001 &rarr; hết *
+                                            </label>
+                                            <RadzenDropDown @bind-Value="_selectedRoomIdsInput"
+                                                            Data="@_activeRoomSelectOptions"
+                                                            TextProperty="Label"
+                                                            ValueProperty="Value"
+                                                            Multiple="true"
+                                                            AllowClear="true"
+                                                            AllowFiltering="true"
+                                                            FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                                            Placeholder="-- Chọn 1 hoặc nhiều phòng thi đủ tổng sức chứa (không chọn thừa phòng trống) --"
+                                                            Style="width: 100%;" />
+                                            <div style="font-size: 12.5px; margin-top: 5px; color: @(selectedCapacity >= se.ActiveCandidateCount ? "#2B8A3E" : "#C92A2A"); font-weight: 600;">
+                                                Đã chọn @(_selectedRoomIdsInput?.Count() ?? 0) phòng • Tổng sức chứa: @selectedCapacity chỗ / Cần bố trí: @se.ActiveCandidateCount thí sinh lớp @se.ClassCode
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div style="grid-column: 1 / -1; font-size: 12.5px; color: #0B7285;">
+                                            Môn thi theo hình thức <strong>Tiểu luận</strong> nên không cần chọn phòng thi vật lý.
+                                        </div>
+                                    }
+
+                                    @if (exam.Status != ExamStatus.Draft)
+                                    {
+                                        <div style="grid-column: 1 / -1;">
+                                            <label class="aset-form-label" style="color: #C92A2A; font-weight: 600;">
+                                                Lý do đổi ca thi / đổi phòng thi sau khi đã công bố (Bắt buộc lưu lịch sử Trước / Sau) *
+                                            </label>
+                                            <RadzenTextBox @bind-Value="_sessionPostPublishReasonInput"
+                                                           Placeholder="Nhập lý do điều chỉnh ca thi hoặc phòng thi sau công bố..."
+                                                           Style="width: 100%;" />
+                                        </div>
+                                    }
+                                </div>
+
+                                @if (_lastScheduleCheckResult is not null)
+                                {
+                                    @if (_lastScheduleCheckResult.HasBlockingConflicts)
+                                    {
+                                        <div style="margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #FFF5F5; border: 1px solid #FFA8A8; color: #C92A2A; font-size: 12.5px;">
+                                            <strong>Phát hiện xung đột lịch thi bắt buộc xử lý (@_lastScheduleCheckResult.BlockingConflicts.Count xung đột):</strong>
+                                            <ul style="margin: 4px 0 0 18px; padding: 0;">
+                                                @foreach (var c in _lastScheduleCheckResult.BlockingConflicts)
+                                                {
+                                                    <li><strong>[@c.ConflictCategory – @c.ResourceDisplay]</strong>: @c.Message</li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div style="margin-top: 10px; padding: 9px 12px; border-radius: 6px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; font-size: 12.5px;">
+                                            <strong>Kiểm tra hợp lệ:</strong> Không phát hiện trùng phòng thi, trùng thí sinh giữa các lớp hoặc trùng cán bộ trong khung giờ đã chọn.
+                                        </div>
+                                    }
+                                }
+
+                                <div style="margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+                                    <RadzenButton Text="Đóng"
+                                                  Size="ButtonSize.Small"
+                                                  ButtonStyle="ButtonStyle.Light"
+                                                  Click="@(() => { _editingSessionSubjectExamId = null; _lastScheduleCheckResult = null; })" />
+                                    <RadzenButton Text="Kiểm tra xung đột 4 chiều"
+                                                  Icon="fact_check"
+                                                  Size="ButtonSize.Small"
+                                                  ButtonStyle="ButtonStyle.Secondary"
+                                                  Disabled="@_isBusy"
+                                                  Click="@(() => PreviewScheduleConflictsAsync(se))" />
+                                    <RadzenButton Text="Lưu Ca thi &amp; Tự động phân phòng"
+                                                  Icon="save"
+                                                  Size="ButtonSize.Small"
+                                                  ButtonStyle="ButtonStyle.Primary"
+                                                  Disabled="@_isBusy"
+                                                  Click="@(() => SaveSessionAndAllocateRoomsAsync(se))" />
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Biểu mẫu Phân công 2 Cán bộ coi thi / phòng & Giảng viên Khoa dự Vấn đáp -->
+                        @if (_editingStaffingSubjectExamId == se.Id && exam.CanCurrentUserManage && se.Rooms.Count > 0)
+                        {
+                            <div style="margin-top: 12px; padding: 14px; border-radius: 6px; background: #F8FAFC; border: 1px solid #CBD5E1;">
+                                <div style="margin-bottom: 10px;">
+                                    <strong style="color: var(--aset-navy-900); font-size: 14px;">
+                                        Phân công Cán bộ Coi thi (02 cán bộ khác nhau / phòng) @(se.RequiresFacultyLecturerPresence ? "& Giảng viên Khoa dự thi Vấn đáp" : "")
+                                    </strong>
+                                    <div style="font-size: 12px; color: #475569;">
+                                        Hệ thống tự động kiểm tra không trùng ca coi thi và tự động cấp quyền <strong>Cán bộ coi thi</strong> theo đúng phạm vi từng phòng thi được giao cho tài khoản liên kết.
+                                    </div>
+                                </div>
+
+                                @foreach (var draftRow in _staffingDraftRows)
+                                {
+                                    <div style="padding: 10px; margin-bottom: 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E2E8F0;">
+                                        <div style="font-weight: 700; color: #0B7285; margin-bottom: 8px; font-size: 13.5px;">
+                                            Phòng @draftRow.RoomCode (@draftRow.AssignedCandidateCount thí sinh • SBD @(draftRow.FirstSbd ?? "—") &rarr; @(draftRow.LastSbd ?? "—"))
+                                        </div>
+                                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;">
+                                            <div>
+                                                <label class="aset-form-label">Cán bộ coi thi số 1 *</label>
+                                                <RadzenDropDown @bind-Value="draftRow.Invigilator1StaffId"
+                                                                Data="@_staffInvigilatorSelectOptions"
+                                                                TextProperty="Label"
+                                                                ValueProperty="Value"
+                                                                AllowClear="true"
+                                                                AllowFiltering="true"
+                                                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                                                Placeholder="-- Chọn Cán bộ coi thi 1 --"
+                                                                Style="width: 100%;" />
+                                            </div>
+                                            <div>
+                                                <label class="aset-form-label">Cán bộ coi thi số 2 *</label>
+                                                <RadzenDropDown @bind-Value="draftRow.Invigilator2StaffId"
+                                                                Data="@_staffInvigilatorSelectOptions"
+                                                                TextProperty="Label"
+                                                                ValueProperty="Value"
+                                                                AllowClear="true"
+                                                                AllowFiltering="true"
+                                                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                                                Placeholder="-- Chọn Cán bộ coi thi 2 --"
+                                                                Style="width: 100%;" />
+                                            </div>
+                                            @if (se.RequiresFacultyLecturerPresence)
+                                            {
+                                                <div>
+                                                    <label class="aset-form-label">Giảng viên thuộc @se.FacultyName dự thi Vấn đáp *</label>
+                                                    <RadzenDropDown @bind-Value="draftRow.OralLecturerIds"
+                                                                    Data="@_oralLecturerSelectOptions"
+                                                                    TextProperty="Label"
+                                                                    ValueProperty="Value"
+                                                                    Multiple="true"
+                                                                    AllowClear="true"
+                                                                    AllowFiltering="true"
+                                                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                                                    Placeholder="-- Chọn tối thiểu 01 Giảng viên Khoa --"
+                                                                    Style="width: 100%;" />
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (exam.Status != ExamStatus.Draft)
+                                {
+                                    <div style="margin-top: 8px;">
+                                        <label class="aset-form-label" style="color: #C92A2A; font-weight: 600;">
+                                            Lý do thay đổi Cán bộ coi thi / Giảng viên vấn đáp sau khi đã công bố lịch thi *
+                                        </label>
+                                        <RadzenTextBox @bind-Value="_staffingPostPublishReasonInput"
+                                                       Placeholder="Nhập lý do điều chỉnh nhân sự coi thi sau công bố..."
+                                                       Style="width: 100%;" />
+                                    </div>
+                                }
+
+                                <div style="margin-top: 10px; display: flex; justify-content: flex-end; gap: 8px;">
+                                    <RadzenButton Text="Đóng"
+                                                  Size="ButtonSize.Small"
+                                                  ButtonStyle="ButtonStyle.Light"
+                                                  Click="@(() => _editingStaffingSubjectExamId = null)" />
+                                    <RadzenButton Text="Lưu phân công Coi thi"
+                                                  Icon="save"
+                                                  Size="ButtonSize.Small"
+                                                  ButtonStyle="ButtonStyle.Primary"
+                                                  Disabled="@_isBusy"
+                                                  Click="@(() => SaveRoomStaffingAsync(se.Id))" />
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Bảng các Phòng thi đã phân bổ cho môn thi này -->
+                        @if (se.Rooms.Count > 0)
+                        {
+                            <div style="margin-top: 12px;">
+                                <RadzenDataGrid Data="@se.Rooms"
+                                                TItem="SessionRoomDetailDto"
+                                                EmptyText="Chưa phân bổ phòng thi.">
+                                    <Columns>
+                                        <RadzenDataGridColumn TItem="SessionRoomDetailDto" Title="Phòng thi" Width="185px">
+                                            <Template Context="r">
+                                                <div style="font-weight: 700; color: #0B7285;">Phòng @r.RoomCode – @r.RoomName</div>
+                                                <div style="font-size: 11.5px; color: #64748B;">@r.BuildingOrLocation</div>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn TItem="SessionRoomDetailDto" Title="Lớp &amp; Dải SBD" Width="175px">
+                                            <Template Context="r">
+                                                <div>Lớp: <strong>@r.ClassCode</strong></div>
+                                                <div style="font-size: 12px; color: #1D4ED8; font-weight: 600;">
+                                                    SBD: @(r.FirstSbd ?? "—") &rarr; @(r.LastSbd ?? "—")
+                                                </div>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn TItem="SessionRoomDetailDto" Title="Sĩ số / Sức chứa" Width="130px" TextAlign="TextAlign.Center">
+                                            <Template Context="r">
+                                                <strong>@r.AssignedCandidateCount / @r.RoomCapacity</strong>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn TItem="SessionRoomDetailDto" Title="02 Cán bộ coi thi" MinWidth="220px">
+                                            <Template Context="r">
+                                                @if (r.Invigilator1StaffId.HasValue && r.Invigilator2StaffId.HasValue)
+                                                {
+                                                    <div style="font-size: 12.5px;">1. <strong>@r.Invigilator1Display</strong></div>
+                                                    <div style="font-size: 12.5px;">2. <strong>@r.Invigilator2Display</strong></div>
+                                                }
+                                                else
+                                                {
+                                                    <span style="font-size: 12px; color: #D9480F;">Chưa gán đủ 2 cán bộ coi thi</span>
+                                                }
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        @if (se.RequiresFacultyLecturerPresence)
+                                        {
+                                            <RadzenDataGridColumn TItem="SessionRoomDetailDto" Title="GV Khoa dự Vấn đáp" MinWidth="180px">
+                                                <Template Context="r">
+                                                    @if (r.RequiredOralLecturers.Count > 0)
+                                                    {
+                                                        @foreach (var lec in r.RequiredOralLecturers)
+                                                        {
+                                                            <div style="font-size: 12.5px;">• @lec.StaffCode – @lec.FullName</div>
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        <span style="font-size: 12px; color: #C92A2A;">Thiếu GV Khoa dự vấn đáp</span>
+                                                    }
+                                                </Template>
+                                            </RadzenDataGridColumn>
+                                        }
+                                        <RadzenDataGridColumn TItem="SessionRoomDetailDto" Title="DS Phòng &amp; Xuất tệp" Width="235px" TextAlign="TextAlign.Right">
+                                            <Template Context="r">
+                                                <div style="display: flex; gap: 5px; justify-content: flex-end; flex-wrap: wrap;">
+                                                    <RadzenButton Text="Xem SBD phòng"
+                                                                  Size="ButtonSize.ExtraSmall"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Click="@(() => ToggleCandidatesPanel(se.Id, r.Id))" />
+                                                    <RadzenButton Text="Excel"
+                                                                  Size="ButtonSize.ExtraSmall"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Disabled="@_isBusy"
+                                                                  Click="@(() => ExportExamFileAsync(exam.Id, se.Id, r.Id, ExamExportFormat.ExcelXlsx))" />
+                                                    <RadzenButton Text="PDF"
+                                                                  Size="ButtonSize.ExtraSmall"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Disabled="@_isBusy"
+                                                                  Click="@(() => ExportExamFileAsync(exam.Id, se.Id, r.Id, ExamExportFormat.Pdf))" />
+                                                </div>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                    </Columns>
+                                </RadzenDataGrid>
+                            </div>
+                        }
+
+                        <!-- Danh sách Thí sinh & SBD (001, 002...) của môn thi / phòng thi -->
+                        @if (_expandedCandidatesSubjectExamId == se.Id)
+                        {
+                            var filteredCandidates = GetFilteredCandidates(se);
+                            <div style="margin-top: 12px; padding: 12px; border-radius: 6px; background: #F8FAFC; border: 1px solid #E2E8F0;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                                    <div>
+                                        <strong style="color: var(--aset-navy-900); font-size: 14px;">
+                                            Danh sách Thí sinh &amp; Số báo danh (@filteredCandidates.Count thí sinh)
+                                        </strong>
+                                        @if (_candidateRoomFilterId.HasValue)
+                                        {
+                                            <span style="margin-left: 8px; font-size: 12.5px; color: #0B7285;">
+                                                (Đang lọc theo 1 phòng thi —
+                                                <a href="javascript:void(0)" @onclick="@(() => _candidateRoomFilterId = null)">Xem tất cả phòng</a>)
+                                            </span>
+                                        }
+                                    </div>
+                                    <div style="min-width: 240px;">
+                                        <RadzenTextBox @bind-Value="_candidateSearchTerm"
+                                                       Placeholder="Tìm theo SBD, mã HV, họ tên..."
+                                                       Style="width: 100%;" />
+                                    </div>
+                                </div>
+
+                                <RadzenDataGrid Data="@filteredCandidates"
+                                                TItem="ExamCandidateItemDto"
+                                                AllowPaging="true"
+                                                PageSize="15"
+                                                EmptyText="Không có thí sinh nào phù hợp bộ lọc.">
+                                    <Columns>
+                                        <RadzenDataGridColumn TItem="ExamCandidateItemDto" Title="Số báo danh" Width="115px" TextAlign="TextAlign.Center">
+                                            <Template Context="c">
+                                                <span style="display: inline-block; padding: 2px 10px; border-radius: 5px; background: @(c.EligibilityStatus == ExamCandidateStatus.EligibleActive ? "#EFF6FF" : "#F1F5F9"); border: 1px solid #CBD5E1; font-weight: 800; color: @(c.EligibilityStatus == ExamCandidateStatus.EligibleActive ? "#1D4ED8" : "#64748B");">
+                                                    @c.CandidateNumberSbd
+                                                </span>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn TItem="ExamCandidateItemDto" Property="StudentCode" Title="Mã học viên" Width="130px" />
+                                        <RadzenDataGridColumn TItem="ExamCandidateItemDto" Property="StudentFullName" Title="Họ và tên thí sinh" MinWidth="195px" />
+                                        <RadzenDataGridColumn TItem="ExamCandidateItemDto" Property="ClassCode" Title="Lớp" Width="110px" />
+                                        <RadzenDataGridColumn TItem="ExamCandidateItemDto" Title="Điểm BP" Width="95px" TextAlign="TextAlign.Center">
+                                            <Template Context="c">
+                                                <strong>@c.ComponentGradeBp.ToString("0.0")</strong>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn TItem="ExamCandidateItemDto" Title="Phòng thi" Width="145px">
+                                            <Template Context="c">
+                                                @if (!string.IsNullOrWhiteSpace(c.AssignedRoomCode))
+                                                {
+                                                    <strong style="color: #0B7285;">Phòng @c.AssignedRoomCode</strong>
+                                                }
+                                                else if (!string.IsNullOrWhiteSpace(c.PreviousRoomCode))
+                                                {
+                                                    <span style="font-size: 12px; color: #64748B;">Đã rút khỏi P.@c.PreviousRoomCode</span>
+                                                }
+                                                else
+                                                {
+                                                    <span style="font-size: 12px; color: #94A3B8;">@(se.RequiresPhysicalRoom ? "Chưa phân phòng" : "Nộp Tiểu luận")</span>
+                                                }
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn TItem="ExamCandidateItemDto" Title="Trạng thái tư cách dự thi" MinWidth="220px">
+                                            <Template Context="c">
+                                                @if (c.EligibilityStatus == ExamCandidateStatus.EligibleActive)
+                                                {
+                                                    <span class="aset-badge aset-badge-success">Đủ điều kiện dự thi</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="aset-badge aset-badge-danger">Đã rút tại chỗ (Giữ nguyên SBD HV còn lại)</span>
+                                                    @if (!string.IsNullOrWhiteSpace(c.RemovalReason))
+                                                    {
+                                                        <div style="font-size: 11.5px; color: #C92A2A; margin-top: 3px;">@c.RemovalReason</div>
+                                                    }
+                                                }
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                    </Columns>
+                                </RadzenDataGrid>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- 4E. Nhật ký Bất biến Lịch sử Thay đổi Lịch thi, Phân phòng & Danh sách Thí sinh -->
+            <div style="margin-top: 18px; border-top: 1px solid #E2E8F0; padding-top: 14px;">
+                <h3 style="margin: 0 0 10px 0; font-size: 15px; color: var(--aset-navy-900);">
+                    Nhật ký Lịch sử Lập lịch, Công bố, Điều chỉnh sau Công bố &amp; Biến động Thí sinh (@exam.ChangeHistories.Count bản ghi)
+                </h3>
+                <RadzenDataGrid Data="@exam.ChangeHistories"
+                                TItem="ExamScheduleHistoryItemDto"
+                                AllowPaging="true"
+                                PageSize="6"
+                                EmptyText="Chưa có lịch sử thay đổi nào.">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="ExamScheduleHistoryItemDto" Title="Thời điểm" Width="155px">
+                            <Template Context="h">
+                                @h.ChangedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ExamScheduleHistoryItemDto" Title="Loại biến động" Width="215px">
+                            <Template Context="h">
+                                <strong>@h.ChangeType.ToVietnamese()</strong>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ExamScheduleHistoryItemDto" Title="Phạm vi tác động" Width="210px">
+                            <Template Context="h">
+                                <div>@(h.SubjectDisplay ?? "Toàn kỳ thi")</div>
+                                @if (!string.IsNullOrWhiteSpace(h.ClassCode) || !string.IsNullOrWhiteSpace(h.StudentCode))
+                                {
+                                    <div style="font-size: 11.5px; color: #64748B;">
+                                        @(string.IsNullOrWhiteSpace(h.ClassCode) ? "" : $"Lớp: {h.ClassCode} ")
+                                        @(string.IsNullOrWhiteSpace(h.StudentCode) ? "" : $"• HV: {h.StudentCode}")
+                                    </div>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ExamScheduleHistoryItemDto" Property="ActorFullName" Title="Cán bộ thực hiện" Width="175px" />
+                        <RadzenDataGridColumn TItem="ExamScheduleHistoryItemDto" Property="Reason" Title="Nội dung / Lý do ghi nhận" MinWidth="260px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private sealed record SelectOption<T>(T Value, string Label);
+
+    private sealed class RoomStaffingDraftRow
+    {
+        public Guid SessionRoomId { get; init; }
+        public string RoomCode { get; init; } = string.Empty;
+        public int AssignedCandidateCount { get; init; }
+        public string? FirstSbd { get; init; }
+        public string? LastSbd { get; init; }
+        public Guid? Invigilator1StaffId { get; set; }
+        public Guid? Invigilator2StaffId { get; set; }
+        public IEnumerable<Guid> OralLecturerIds { get; set; } = [];
+    }
+
+    private static readonly IReadOnlyList<SelectOption<ExamType>> _examTypeRequiredOptions =
+        Enum.GetValues<ExamType>()
+            .Select(t => new SelectOption<ExamType>(t, t.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<ExamType?>> _examTypeFilterOptions =
+        Enum.GetValues<ExamType>()
+            .Select(t => new SelectOption<ExamType?>(t, t.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<ExamStatus?>> _examStatusFilterOptions =
+        Enum.GetValues<ExamStatus>()
+            .Select(s => new SelectOption<ExamStatus?>(s, s.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<ExamFormat>> _examFormatOptions =
+        Enum.GetValues<ExamFormat>()
+            .Select(f => new SelectOption<ExamFormat>(f, f.ToVietnamese()))
+            .ToList();
+
+    private static readonly IReadOnlyList<SelectOption<bool>> _roomActiveOptions =
+    [
+        new(true, "Đang mở sử dụng"),
+        new(false, "Tạm ngưng sử dụng")
+    ];
+
+    private ActiveSessionValidationDto? _liveUser;
+    private bool _canManageExams;
+    private bool _canViewEligibility;
+    private bool _canViewSchedule;
+
+    private bool _isLoading = true;
+    private bool _isBusy;
+    private UserFriendlyError? _error;
+    private string? _successMessage;
+    private int _activeTab = 1;
+    private bool _didAutoSelectTab;
+
+    // Lookups & Filters
+    private IReadOnlyList<SelectOption<Guid?>> _semesterOptions = [];
+    private IReadOnlyList<SelectOption<Guid?>> _facultyOptions = [];
+    private Guid? _semesterFilter;
+    private Guid? _facultyFilter;
+    private ExamType? _examTypeFilter;
+    private ExamStatus? _statusFilter;
+    private string? _searchTerm;
+    private int _pageSize = 10;
+
+    // Overview & Lists
+    private ExamOverviewKpiDto? _overview;
+    private IReadOnlyList<StudentSelfExamScheduleItemDto> _studentSelfSchedules = [];
+    private IReadOnlyList<StaffAssignedExamDutyItemDto> _myDuties = [];
+    private IReadOnlyList<ExamListItemDto> _exams = [];
+    private int _totalExams;
+
+    // Fixed Exam Rooms State
+    private IReadOnlyList<ExamRoomItemDto> _examRooms = [];
+    private IReadOnlyList<SelectOption<Guid>> _activeRoomSelectOptions = [];
+    private string? _roomSearchTerm;
+    private Guid? _editingRoomId;
+    private string _roomFormCode = string.Empty;
+    private string _roomFormName = string.Empty;
+    private string _roomFormLocation = string.Empty;
+    private int _roomFormCapacity = 30;
+    private bool _roomFormIsActive = true;
+    private string? _roomFormNotes;
+
+    // Create Exam State
+    private bool _showCreateExamForm;
+    private string _newExamCode = string.Empty;
+    private string _newExamName = string.Empty;
+    private Guid? _newExamSemesterId;
+    private ExamType _newExamType = ExamType.EndOfCourse;
+    private DateTime? _newExamStartDate = DateTime.Today.AddDays(7);
+    private DateTime? _newExamEndDate = DateTime.Today.AddDays(21);
+    private string? _newExamDescription;
+
+    // Selected Exam Detail Workspace State
+    private ExamDetailDto? _selectedExam;
+    private bool _showEditExamHeaderForm;
+    private string _editExamName = string.Empty;
+    private DateTime? _editExamStartDate;
+    private DateTime? _editExamEndDate;
+    private string? _editExamDescription;
+    private string? _editExamPostPublishReason;
+
+    private bool _showCancelExamBox;
+    private string? _cancelExamReasonInput;
+
+    // Add SubjectExam State
+    private IReadOnlyList<SelectOption<Guid?>> _approvedOfferingSelectOptions = [];
+    private Guid? _addSubjectOfferingId;
+    private ExamFormat _addSubjectFormat = ExamFormat.Written;
+    private int _addSubjectDurationMinutes = 90;
+    private string? _addSubjectNotes;
+
+    // Schedule Session & Auto Room Allocation State
+    private Guid? _editingSessionSubjectExamId;
+    private DateTime? _sessionDateInput;
+    private string _sessionStartTimeText = "07:30";
+    private string _sessionEndTimeText = "09:00";
+    private string? _sessionNotesInput;
+    private IEnumerable<Guid>? _selectedRoomIdsInput = [];
+    private string? _sessionPostPublishReasonInput;
+    private ExamScheduleCheckResultDto? _lastScheduleCheckResult;
+
+    // Invigilator & Oral Lecturer Staffing State
+    private Guid? _editingStaffingSubjectExamId;
+    private IReadOnlyList<SelectOption<Guid?>> _staffInvigilatorSelectOptions = [];
+    private IReadOnlyList<SelectOption<Guid>> _oralLecturerSelectOptions = [];
+    private List<RoomStaffingDraftRow> _staffingDraftRows = [];
+    private string? _staffingPostPublishReasonInput;
+
+    // Candidate Roster Panel State
+    private Guid? _expandedCandidatesSubjectExamId;
+    private Guid? _candidateRoomFilterId;
+    private string? _candidateSearchTerm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _liveUser = await Dispatcher.GetLiveUserContextAsync();
+        if (_liveUser is null || !_liveUser.IsValid)
+        {
+            Navigation.NavigateTo("/dang-nhap?revoked=1", forceLoad: true);
+            return;
+        }
+
+        _canManageExams = _liveUser.Permissions.Contains(PermissionCatalog.Examination.ManageExams);
+        _canViewEligibility = _liveUser.Permissions.Contains(PermissionCatalog.Eligibility.View);
+        _canViewSchedule = _liveUser.Permissions.Contains(PermissionCatalog.TeachingSchedule.View);
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Academic.ViewCatalog))
+        {
+            var semRes = await Dispatcher.SendAsync(new GetSemestersQuery(null, false));
+            if (semRes.IsSuccess && semRes.Value is not null)
+            {
+                _semesterOptions = semRes.Value
+                    .Select(s => new SelectOption<Guid?>(s.Id, $"{s.Code} – {s.Name}"))
+                    .ToList();
+
+                var curSem = semRes.Value.FirstOrDefault(s => s.IsCurrent);
+                if (curSem is not null)
+                {
+                    _semesterFilter = curSem.Id;
+                    _newExamSemesterId = curSem.Id;
+                }
+            }
+        }
+
+        if (_liveUser.Permissions.Contains(PermissionCatalog.Personnel.ViewFacultiesAndLecturers))
+        {
+            var facRes = await Dispatcher.SendAsync(new GetFacultiesQuery(null, false));
+            if (facRes.IsSuccess && facRes.Value is not null)
+            {
+                _facultyOptions = facRes.Value
+                    .Select(f => new SelectOption<Guid?>(f.Id, $"{f.Code} – {f.Name}"))
+                    .ToList();
+            }
+        }
+
+        await ReloadAllAsync();
+    }
+
+    private async Task ReloadAllAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        var ovRes = await Dispatcher.SendAsync(new GetExaminationOverviewQuery(_semesterFilter, _facultyFilter));
+        if (!ovRes.IsSuccess)
+        {
+            _error = ovRes.Error;
+            _isLoading = false;
+            return;
+        }
+
+        _overview = ovRes.Value;
+
+        if (_overview?.IsStudentSelfView == true)
+        {
+            var selfRes = await Dispatcher.SendAsync(new GetMyStudentExamScheduleQuery(_semesterFilter));
+            if (selfRes.IsSuccess && selfRes.Value is not null)
+            {
+                _studentSelfSchedules = selfRes.Value;
+            }
+            else
+            {
+                _error = selfRes.Error;
+            }
+
+            _isLoading = false;
+            return;
+        }
+
+        if (!_didAutoSelectTab)
+        {
+            _didAutoSelectTab = true;
+            if (_overview?.IsInvigilatorPrimaryView == true)
+            {
+                _activeTab = 2;
+            }
+        }
+
+        await LoadExamRoomsAsync();
+        await LoadMyDutiesAsync();
+        await LoadExamsPageInternalAsync(1, _pageSize);
+        _isLoading = false;
+    }
+
+    private async Task OnFilterChangedAsync()
+    {
+        await ReloadAllAsync();
+    }
+
+    private async Task QuickFilterByStatusAsync(ExamStatus? status)
+    {
+        _activeTab = 1;
+        _statusFilter = status;
+        await ReloadAllAsync();
+    }
+
+    private async Task SwitchMainTabAsync(int tabIndex)
+    {
+        _activeTab = tabIndex;
+        _error = null;
+        if (tabIndex == 2)
+        {
+            await LoadMyDutiesAsync();
+        }
+        else if (tabIndex == 3)
+        {
+            await LoadExamRoomsAsync();
+        }
+    }
+
+    private async Task LoadExamsGridAsync(LoadDataArgs args)
+    {
+        var pageSize = args.Top ?? _pageSize;
+        var pageNumber = ((args.Skip ?? 0) / Math.Max(1, pageSize)) + 1;
+        _pageSize = pageSize;
+        await LoadExamsPageInternalAsync(pageNumber, pageSize);
+    }
+
+    private async Task LoadExamsPageInternalAsync(int pageNumber, int pageSize)
+    {
+        var res = await Dispatcher.SendAsync(new GetExamsPagedQuery
+        {
+            PageIndex = pageNumber,
+            PageSize = pageSize,
+            SearchTerm = _searchTerm,
+            SemesterIdFilter = _semesterFilter,
+            FacultyIdFilter = _facultyFilter,
+            ExamTypeFilter = _examTypeFilter,
+            StatusFilter = _statusFilter
+        });
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _exams = res.Value.Items;
+            _totalExams = res.Value.TotalCount;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task LoadMyDutiesAsync()
+    {
+        var res = await Dispatcher.SendAsync(new GetMyAssignedExamDutiesQuery(_semesterFilter));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _myDuties = res.Value;
+        }
+    }
+
+    private async Task LoadExamRoomsAsync()
+    {
+        var res = await Dispatcher.SendAsync(new GetExamRoomsQuery(false, _roomSearchTerm));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _examRooms = res.Value;
+            _activeRoomSelectOptions = res.Value
+                .Where(r => r.IsActive)
+                .Select(r => new SelectOption<Guid>(
+                    r.Id,
+                    $"{r.Code} – {r.Name} ({r.Capacity} chỗ • {r.BuildingOrLocation})"))
+                .ToList();
+        }
+    }
+
+    private void ToggleCreateExamForm()
+    {
+        _showCreateExamForm = !_showCreateExamForm;
+        if (_showCreateExamForm && !_newExamSemesterId.HasValue)
+        {
+            _newExamSemesterId = _semesterFilter ?? _semesterOptions.FirstOrDefault()?.Value;
+        }
+    }
+
+    private async Task CreateExamAsync()
+    {
+        if (!_newExamSemesterId.HasValue || !_newExamStartDate.HasValue || !_newExamEndDate.HasValue)
+        {
+            _error = new UserFriendlyError(
+                "EXAM_FORM_INCOMPLETE",
+                "Vui lòng chọn đầy đủ Học kỳ, Ngày bắt đầu và Ngày kết thúc kỳ thi.",
+                null);
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new CreateExamCommand(
+            Code: _newExamCode.Trim(),
+            Name: _newExamName.Trim(),
+            SemesterId: _newExamSemesterId.Value,
+            ExamType: _newExamType,
+            StartDate: DateOnly.FromDateTime(_newExamStartDate.Value),
+            EndDate: DateOnly.FromDateTime(_newExamEndDate.Value),
+            Description: _newExamDescription));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _showCreateExamForm = false;
+            _newExamCode = string.Empty;
+            _newExamName = string.Empty;
+            _newExamDescription = null;
+            _successMessage = "Đã khởi tạo kỳ thi mới thành công. Vui lòng thêm các lớp học phần đã được Chủ nhiệm phê duyệt tư cách dự thi vào kỳ thi.";
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(res.Value);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task OpenExamDetailAsync(Guid examId)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new GetExamDetailQuery(examId));
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _selectedExam = res.Value;
+            _showEditExamHeaderForm = false;
+            _showCancelExamBox = false;
+            _editingSessionSubjectExamId = null;
+            _editingStaffingSubjectExamId = null;
+            _lastScheduleCheckResult = null;
+
+            if (_selectedExam.CanCurrentUserManage && _selectedExam.Status == ExamStatus.Draft && !_selectedExam.IsCancelled)
+            {
+                await LoadApprovedOfferingsForSelectedExamAsync();
+            }
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task OpenAssignedRoomFromDutyAsync(StaffAssignedExamDutyItemDto duty)
+    {
+        await OpenExamDetailAsync(duty.ExamId);
+        if (_selectedExam is not null)
+        {
+            _expandedCandidatesSubjectExamId = duty.SubjectExamId;
+            _candidateRoomFilterId = duty.SessionRoomId;
+        }
+    }
+
+    private async Task LoadApprovedOfferingsForSelectedExamAsync()
+    {
+        if (_selectedExam is null || !_selectedExam.CanCurrentUserManage)
+        {
+            _approvedOfferingSelectOptions = [];
+            return;
+        }
+
+        var res = await Dispatcher.SendAsync(new GetApprovedOfferingsForExamQuery(_selectedExam.SemesterId, _selectedExam.Id));
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _approvedOfferingSelectOptions = res.Value
+                .Select(o => new SelectOption<Guid?>(o.CourseOfferingId, o.DisplayLabel))
+                .ToList();
+        }
+    }
+
+    private void BeginEditExamHeader()
+    {
+        if (_selectedExam is null)
+        {
+            return;
+        }
+
+        _editExamName = _selectedExam.Name;
+        _editExamStartDate = _selectedExam.StartDate.ToDateTime(TimeOnly.MinValue);
+        _editExamEndDate = _selectedExam.EndDate.ToDateTime(TimeOnly.MinValue);
+        _editExamDescription = _selectedExam.Description;
+        _editExamPostPublishReason = null;
+        _showEditExamHeaderForm = true;
+    }
+
+    private async Task UpdateExamHeaderAsync()
+    {
+        if (_selectedExam is null || !_editExamStartDate.HasValue || !_editExamEndDate.HasValue)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new UpdateExamHeaderCommand(
+            ExamId: _selectedExam.Id,
+            Name: _editExamName.Trim(),
+            StartDate: DateOnly.FromDateTime(_editExamStartDate.Value),
+            EndDate: DateOnly.FromDateTime(_editExamEndDate.Value),
+            Description: _editExamDescription,
+            PostPublishReason: _editExamPostPublishReason));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _showEditExamHeaderForm = false;
+            _successMessage = "Đã cập nhật thông tin kỳ thi thành công.";
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(_selectedExam.Id);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ConfirmCancelExamAsync()
+    {
+        if (_selectedExam is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var examId = _selectedExam.Id;
+        var res = await Dispatcher.SendAsync(new CancelExamCommand(examId, _cancelExamReasonInput ?? string.Empty));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _showCancelExamBox = false;
+            _cancelExamReasonInput = null;
+            _successMessage = "Đã hủy kỳ thi và lưu vết lịch sử thành công.";
+            await ReloadAllAsync();
+            if (_exams.Any(x => x.Id == examId))
+            {
+                await OpenExamDetailAsync(examId);
+            }
+            else
+            {
+                _selectedExam = null;
+            }
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task AddSubjectExamAsync()
+    {
+        if (_selectedExam is null || !_addSubjectOfferingId.HasValue)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new AddSubjectExamCommand(
+            ExamId: _selectedExam.Id,
+            CourseOfferingId: _addSubjectOfferingId.Value,
+            ExamFormat: _addSubjectFormat,
+            DurationMinutes: _addSubjectDurationMinutes,
+            Notes: _addSubjectNotes));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _addSubjectOfferingId = null;
+            _addSubjectNotes = null;
+            _expandedCandidatesSubjectExamId = res.Value;
+            _candidateRoomFilterId = null;
+            _successMessage = "Đã đưa môn học phần vào kỳ thi và cấp Số báo danh (001, 002...) thành công. Tiếp theo vui lòng xếp Ca thi & Phân phòng.";
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(_selectedExam.Id);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void OpenScheduleSessionEditor(SubjectExamDetailDto se)
+    {
+        _editingSessionSubjectExamId = se.Id;
+        _editingStaffingSubjectExamId = null;
+        _lastScheduleCheckResult = null;
+
+        var defaultDate = se.SessionDate ?? _selectedExam?.StartDate ?? DateOnly.FromDateTime(DateTime.Today);
+        _sessionDateInput = defaultDate.ToDateTime(TimeOnly.MinValue);
+
+        if (se.StartTime.HasValue && se.EndTime.HasValue)
+        {
+            _sessionStartTimeText = se.StartTime.Value.ToString("HH:mm");
+            _sessionEndTimeText = se.EndTime.Value.ToString("HH:mm");
+        }
+        else
+        {
+            ApplyPresetTime("07:30", se.DurationMinutes);
+        }
+
+        _sessionNotesInput = se.SessionNotes;
+        _selectedRoomIdsInput = se.Rooms
+            .OrderBy(r => r.RoomOrderNumber)
+            .Select(r => r.ExamRoomId)
+            .ToList();
+        _sessionPostPublishReasonInput = null;
+    }
+
+    private void ApplyPresetTime(string startHhMm, int durationMinutes)
+    {
+        _sessionStartTimeText = startHhMm;
+        if (TimeOnly.TryParseExact(startHhMm, "HH:mm", out var start))
+        {
+            _sessionEndTimeText = start.AddMinutes(Math.Max(15, durationMinutes)).ToString("HH:mm");
+        }
+    }
+
+    private int CalculateSelectedRoomsCapacity()
+    {
+        if (_selectedRoomIdsInput is null)
+        {
+            return 0;
+        }
+
+        var selectedSet = _selectedRoomIdsInput.ToHashSet();
+        return _examRooms
+            .Where(r => r.IsActive && selectedSet.Contains(r.Id))
+            .Sum(r => r.Capacity);
+    }
+
+    private bool TryParseSessionDateAndTimes(out DateOnly sessionDate, out TimeOnly startTime, out TimeOnly endTime)
+    {
+        sessionDate = default;
+        startTime = default;
+        endTime = default;
+
+        if (!_sessionDateInput.HasValue)
+        {
+            _error = new UserFriendlyError("EXAM_SESSION_DATE_REQUIRED", "Vui lòng chọn Ngày thi cho ca thi.", null);
+            return false;
+        }
+
+        if (!TimeOnly.TryParseExact(_sessionStartTimeText.Trim(), ["H:mm", "HH:mm"], out startTime)
+            || !TimeOnly.TryParseExact(_sessionEndTimeText.Trim(), ["H:mm", "HH:mm"], out endTime))
+        {
+            _error = new UserFriendlyError(
+                "EXAM_TIME_FORMAT_INVALID",
+                "Giờ bắt đầu và Giờ kết thúc ca thi phải nhập đúng định dạng 24 giờ GG:PP (ví dụ: 07:30 và 09:00).",
+                null);
+            return false;
+        }
+
+        sessionDate = DateOnly.FromDateTime(_sessionDateInput.Value);
+        return true;
+    }
+
+    private async Task PreviewScheduleConflictsAsync(SubjectExamDetailDto se)
+    {
+        if (!TryParseSessionDateAndTimes(out var sessionDate, out var startTime, out var endTime))
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+
+        var roomIds = se.RequiresPhysicalRoom
+            ? (_selectedRoomIdsInput?.ToList() ?? [])
+            : [];
+
+        var res = await Dispatcher.SendAsync(new CheckExamSessionScheduleQuery(
+            SubjectExamId: se.Id,
+            SessionDate: sessionDate,
+            StartTime: startTime,
+            EndTime: endTime,
+            SelectedExamRoomIds: roomIds));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _lastScheduleCheckResult = res.Value;
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task SaveSessionAndAllocateRoomsAsync(SubjectExamDetailDto se)
+    {
+        if (_selectedExam is null || !TryParseSessionDateAndTimes(out var sessionDate, out var startTime, out var endTime))
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var roomIds = se.RequiresPhysicalRoom
+            ? (_selectedRoomIdsInput?.ToList() ?? [])
+            : [];
+
+        var res = await Dispatcher.SendAsync(new ScheduleSessionAndAllocateRoomsCommand(
+            SubjectExamId: se.Id,
+            SessionDate: sessionDate,
+            StartTime: startTime,
+            EndTime: endTime,
+            SelectedExamRoomIds: roomIds,
+            SessionNotes: _sessionNotesInput,
+            PostPublishReason: _sessionPostPublishReasonInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _editingSessionSubjectExamId = null;
+            _lastScheduleCheckResult = null;
+            _successMessage = se.RequiresPhysicalRoom
+                ? "Đã lưu ca thi và tự động phân phòng tuần tự theo SBD thành công (đảm bảo mỗi phòng chỉ gồm thí sinh của 1 lớp)."
+                : "Đã lưu lịch ca nộp Tiểu luận thành công.";
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(_selectedExam.Id);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task OpenStaffingEditorAsync(SubjectExamDetailDto se)
+    {
+        _isBusy = true;
+        _error = null;
+        _editingSessionSubjectExamId = null;
+
+        var lookupRes = await Dispatcher.SendAsync(new GetExamStaffingLookupsQuery(
+            se.RequiresFacultyLecturerPresence ? se.FacultyId : null));
+
+        _isBusy = false;
+
+        if (!lookupRes.IsSuccess || lookupRes.Value is null)
+        {
+            _error = lookupRes.Error;
+            return;
+        }
+
+        _staffInvigilatorSelectOptions = lookupRes.Value.ActiveStaffOptions
+            .Select(s => new SelectOption<Guid?>(s.StaffId, s.DisplayLabel))
+            .ToList();
+
+        _oralLecturerSelectOptions = lookupRes.Value.ActiveLecturerOptions
+            .Select(l => new SelectOption<Guid>(l.LecturerId, l.DisplayLabel))
+            .ToList();
+
+        _staffingDraftRows = se.Rooms
+            .OrderBy(r => r.RoomOrderNumber)
+            .Select(r => new RoomStaffingDraftRow
+            {
+                SessionRoomId = r.Id,
+                RoomCode = r.RoomCode,
+                AssignedCandidateCount = r.AssignedCandidateCount,
+                FirstSbd = r.FirstSbd,
+                LastSbd = r.LastSbd,
+                Invigilator1StaffId = r.Invigilator1StaffId,
+                Invigilator2StaffId = r.Invigilator2StaffId,
+                OralLecturerIds = r.RequiredOralLecturers.Select(l => l.LecturerId).ToList()
+            })
+            .ToList();
+
+        _staffingPostPublishReasonInput = null;
+        _editingStaffingSubjectExamId = se.Id;
+    }
+
+    private async Task SaveRoomStaffingAsync(Guid subjectExamId)
+    {
+        if (_selectedExam is null)
+        {
+            return;
+        }
+
+        if (_staffingDraftRows.Any(r => !r.Invigilator1StaffId.HasValue || !r.Invigilator2StaffId.HasValue))
+        {
+            _error = new UserFriendlyError(
+                "INVIGILATOR_SELECTION_INCOMPLETE",
+                "Mỗi phòng thi bắt buộc chọn đủ 02 Cán bộ coi thi khác nhau.",
+                null);
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var inputs = _staffingDraftRows
+            .Select(r => new SessionRoomStaffingInputDto(
+                SessionRoomId: r.SessionRoomId,
+                Invigilator1StaffId: r.Invigilator1StaffId!.Value,
+                Invigilator2StaffId: r.Invigilator2StaffId!.Value,
+                RequiredOralLecturerIds: r.OralLecturerIds.ToList()))
+            .ToList();
+
+        var res = await Dispatcher.SendAsync(new AssignSessionRoomStaffingCommand(
+            SubjectExamId: subjectExamId,
+            RoomStaffings: inputs,
+            PostPublishReason: _staffingPostPublishReasonInput));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _editingStaffingSubjectExamId = null;
+            _successMessage = "Đã lưu phân công Cán bộ coi thi và đồng bộ phạm vi quyền phòng thi thành công.";
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(_selectedExam.Id);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task ReconcileExamEligibilityAsync(Guid examId)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new ReconcileExamCandidatesEligibilityCommand(
+            examId,
+            "Phòng QLĐT chủ động đối soát lại điều kiện dự thi và trạng thái học viên"));
+
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            _successMessage = res.Value.SummaryMessage;
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(examId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task PublishExamAsync(Guid examId)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new PublishExamCommand(
+            examId,
+            "Phòng Quản lý đào tạo công bố chính thức lịch thi, danh sách phòng thi và số báo danh"));
+
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã công bố chính thức Lịch thi, Phòng thi & Số báo danh! Học viên, Giảng viên và Cán bộ coi thi đã có thể tra cứu theo đúng phạm vi được phân quyền.";
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(examId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private async Task StartExamInProgressAsync(Guid examId)
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        var res = await Dispatcher.SendAsync(new StartExamInProgressCommand(examId));
+        _isBusy = false;
+
+        if (res.IsSuccess)
+        {
+            _successMessage = "Đã đối soát lần cuối điều kiện dự thi và chuyển kỳ thi sang trạng thái Đang tổ chức thi.";
+            await ReloadAllAsync();
+            await OpenExamDetailAsync(examId);
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private void ToggleCandidatesPanel(Guid subjectExamId, Guid? sessionRoomId)
+    {
+        if (_expandedCandidatesSubjectExamId == subjectExamId && _candidateRoomFilterId == sessionRoomId)
+        {
+            _expandedCandidatesSubjectExamId = null;
+            _candidateRoomFilterId = null;
+            return;
+        }
+
+        _expandedCandidatesSubjectExamId = subjectExamId;
+        _candidateRoomFilterId = sessionRoomId;
+    }
+
+    private IReadOnlyList<ExamCandidateItemDto> GetFilteredCandidates(SubjectExamDetailDto se)
+    {
+        IEnumerable<ExamCandidateItemDto> query = se.Candidates;
+
+        if (_candidateRoomFilterId.HasValue)
+        {
+            query = query.Where(c => c.SessionRoomId == _candidateRoomFilterId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(_candidateSearchTerm))
+        {
+            var kw = _candidateSearchTerm.Trim();
+            query = query.Where(c =>
+                c.CandidateNumberSbd.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                || c.StudentCode.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                || c.StudentFullName.Contains(kw, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return query.OrderBy(c => c.CandidateOrderNumber).ToList();
+    }
+
+    private void BeginEditExamRoom(ExamRoomItemDto room)
+    {
+        _editingRoomId = room.Id;
+        _roomFormCode = room.Code;
+        _roomFormName = room.Name;
+        _roomFormLocation = room.BuildingOrLocation;
+        _roomFormCapacity = room.Capacity;
+        _roomFormIsActive = room.IsActive;
+        _roomFormNotes = room.Notes;
+    }
+
+    private void ResetRoomForm()
+    {
+        _editingRoomId = null;
+        _roomFormCode = string.Empty;
+        _roomFormName = string.Empty;
+        _roomFormLocation = string.Empty;
+        _roomFormCapacity = 30;
+        _roomFormIsActive = true;
+        _roomFormNotes = null;
+    }
+
+    private async Task SaveExamRoomAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _successMessage = null;
+
+        if (_editingRoomId.HasValue)
+        {
+            var res = await Dispatcher.SendAsync(new UpdateExamRoomCommand(
+                ExamRoomId: _editingRoomId.Value,
+                Name: _roomFormName.Trim(),
+                BuildingOrLocation: _roomFormLocation.Trim(),
+                Capacity: _roomFormCapacity,
+                IsActive: _roomFormIsActive,
+                Notes: _roomFormNotes));
+
+            _isBusy = false;
+
+            if (res.IsSuccess)
+            {
+                ResetRoomForm();
+                _successMessage = "Đã cập nhật thông tin phòng thi cố định thành công.";
+                await ReloadAllAsync();
+            }
+            else
+            {
+                _error = res.Error;
+            }
+        }
+        else
+        {
+            var res = await Dispatcher.SendAsync(new CreateExamRoomCommand(
+                Code: _roomFormCode.Trim(),
+                Name: _roomFormName.Trim(),
+                BuildingOrLocation: _roomFormLocation.Trim(),
+                Capacity: _roomFormCapacity,
+                Notes: _roomFormNotes));
+
+            _isBusy = false;
+
+            if (res.IsSuccess)
+            {
+                ResetRoomForm();
+                _successMessage = "Đã thêm phòng thi cố định mới vào danh mục thành công.";
+                await ReloadAllAsync();
+            }
+            else
+            {
+                _error = res.Error;
+            }
+        }
+    }
+
+    private async Task ExportExamFileAsync(
+        Guid examId,
+        Guid? subjectExamId,
+        Guid? sessionRoomId,
+        ExamExportFormat format)
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await Dispatcher.SendAsync(new ExportExamScheduleOrRoomRosterQuery(
+            ExamId: examId,
+            SubjectExamId: subjectExamId,
+            SessionRoomId: sessionRoomId,
+            Format: format));
+
+        _isBusy = false;
+
+        if (res.IsSuccess && res.Value is not null)
+        {
+            var base64 = Convert.ToBase64String(res.Value.FileBytes);
+            await JsRuntime.InvokeVoidAsync(
+                "asetDownloadBase64File",
+                res.Value.FileName,
+                res.Value.ContentType,
+                base64);
+            _successMessage = $"Đã kết xuất tệp '{res.Value.FileName}' thành công.";
+        }
+        else
+        {
+            _error = res.Error;
+        }
+    }
+
+    private static string GetExamStatusBadgeClass(ExamStatus status) => status switch
+    {
+        ExamStatus.Published => "aset-badge-success",
+        ExamStatus.InProgress => "aset-badge-info",
+        ExamStatus.Completed => "aset-badge-neutral",
+        ExamStatus.Locked => "aset-badge-neutral",
+        _ => "aset-badge-warning"
+    };
+}

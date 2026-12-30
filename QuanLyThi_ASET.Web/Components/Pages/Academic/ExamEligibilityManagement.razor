@@ -19,6 +19,13 @@
     </div>
 
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        @if (_canViewExams)
+        {
+            <RadzenButton Text="Mở Lịch thi & Phân phòng"
+                          Icon="event_seat"
+                          ButtonStyle="ButtonStyle.Light"
+                          Click="@(() => Navigation.NavigateTo("/ky-thi/lich-thi-va-phan-phong"))" />
+        }
         @if (_canViewComponentGrades)
         {
             <RadzenButton Text="Xem Điểm thành phần (BP)"
@@ -879,6 +886,7 @@
 
     private ActiveSessionValidationDto? _liveUser;
     private bool _canManageEligibility;
+    private bool _canViewExams;
     private bool _canViewComponentGrades;
     private bool _canViewAttendance;
     private bool _canViewClassJournals;
@@ -964,6 +972,8 @@
         }
 
         _canManageEligibility = _liveUser.Permissions.Contains(PermissionCatalog.Eligibility.Manage);
+        _canViewExams = _liveUser.Permissions.Contains(PermissionCatalog.Examination.ViewSchedule)
+                        || _liveUser.Permissions.Contains(PermissionCatalog.Examination.ManageExams);
         _canViewComponentGrades = _liveUser.Permissions.Contains(PermissionCatalog.Grades.ViewGrades);
         _canViewAttendance = _liveUser.Permissions.Contains(PermissionCatalog.Attendance.View);
         _canViewClassJournals = _liveUser.Permissions.Contains(PermissionCatalog.ClassJournal.View);

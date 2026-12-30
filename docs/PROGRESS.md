@@ -1,8 +1,8 @@
 # QuanLyThi_ASET – Tiến độ Triển khai (PROGRESS)
 
 **Tên project:** `QuanLyThi_ASET`  
-**Cập nhật gần nhất:** 29/12/2026 (Gộp **Slice 4** với phần bổ sung Slice 1–2 và Slice 3A – `DEC-ADR-019`, `DEC-ADR-020`, `DEC-ADR-022`)  
-**Slice hiện tại:** Hoàn thành **Slice 4** – Sẵn sàng chuyển sang **Slice 5 (Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi)**
+**Cập nhật gần nhất:** 30/12/2026 (Hoàn thành **Slice 5** – `DEC-ADR-020`, `DEC-ADR-022`, `DEC-ADR-023`)  
+**Slice hiện tại:** Hoàn thành **Slice 5** – Sẵn sàng chuyển sang **Slice 6 (Điểm danh ca thi, biên bản coi thi, đăng ký thi lại/cải thiện, nhập điểm `CP`, `GradeAttempts` và tính điểm tổng kết `HP`)**
 
 ---
 
@@ -21,8 +21,8 @@
 | **Bổ sung Slice 3A** | Kiểm tra trùng lịch khi nhiều người lưu cùng lúc (`FR-TT-005`) | **Hoàn thành (27/12/2026)** | Build 0 warnings/0 errors; **209/209 tests xanh**; không có migration mới |
 | **Slice 3D** | Xét tư cách dự thi, Chủ nhiệm phê duyệt cuối cùng và biên bản `ApprovalSnapshot` bất biến | **Hoàn thành (29/12/2026)** | Build 0 warnings/0 errors; 132/132 tests xanh; Migration `AddExamEligibilityReviewsAndImmutableSnapshots` hoàn tất |
 | **Slice 4** | Điểm thành phần (`KTTX/TH/GHP`), xác nhận khoa, yêu cầu sửa điểm & nối trực tiếp `BP` sang Xét tư cách dự thi | **Hoàn thành (29/12/2026)** | Build 0 warnings/0 errors; **148/148 tests xanh**; Migration `[Grade]` `InitialComponentGradesAndCorrectionWorkflow` hoàn tất |
-| **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | Chờ triển khai | Bước tiếp theo |
-| **Slice 6** | Điểm danh ca thi, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chưa bắt đầu | — |
+| **Slice 5** | Kỳ thi, ca/phòng thi, lập thí sinh từ `ApprovalSnapshot`, phân phòng tự động, SBD, cán bộ coi thi | **Hoàn thành (30/12/2026)** | Build 0 warnings/0 errors; **264/264 tests xanh**; Migration `[Examination]` `InitialExaminationSchedulingAndAllocation` hoàn tất |
+| **Slice 6** | Điểm danh ca thi, biên bản, nhập `CP`, attempts, công thức `HP`, thi lại/cải thiện/bổ sung | Chờ triển khai | Bước tiếp theo |
 | **Slice 7** | Phúc khảo `CP`, duyệt/khóa/công bố và mở khóa bảng điểm | Chưa bắt đầu | — |
 | **Slice 8** | Thông báo, deadline, Dashboard theo vai trò, báo cáo Excel/PDF, tìm kiếm, Audit UI | Chưa bắt đầu | — |
 | **Slice 9** | Hardening bảo mật/hiệu năng, Seed Data hoàn chỉnh, E2E Playwright, đóng gói Windows | Chưa bắt đầu | — |
@@ -204,3 +204,36 @@
    - Đăng nhập `qldt_demo` (`Aset@2026`) → chuyển sang tab **Phiếu yêu cầu sửa điểm sau xác nhận** để mở khóa có chọn lọc học viên trong phiếu kèm lý do bắt buộc, xuất bảng điểm Excel/PDF.
    - Đăng nhập `chunhiem_b1` (`Aset@2026`) → vào `/hoc-thuat/xet-tu-cach-du-thi` kiểm chứng điểm bộ phận `BP` thật từ phân hệ `[Grade]` tự động đồng bộ trực tiếp sang biên bản xét tư cách dự thi.
    - Đăng nhập `hocvien_01` (`Aset@2026`) → vào `/diem/diem-thanh-phan` để xem giao diện **Tra cứu Điểm thành phần Cá nhân** chỉ hiển thị các học phần đã được Khoa xác nhận.
+
+---
+
+## 13. Chi tiết hạng mục đã hoàn thành ở Slice 5
+
+1. **Khởi tạo Schema `[Examination]` đầu tiên (`20261230020907_InitialExaminationSchedulingAndAllocation`):**
+   - Khởi tạo 9 bảng nghiệp vụ trên `ExaminationDbContext` (`[Examination]`): `ExamRooms`, `Exams`, `SubjectExams`, `ExamSessions`, `SessionRooms`, `ExamCandidates`, `InvigilatorAssignments`, `RequiredLecturerAssignments`, `ExamScheduleChangeHistories` với `decimal(4,2)` cho `SnapshotComponentGradeBp`, `rowversion` kiểm soát đồng thời và `DeleteBehavior.Restrict`.
+   - Cài đặt hệ thống Filtered Unique Indexes khóa chặt các bất biến ở tầng CSDL: `UX_ExamRooms_Code`, `UX_Exams_Code`, `UX_SubjectExams_Exam_CourseOffering` (mỗi lớp học phần xuất hiện tối đa 1 lần trong 1 kỳ thi – không bao giờ chia 1 lớp ra 2 ca của cùng môn theo `FR-EX-006`), `UX_ExamSessions_SubjectExamId`, `UX_SessionRooms_Session_ExamRoom`, `UX_ExamCandidates_SubjectExam_Student`, `UX_ExamCandidates_SubjectExam_Sbd`, `UX_InvigilatorAssignments_ActiveSlot` và `UX_RequiredLecturerAssignments_ActiveRoomLecturer`.
+   - Khóa bất biến cứng bảng nhật ký `ExamScheduleChangeHistories` tại `ExaminationDbContext.EnforceImmutableExamScheduleHistories()` (`EXAM_HISTORY_IMMUTABLE` – `FR-EX-019..022`).
+2. **Tiếp nhận Bản chốt `ApprovalSnapshot`, Cấp SBD 3 chữ số (`001`..) & Phân phòng Tuần tự Không Ghép Lớp (`FR-EX-001..011`, `DEC-ADR-020 #2`, `DEC-ADR-023 #1`):**
+   - Chỉ cho phép đưa Lớp học phần vào Kỳ thi khi đã có **Biên bản xét tư cách dự thi do Chủ nhiệm lớp phê duyệt chốt** (`IEligibilityApprovedCandidateProvider`, mã lỗi `EXAM_MISSING_HOMEROOM_APPROVED_SNAPSHOT`).
+   - **Định dạng SBD 3 chữ số (`1.B` – `DEC-ADR-023 #1`):** Đánh số thứ tự `001`, `002`, `003`... (`D3`) cố định trong phạm vi từng lớp/môn thi, giữ nguyên không đổi khi tách sang nhiều phòng thi:
+     - Kỳ thi kết thúc học phần (`EndOfCourse`): sắp xếp theo thứ tự danh sách lớp học phần (`RosterOrderNumber`), tie-break theo `StudentCode`.
+     - Kỳ thi lại / cải thiện / bổ sung (`Retake` / `Improvement` / `Supplementary`): sắp xếp theo tên tiếng Việt (`GivenName -> FamilyAndMiddleName` theo chuẩn `vi-VN`), tie-break theo `StudentCode`.
+   - **Phân phòng tuần tự tuyệt đối không trộn nhiều lớp (`DEC-ADR-020 #2`):** Mọi `SessionRoom` ở cả 4 loại kỳ thi đều gắn cứng với duy nhất 1 `ClassId`, lấp đầy tuần tự từ SBD `001` không vượt `ExamRoom.Capacity`, chặn chọn thiếu sức chứa (`EXAM_INSUFFICIENT_ROOM_CAPACITY`) hoặc chọn thừa phòng trống (`EXAM_SURPLUS_EMPTY_ROOM`), đồng thời xử lý đúng quy tắc `Tiểu luận` không dùng phòng vật lý (`FR-EX-005`).
+3. **Khóa Ngày `sp_getapplock`, Kiểm tra Xung đột 4 Chiều, Cảnh báo Tham khảo Thời khóa biểu Slice 3A & Đồng bộ Quyền `COI_THI` (`FR-EX-012..014`, `DEC-ADR-022`, `DEC-ADR-023 #2`):**
+   - Tuần tự hóa các thao tác xếp ca thi / phân công coi thi / công bố lịch thi theo ngày thi bằng `ExamScheduleDateLock` (`sp_getapplock` trên khóa `"ExaminationSchedule:{yyyy-MM-dd}"` sắp xếp tăng dần theo ngày trong `SqlTransaction`), chống triệt để race condition khi nhiều cán bộ `QLĐT` lưu đồng thời.
+   - Chặn cứng xung đột 4 chiều giữa các Ca thi: (1) Phòng thi, (2) Học viên liên lớp (`PLATOON` ↔ `CUSTOM`), (3) Cán bộ coi thi (cố định đúng 2 cán bộ khác nhau / phòng), (4) Giảng viên Khoa chuyên môn bắt buộc hiện diện tại phòng thi Vấn đáp (`ORAL_LECTURER_WRONG_FACULTY`, `ORAL_EXAM_LECTURER_REQUIRED`).
+   - Đối chiếu không chặn (`TimetableAdvisoryWarnings` – `2.A`, `DEC-ADR-023 #2`) với Thời khóa biểu giảng dạy Slice 3A khi ngày thi trùng ngày có buổi học dự kiến chưa hủy của cùng Lớp, Phòng hoặc Giảng viên vấn đáp.
+   - Tự động đồng bộ nguyên tử vai trò `COI_THI` kèm phạm vi `DataScopeType.SessionRoom` cho tài khoản liên kết của cán bộ coi thi (`DEC-ADR-022 #3`), đồng thời tự động gán ngay vai trò `COI_THI` + `SessionRoom` khi tạo mới tài khoản cho hồ sơ nhân sự đã được phân công coi thi trước đó (`DEC-ADR-022 #4`) và bổ sung bộ chọn phạm vi **Phòng thi theo ca** trên màn hình Quản lý tài khoản `/quan-tri/tai-khoan`.
+4. **Rút Thí sinh Tại chỗ (`In-Place Removal`), Công bố Chuyển trạng thái Học phần, Tra cứu Phân quyền & Xuất Excel/PDF (`FR-EX-017..022`, `DEC-ADR-020 #3`, `DEC-ADR-023 #3`):**
+   - Đối soát liên tục điều kiện dự thi trước công bố, tại mốc bắt đầu kỳ thi và trong suốt quá trình `InProgress`: khi học viên mất điều kiện (ví dụ đổi trạng thái sang `Bảo lưu`/`Thôi học` hoặc mất xác nhận `BP`), hệ thống rút thí sinh **tại chỗ** (`RemovedIneligible`, lưu `PreviousSessionRoomCode`, giảm sĩ số phòng), **giữ nguyên tuyệt đối phòng thi và SBD của toàn bộ thí sinh còn lại**, ghi `ExamScheduleChangeHistories` (JSON Trước/Sau), `AuditLogs` và `OutboxMessages`.
+   - Khi công bố chính thức kỳ thi `EndOfCourse`, tự động chuyển trạng thái các `CourseOffering` thuộc kỳ thi từ `Open`/`Teaching` sang `Examination` (`Đang tổ chức thi` – `3: Có`, `DEC-ADR-023 #3`). Mọi chỉnh sửa sau công bố bắt buộc nhập lý do lưu vết Trước/Sau.
+   - Xây dựng giao diện tiếng Việt dễ sử dụng tại `/ky-thi/lich-thi-va-phan-phong` (chế độ cá nhân cho `HOC_VIEN`, tab nhiệm vụ coi thi trực diện cho `COI_THI`, không gian điều phối đầy đủ cho `QLĐT`, xuất lịch thi & danh sách phòng thi kèm SBD ra **Excel `.xlsx`** và **PDF `%PDF-1.4`**) cùng `ExaminationDemoSeeder` khớp `DemoSessionRoomId` cho tài khoản mẫu `coithi_01`.
+
+---
+
+## 14. Hướng dẫn Demo & Kiểm tra Slice 5
+1. Chạy `dotnet test QuanLyThi_ASET.sln` (**`264/264 Passed`**).
+2. Chạy `dotnet run --project QuanLyThi_ASET.Web` và truy cập `/ky-thi/lich-thi-va-phan-phong`:
+   - Đăng nhập `qldt_demo` (`Aset@2026`) → xem 5 thẻ KPI kỳ thi, quản lý **Danh mục Phòng thi cố định**, mở kỳ thi mẫu hoặc tạo kỳ thi mới, đưa lớp học phần đã được Chủ nhiệm phê duyệt tư cách dự thi vào kỳ thi để cấp SBD (`001, 002...`), xếp ca thi & tự động phân phòng tuần tự, bấm **"Kiểm tra xung đột 4 chiều"**, phân công 2 cán bộ coi thi / phòng (và giảng viên Khoa cho môn Vấn đáp), đối soát điều kiện dự thi, công bố chính thức lịch thi và kết xuất **Excel (`.xlsx`) / PDF** theo toàn kỳ, từng môn hoặc từng phòng thi.
+   - Đăng nhập `coithi_01` (`Aset@2026`) → hệ thống mở thẳng tab **Lịch coi thi & Vấn đáp của tôi**, chỉ hiển thị đúng phòng thi `P.101` được giao coi thi và cho phép xem/tải danh sách SBD của riêng phòng `P.101`.
+   - Đăng nhập `hocvien_01` (`Aset@2026`) → xem màn hình **Tra cứu Lịch thi, Phòng thi & Số báo danh Cá nhân** hiển thị ngày giờ thi, phòng thi và SBD `001` nổi bật của riêng mình.

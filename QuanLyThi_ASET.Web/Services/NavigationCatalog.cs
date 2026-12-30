@@ -99,6 +99,18 @@ public static class NavigationCatalog
                 ]),
 
             new(
+                Title: "Kỳ thi, Lịch thi & Phân phòng",
+                Href: "/ky-thi/lich-thi-va-phan-phong",
+                Icon: "event_seat",
+                GroupName: "TỔ CHỨC KỲ THI & LỊCH THI",
+                AnyOfPermissions:
+                [
+                    PermissionCatalog.Examination.ViewSchedule,
+                    PermissionCatalog.Examination.ManageExams,
+                    PermissionCatalog.Examination.RecordAttendanceAndIncidents
+                ]),
+
+            new(
                 Title: "Điểm thành phần (KTTX, TH, GHP)",
                 Href: "/diem/diem-thanh-phan",
                 Icon: "grading",

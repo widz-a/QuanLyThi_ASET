@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuanLyThi_ASET.Application.Abstractions;
 using QuanLyThi_ASET.Application.Features.Academic;
 using QuanLyThi_ASET.Application.Features.Audit;
+using QuanLyThi_ASET.Application.Features.Examination;
 using QuanLyThi_ASET.Application.Features.Grade;
 using QuanLyThi_ASET.Application.Features.Identity;
 using QuanLyThi_ASET.Application.Features.Personnel;
@@ -102,6 +103,7 @@ public static class DependencyInjection
         services.AddScoped<ExamEligibilityService>();
         services.AddScoped<IExamEligibilityService>(sp => sp.GetRequiredService<ExamEligibilityService>());
         services.AddScoped<IEligibilityApprovedCandidateProvider>(sp => sp.GetRequiredService<ExamEligibilityService>());
+        services.AddScoped<IExaminationService, ExaminationService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemHealthQueryService, SystemHealthQueryService>();

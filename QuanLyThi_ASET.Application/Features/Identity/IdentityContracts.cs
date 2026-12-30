@@ -122,7 +122,8 @@ public sealed record AccountManagementLookupsDto(
     IReadOnlyList<UnlinkedStaffLookupDto> UnlinkedStaff,
     IReadOnlyList<ScopeTargetLookupDto> Faculties,
     IReadOnlyList<ScopeTargetLookupDto> Classes,
-    IReadOnlyList<ScopeTargetLookupDto> CourseOfferings);
+    IReadOnlyList<ScopeTargetLookupDto> CourseOfferings,
+    IReadOnlyList<ScopeTargetLookupDto>? SessionRooms = null);
 
 /// <summary>
 /// Application boundary for ASP.NET Core Identity + Custom RBAC/Data Scope operations in [Identity] schema.

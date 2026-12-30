@@ -478,6 +478,20 @@
                                                     Style="width: 100%;" />
                                 </div>
                             }
+                            else if (_addScopeType == DataScopeType.SessionRoom)
+                            {
+                                <div style="flex: 1; min-width: 260px;">
+                                    <label style="display: block; font-size: 12px; margin-bottom: 3px; color: #475569;">Chọn Ca / Phòng thi (dành cho Cán bộ coi thi)</label>
+                                    <RadzenDropDown TValue="Guid?"
+                                                    Data="@(_lookups?.SessionRooms ?? [])"
+                                                    TextProperty="DisplayLabel"
+                                                    ValueProperty="Id"
+                                                    @bind-Value="_addScopeTargetId"
+                                                    AllowFiltering="true"
+                                                    Placeholder="Tìm và chọn Ca / Phòng thi..."
+                                                    Style="width: 100%;" />
+                                </div>
+                            }
 
                             <RadzenButton Text="Thêm vào danh sách"
                                           Icon="add"
@@ -754,7 +768,8 @@
         new(DataScopeType.Institution, DataScopeType.Institution.ToVietnamese()),
         new(DataScopeType.Faculty, DataScopeType.Faculty.ToVietnamese()),
         new(DataScopeType.Class, DataScopeType.Class.ToVietnamese()),
-        new(DataScopeType.CourseOffering, DataScopeType.CourseOffering.ToVietnamese())
+        new(DataScopeType.CourseOffering, DataScopeType.CourseOffering.ToVietnamese()),
+        new(DataScopeType.SessionRoom, DataScopeType.SessionRoom.ToVietnamese())
     ];
 
     [SupplyParameterFromQuery(Name = "studentId")]
@@ -1367,7 +1382,7 @@
 
         if (!_addScopeTargetId.HasValue)
         {
-            _error = new UserFriendlyError("SCOPE_TARGET_REQUIRED", "Vui lòng chọn Khoa, Lớp hoặc Học phần từ danh sách trước khi bấm Thêm.", null);
+            _error = new UserFriendlyError("SCOPE_TARGET_REQUIRED", "Vui lòng chọn Khoa, Lớp, Học phần hoặc Ca/Phòng thi từ danh sách trước khi bấm Thêm.", null);
             return;
         }
 
@@ -1376,6 +1391,7 @@
             DataScopeType.Faculty => _lookups?.Faculties.FirstOrDefault(x => x.Id == _addScopeTargetId.Value),
             DataScopeType.Class => _lookups?.Classes.FirstOrDefault(x => x.Id == _addScopeTargetId.Value),
             DataScopeType.CourseOffering => _lookups?.CourseOfferings.FirstOrDefault(x => x.Id == _addScopeTargetId.Value),
+            DataScopeType.SessionRoom => (_lookups?.SessionRooms ?? []).FirstOrDefault(x => x.Id == _addScopeTargetId.Value),
             _ => null
         };
 

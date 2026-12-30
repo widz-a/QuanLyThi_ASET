@@ -67,6 +67,8 @@ public static class DatabaseInitializer
         var personnelDb = sp.GetRequiredService<PersonnelDbContext>();
         var academicDb = sp.GetRequiredService<AcademicDbContext>();
         var gradeDb = sp.GetRequiredService<GradeDbContext>();
+        var examinationDb = sp.GetRequiredService<ExaminationDbContext>();
+        var approvedCandidateProvider = sp.GetRequiredService<IEligibilityApprovedCandidateProvider>();
         var passwordHasher = sp.GetRequiredService<IPasswordHasher<ApplicationUser>>();
 
         await SeedConfirmedBusinessConfigurationsAsync(auditDb, clock.BusinessNow, cancellationToken);
@@ -111,6 +113,17 @@ public static class DatabaseInitializer
 
         var attendanceSynchronizer = sp.GetRequiredService<IAttendanceSummarySynchronizer>();
         await attendanceSynchronizer.SynchronizeAllMissingSummariesAsync(cancellationToken);
+
+        await ExaminationDemoSeeder.SeedDevelopmentExaminationsAsync(
+            examinationDb,
+            academicDb,
+            personnelDb,
+            approvedCandidateProvider,
+            environment,
+            configuration,
+            clock.BusinessNow,
+            logger,
+            cancellationToken);
     }
 
     private static async Task SeedConfirmedBusinessConfigurationsAsync(

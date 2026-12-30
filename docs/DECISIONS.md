@@ -2,7 +2,7 @@
 
 **Tên project:** `QuanLyThi_ASET`  
 **Tên trường:** Học viện Kỹ thuật và Công nghệ An ninh  
-- **Cập nhật gần nhất:** 29/12/2026 (Gộp nhánh: thêm `DEC-ADR-019`, `DEC-ADR-020` về Slice 3D đến Slice 8; quy tắc quản lý tài khoản, gồm cả `OD-008`, đổi số thành `DEC-ADR-022`)
+- **Cập nhật gần nhất:** 30/12/2026 (Thêm `DEC-ADR-023` chốt chi tiết triển khai Slice 5: định dạng SBD 3 chữ số, cảnh báo đối chiếu Thời khóa biểu và tự động chuyển trạng thái Học phần sang `Examination`)
 
 > Mọi quyết định tuân thủ cấu trúc quy định tại `docs/08_OPEN_DECISIONS.md` Mục 3. Tuyệt đối không coi các mục ở Phần 2 (Đang chờ xác nhận) là yêu cầu nghiệp vụ đã chốt.
 
@@ -158,6 +158,17 @@
   - UI: `/quan-tri/tai-khoan` (biểu mẫu Cấp tài khoản và Phân quyền).
   - Tests: 6 lớp Integration Test về tài khoản, phạm vi và hồ sơ (xem `docs/TEST_STATUS.md`).
 - **Người xác nhận:** Nhóm trưởng (Phê duyệt ngày 26/12/2026).
+
+### DEC-ADR-023 – Chốt Định dạng Số báo danh (SBD), Đối chiếu chéo Thời khóa biểu & Đồng bộ trạng thái Học phần cho Slice 5
+- **ID:** `DEC-ADR-023` (`DEC-ADR-021` để dành cho giao diện mới)
+- **Ngày:** 30/12/2026
+- **Bối cảnh:** Triển khai `Slice 5 – Tổ chức Kỳ thi, Ca thi, Phân phòng tự động, Cấp SBD, Cán bộ coi thi & Công bố lịch thi` kế thừa `ScheduleDateLock` (`1f54fab`), quy tắc ủy quyền vai trò `COI_THI` & phạm vi `SessionRoom` (`DEC-ADR-022`), ưu tiên hồ sơ liên kết tài khoản (`a4458fe`), và hai quy tắc cứng `DEC-ADR-020 #2 & #3`.
+- **Quyết định:**
+  1. **Định dạng hiển thị Số báo danh (`SBD`, `FR-EX-010..011` – Phương án 1B):** Hiển thị 3 chữ số có số 0 đứng đầu (`001`, `002`, `003`...) trong phạm vi từng môn/lớp, giữ nguyên khi chia phòng. Kỳ thi kết thúc học phần xếp theo thứ tự danh sách lớp học phần (`RosterOrderNumber`, tie-breaker `StudentCode`); kỳ thi lại/cải thiện/bổ sung xếp theo tên tiếng Việt (`GivenName` → `FamilyAndMiddleName` theo chuẩn `vi-VN`, tie-breaker `StudentCode`).
+  2. **Đối chiếu chéo Ca thi với Thời khóa biểu giảng dạy (`FR-EX-014` – Phương án 2A):** Chặn cứng toàn bộ xung đột giữa các Ca thi với nhau (Phòng thi, Cán bộ coi thi, Giảng viên vấn đáp, Học viên liên lớp `PLATOON` ↔ `CUSTOM`, và khóa theo ngày `ExamScheduleDateLock` chống đặt trùng đồng thời). Riêng trường hợp Ca thi trùng ngày với buổi học dự kiến chưa hủy trên Thời khóa biểu (Slice 3A) của cùng Lớp/Phòng/Giảng viên: hiển thị cảnh báo đối chiếu rõ ràng trên giao diện cho `QLĐT` mà không chặn cứng.
+  3. **Tự động chuyển trạng thái Học phần khi Công bố lịch thi (`FR-ACA-008` – Có):** Khi `QLĐT` công bố chính thức kỳ thi Kết thúc học phần (`ExamType.EndOfCourse`), tự động chuyển trạng thái các `CourseOffering` trong kỳ thi từ `Open` / `Teaching` sang `Examination` (`Đang tổ chức thi`).
+- **Tác động:** `Domain/Examination`, `Application/Features/Examination`, `Infrastructure/Persistence/Examination`, `Infrastructure/Identity`, `Web/Components/Pages/Examination`, `Web/Components/Pages/Administration/AccountManagement.razor`, và Unit/Integration Tests của `Slice 5`.
+- **Người xác nhận:** Người dùng (Chốt phương án ngày 30/12/2026).
 
 ---
 
