@@ -1,4 +1,4 @@
-:root {
+﻿:root {
     --aset-navy-950: #08172E;
     --aset-navy-900: #0E2446;
     --aset-navy-800: #163564;
@@ -333,4 +333,69 @@ html, body {
     .aset-content {
         padding: 16px;
     }
+}
+/* =========================================================
+   TEXT SELECTION POLICY - THEO ĐÚNG CÁC VÙNG TRÊN GIAO DIỆN
+   ========================================================= */
+
+/* 1. Tắt bôi đen các thành phần UI, tiêu đề, thẻ KPI, bộ lọc, nút bấm & layout cố định */
+.aset-no-select,
+/* Khung giao diện & Trang Đăng nhập */
+.aset-sidebar,
+.aset-header,
+.aset-footer,
+.aset-nav,
+.aset-nav-group,
+.aset-nav-link,
+.aset-brand,
+.aset-tz-pill,
+.aset-badge,
+.aset-loading-box,
+/* Tiêu đề & mô tả trang / section */
+.aset-page-header,
+.aset-page-title,
+.aset-page-subtitle,
+h1, h2, h3, h4, h5, h6,
+label,
+.rz-label,
+/* Thẻ KPI & thẻ chức năng trên trang Tổng quan */
+.aset-kpi-grid,
+.aset-kpi-label,
+.aset-kpi-value,
+.aset-kpi-note,
+/* Thành phần Radzen UI: nút, tab, dropdown, checkbox, phân trang, tiêu đề cột */
+.rz-button,
+.rz-tabview-nav,
+.rz-tabview-title,
+.rz-dropdown-label,
+.rz-multiselect-label,
+.rz-chkbox-label,
+.rz-column-title,
+.rz-paginator,
+.rz-alert,
+.rz-notification-message,
+/* Placeholder trong ô nhập liệu */
+input::placeholder,
+textarea::placeholder {
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
+/* 2. Giữ lại khả năng bôi đen & copy ở dữ liệu bảng, lỗi & nội dung gõ trong ô nhập */
+.aset-allow-select,
+.aset-error-box,
+td,
+.rz-cell-data,
+input,
+textarea,
+select,
+[contenteditable="true"],
+.rz-textbox,
+.rz-textarea,
+.rz-numeric-input input,
+.rz-dropdown-filter {
+    -webkit-user-select: text;
+    -ms-user-select: text;
+    user-select: text;
 }
